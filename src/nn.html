@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>神经网络 · 强化学习实验台</title>
-<meta name="description" content="神经网络：一个神经元、XOR 为什么需要隐藏层、反向传播怎么算梯度、卷积核怎么扫图像、过拟合长什么样。五个浏览器内实时训练的实验。零依赖、纯本地、不上传。">
+<meta name="description" content="神经网络：五个基础实验（一个神经元、XOR 隐藏层、反向传播、卷积核、过拟合）+ 六个普通神经网络应用（垃圾邮件过滤、手写数字识别、销量预测、图片压缩、电影推荐、小车自动驾驶）。全部浏览器内实时训练，零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
-<meta property="og:title" content="神经网络 · 五个人工智能的基础实验">
-<meta property="og:description" content="五个神经网络实验：一个神经元、XOR 隐藏层、反向传播、卷积核、过拟合。">
+<meta property="og:title" content="神经网络 · 从神经元到六个真实应用">
+<meta property="og:description" content="五个基础实验 + 六个普通应用：垃圾邮件过滤、手写数字识别、销量预测、图片压缩、电影推荐、小车自动驾驶。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/nn/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
@@ -335,33 +335,20 @@ a.card:hover .cgo{opacity:1}
 </head>
 <body>
 <div class="wrap">
-  <header class="hdr">
-    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
-    <span class="tag">不用装环境 · 不联网 · 不上传</span>
-    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
-    <nav>
-      <a href="/">实验台</a>
-      <a href="/rl/">RL 实验</a>
-      <a href="/ga/">遗传算法</a>
-      <a href="/nn/" class="on">神经网络</a>
-      <a href="/logistics/">物流应用</a>
-      <a href="/wiki/">知识库</a>
-      <a href="/path/">学习路径</a>
-      <a href="/trends/">前沿</a>
-    </nav>
-  </header>
+  <header class="site-header" id="siteNav"></header>
 
   <section class="hero">
     <span class="kicker">实验台 · 神经网络</span>
     <h1>一条线，<br>画不出<em>整个世界</em>。</h1>
     <p>一个神经元只会画直线；多条拼起来、加上激活函数，它就能画曲线。反向传播告诉每个权重「该往哪挪」。</p>
-    <p class="tri">五个实验，全部在浏览器里实时训练：<b>一个神经元 → XOR（为什么需要隐藏层）→ 反向传播 → 卷积核 → 过拟合</b>。和 RL 一样，每一步都能看见它怎么学。</p>
+    <p class="tri">五个基础实验（<b>一个神经元 → XOR → 反向传播 → 卷积核 → 过拟合</b>）+ 六个普通应用（<b>垃圾邮件过滤 → 手写数字识别 → 销量预测 → 图片压缩 → 电影推荐 → 小车自动驾驶</b>）。全部在浏览器里实时训练，不上传、不联网。</p>
     <div class="hero-cta">
       <a class="btn primary" href="#nn16" style="text-decoration:none">从神经元开始 <span class="arr">↓</span></a>
-      <span class="chips"><a href="/rl/"><i>→</i>先看强化学习</a><a href="/wiki/"><i>→</i>知识库</a></span>
+      <span class="chips"><a href="#apps"><i>→</i>直接看应用</a><a href="/wiki/"><i>→</i>知识库</a></span>
     </div>
   </section>
 
+  <!-- ============================================================ 16 -->
   <section class="sec" id="nn16">
     <div class="sec-h">
       <span class="sec-n">实验 16 · 神经网络</span>
@@ -387,6 +374,12 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">loss</span><span class="v" id="nn16Loss">—</span></div>
           <div class="stat"><span class="k">准确率</span><span class="v" id="nn16Acc">—</span></div>
         </div>
+        <div class="what fx" id="nn16Fx">
+          <div class="fx-i"><i>w1</i><b id="nn16W1">—</b></div>
+          <div class="fx-i"><i>w2</i><b id="nn16W2">—</b></div>
+          <div class="fx-i"><i>b</i><b id="nn16B">—</b></div>
+          <div class="fx-i hot"><i>边界线</i><b id="nn16Bound">—</b></div>
+        </div>
         <div class="stepctl">
           <button class="btn primary" id="nn16Train">训练一步</button>
           <button class="btn" id="nn16Run">训练 20 步</button>
@@ -396,12 +389,13 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <!-- ============================================================ 17 -->
   <section class="sec" id="nn17">
     <div class="sec-h">
       <span class="sec-n">实验 17 · 神经网络</span>
       <h2>XOR：一条直线分不开，加一层隐藏神经元就行</h2>
     </div>
-    <p class="sec-sub">四个点：0 在左下和右上、1 在左上和右下。**任何一条直线都分不开它们**——这正是「单层神经网络」的死穴。加一层隐藏神经元（2 个 tanh），它就能画出「弯曲」的边界。</p>
+    <p class="sec-sub">四个点：0 在左下和右上、1 在左上和右下——<b>任何一条直线都分不开它们</b>。先切到「没有隐藏层」看它卡在 75%，再切回「2 个隐藏神经元」看它画出弯曲的边界。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
@@ -421,6 +415,10 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">loss</span><span class="v" id="nn17Loss">—</span></div>
           <div class="stat"><span class="k">准确率</span><span class="v" id="nn17Acc">—</span></div>
         </div>
+        <div class="seg" id="nn17Mode">
+          <button type="button" id="nn17NoHidden">没有隐藏层（只有一条直线）</button>
+          <button type="button" id="nn17Hidden" class="on">2 个隐藏神经元（tanh）</button>
+        </div>
         <div class="stepctl">
           <button class="btn primary" id="nn17Train">训练一步</button>
           <button class="btn" id="nn17Run">训练 200 步</button>
@@ -430,9 +428,10 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <!-- ============================================================ 18 -->
   <section class="sec" id="nn18">
     <div class="sec-h">
-      <span class="sec-n">实验 18 · 神经网络</span>
+      <span class="sec-n">实验 18 · 反向传播</span>
       <h2>反向传播：误差怎么「倒着」分给每个权重</h2>
     </div>
     <p class="sec-sub">2 个输入 → 2 个隐藏 → 1 个输出。点「走一步」：<b>前向</b>把输入算成预测；<b>反向</b>从输出层开始，把「误差」逐层往回传，算出每个权重的梯度，再沿梯度反方向更新。</p>
@@ -455,6 +454,11 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">预测 y</span><span class="v" id="nn18Pred">—</span></div>
           <div class="stat"><span class="k">loss</span><span class="v" id="nn18Loss">—</span></div>
         </div>
+        <div class="seg">
+          <button type="button" id="nn18T1" class="on">目标 1</button>
+          <button type="button" id="nn18T0">目标 0</button>
+        </div>
+        <div class="what" id="nn18Grad" style="font-family:var(--mono);font-size:12px"></div>
         <div class="stepctl">
           <button class="btn primary" id="nn18Train">走一步（前向+反向）</button>
           <button class="btn" id="nn18Reset">重来</button>
@@ -463,9 +467,10 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <!-- ============================================================ 19 -->
   <section class="sec" id="nn19">
     <div class="sec-h">
-      <span class="sec-n">实验 19 · 神经网络</span>
+      <span class="sec-n">实验 19 · 卷积核</span>
       <h2>卷积核：一个小「滤镜」在图像上扫</h2>
     </div>
     <p class="sec-sub">左边 7×7 是一个图案（一个 X），右边 5×5 是「特征图」。<b>3×3 的卷积核</b>在图上滑：每个位置做加权求和——换不同的核，就得到不同的「滤镜」（边缘 / 模糊 / …）。</p>
@@ -485,20 +490,24 @@ a.card:hover .cgo{opacity:1}
         <div class="what" id="nn19What" aria-live="polite"><span class="big">卷积</span>选一个核，点「滑动扫描」看 3×3 的框在图上扫过、右边特征图一格格亮起来。</div>
         <div class="statrow">
           <div class="stat"><span class="k">当前核</span><span class="v" id="nn19Kernel">sobelX</span></div>
+          <div class="stat"><span class="k">这一格</span><span class="v" id="nn19Now">—</span></div>
+        </div>
+        <div class="seg" id="nn19Kernels">
+          <button type="button" id="nn19Prev" class="on">Sobel-X（边缘）</button>
+          <button type="button" id="nn19Blur">模糊</button>
+          <button type="button" id="nn19Edge">边缘</button>
         </div>
         <div class="stepctl">
           <button class="btn primary" id="nn19Run">滑动扫描</button>
-          <button class="btn" id="nn19Prev">Sobel-X（边缘）</button>
-          <button class="btn" id="nn19Blur">模糊</button>
-          <button class="btn" id="nn19Edge">边缘</button>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- ============================================================ 20 -->
   <section class="sec" id="nn20">
     <div class="sec-h">
-      <span class="sec-n">实验 20 · 神经网络</span>
+      <span class="sec-n">实验 20 · 过拟合</span>
       <h2>过拟合：训练集越来越准，测试集却越来越差</h2>
     </div>
     <p class="sec-sub">用多项式去拟合 sin 曲线。拖滑块调「次数」：次数越高，训练误差越小——但 <b>测试误差会先降后升</b>，这就是过拟合（把噪声也背下来了）。</p>
@@ -512,7 +521,7 @@ a.card:hover .cgo{opacity:1}
     </div>
     <div class="stepper" id="nn20Step">
       <div class="ga-left">
-        <canvas id="nn20Board" class="board" width="420" height="420" role="img" aria-label="过拟合：多项式度数升高时，训练集与测试集误差"></canvas>
+        <canvas id="nn20Board" class="board" width="420" height="420" role="img" aria-label="过拟合：多项式次数升高时，训练集与测试集误差"></canvas>
       </div>
       <div class="stepper-side">
         <div class="what" id="nn20What" aria-live="polite"></div>
@@ -526,6 +535,190 @@ a.card:hover .cgo{opacity:1}
           <div class="stepctl">
             <button class="btn" id="nn20Reset">重来</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 21-26 应用 -->
+  <section class="sec" id="apps" style="border-top:2px solid var(--acc-line)">
+    <div class="sec-h">
+      <span class="sec-n">应用 · 普通神经网络</span>
+      <h2>学了原理，看它真能干点啥</h2>
+    </div>
+    <p class="sec-sub">下面六个都是<b>普通的监督学习</b>——没有强化学习、没有试错奖励、不联网、不上传。它们共用同一种积木：<b>把输入变成一组数 → 过几层加权求和 → 输出一个分数</b>。每个都只是一个 5–20 行就能写完的小网络，只是这次给了它真实点的活。</p>
+    <div class="cards">
+      <a class="card" href="#nn21"><span class="n">21 · 分类</span><h4>垃圾邮件过滤</h4><p>8 个词当特征，模型给每封邮件打「是垃圾」的概率。词袋 + 小网络，经典的入门案子。</p><span class="cgo">去看 →</span></a>
+      <a class="card" href="#nn22"><span class="n">22 · 图像</span><h4>手写数字识别</h4><p>4×4 像素的小图，像素当输入，模型认出是 0 还是 1。和 MNIST 的结构一样，只是缩小了。</p><span class="cgo">去看 →</span></a>
+      <a class="card" href="#nn23"><span class="n">23 · 回归</span><h4>销量预测</h4><p>用过去 4 周销量预测下一周。趋势 + 季节波动，网络学出曲线后还能看到测试误差上翘（过拟合）。</p><span class="cgo">去看 →</span></a>
+      <a class="card" href="#nn24"><span class="n">24 · 自编码器</span><h4>图片压缩</h4><p>64 个数 → 压缩成 2 个数 → 再还原。没有标签，自己跟自己学，中间那 2 个数就是「压缩文件」。</p><span class="cgo">去看 →</span></a>
+      <a class="card" href="#nn25"><span class="n">25 · 推荐</span><h4>电影推荐</h4><p>把人和电影都变成 2 个坐标（Embedding），爱科幻的和爱爱情片的会自己分开——推荐就是找最近的。</p><span class="cgo">去看 →</span></a>
+      <a class="card" href="#nn26"><span class="n">26 · 模仿学习</span><h4>小车自动驾驶</h4><p>先看人怎么开 320 次，记下「状态 → 方向盘」；网络学会后自己开。是监督学习，不是 RL。</p><span class="cgo">去看 →</span></a>
+    </div>
+  </section>
+
+  <section class="sec" id="nn21">
+    <div class="sec-h">
+      <span class="sec-n">实验 21 · 应用</span>
+      <h2>垃圾邮件过滤：给每封邮件打一个「垃圾概率」</h2>
+    </div>
+    <p class="sec-sub">特征只有 8 个词（免费 / 中奖 / 点击 / 会议 / 附件 / 发票 / 退订 / 您好）。每个词出现没出现，就是个 0/1；网络干的事就是：<b>把这些 0/1 加起来加权，过一个 sigmoid，输出 0~1 的「是垃圾」概率</b>。</p>
+    <div class="stepper" id="nn21Step">
+      <div class="ga-left">
+        <canvas id="nn21Board" class="board" width="420" height="420" role="img" aria-label="垃圾邮件过滤：8 个词特征、隐藏层 4 个神经元、输出垃圾邮件概率"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="nn21What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">训练步数</span><span class="v" id="nn21Epoch">0</span></div>
+          <div class="stat"><span class="k">准确率</span><span class="v" id="nn21Acc">—</span></div>
+          <div class="stat"><span class="k">loss</span><span class="v" id="nn21Loss">—</span></div>
+        </div>
+        <div class="seg" id="nn21Feats"></div>
+        <div class="stepctl">
+          <button class="btn" id="nn21Next">看一封邮件</button>
+          <button class="btn primary" id="nn21Run">训练 8 步</button>
+          <button class="btn" id="nn21StepBtn" style="display:none">训练 1 步</button>
+          <button class="btn" id="nn21Reset">重来</button>
+        </div>
+        <div class="steplist" id="nn21Gens"></div>
+        <div class="cap" id="nn21Fml" style="font-family:var(--mono)"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="nn22">
+    <div class="sec-h">
+      <span class="sec-n">实验 22 · 应用</span>
+      <h2>手写数字识别：像素输入，网络认它是 0 还是 1</h2>
+    </div>
+    <p class="sec-sub">一张 4×4 的小图 = 16 个数（0 是暗、1 是亮），输入网络（16 → 8 → 2），输出两个分数。图是程序画的，不是 MNIST 原图——但<b>从像素到分数的流程完全一样</b>。</p>
+    <div class="stepper" id="nn22Step">
+      <div class="ga-left">
+        <canvas id="nn22Board" class="board" width="420" height="420" role="img" aria-label="手写数字识别：4×4 像素输入与两个类别的输出分数"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="nn22What" aria-live="polite">点「训练 8 步」先让它看过几十张图，再点「认一张图」。</div>
+        <div class="statrow">
+          <div class="stat"><span class="k">步数</span><span class="v" id="nn22Epoch">0</span></div>
+          <div class="stat"><span class="k">训练集</span><span class="v" id="nn22TrainAcc">—</span></div>
+          <div class="stat"><span class="k">测试集</span><span class="v" id="nn22TestAcc">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="nn22Learn">训练 8 步</button>
+          <button class="btn" id="nn22Try">认一张图</button>
+          <button class="btn" id="nn22Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="nn23">
+    <div class="sec-h">
+      <span class="sec-n">实验 23 · 应用</span>
+      <h2>销量预测：用过去 4 周，猜下一周卖多少</h2>
+    </div>
+    <p class="sec-sub">一家小店 40 周的销量：有上升趋势、有季节波动、还有噪声。给网络看「过去 4 周卖了多少」，让它返回「下一周卖多少」——这是<b>回归</b>，不是分类。</p>
+    <div class="stepper" id="nn23Step">
+      <div class="ga-left">
+        <canvas id="nn23Board" class="board" width="420" height="420" role="img" aria-label="销量预测：前 30 周训练、后 10 周测试，绿线是网络预测"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="nn23What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">步数</span><span class="v" id="nn23Epoch">0</span></div>
+          <div class="stat"><span class="k">训练误差</span><span class="v" id="nn23TrainMse">—</span></div>
+          <div class="stat"><span class="k">测试误差</span><span class="v" id="nn23TestMse">—</span></div>
+          <div class="stat"><span class="k">下周预测</span><span class="v" id="nn23Pred">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="nn23Train">训练 1 步</button>
+          <button class="btn" id="nn23Train2">训练 10 步</button>
+          <button class="btn" id="nn23Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="nn24">
+    <div class="sec-h">
+      <span class="sec-n">实验 24 · 应用</span>
+      <h2>图片压缩：64 个数，压成 2 个数，再画回来</h2>
+    </div>
+    <p class="sec-sub">这张 8×8 的图有 64 个灰度值。一个「自编码器」把它压成中间<b>只有 2 个数</b>，再把这 2 个数解码回 64 个数——中间那 2 个数就是「压缩包」。它没有标准答案，只是学着「怎么用 2 个数把图画回来」。</p>
+    <div class="stepper" id="nn24Step">
+      <div class="ga-left">
+        <canvas id="nn24Board" class="board" width="420" height="420" role="img" aria-label="自编码器：原图、中间 2 个压缩数、解码回来的图"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="nn24What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">步数</span><span class="v" id="nn24Epoch">0</span></div>
+          <div class="stat"><span class="k">还原误差</span><span class="v" id="nn24Mse">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="nn24Train">训练 1 步</button>
+          <button class="btn" id="nn24Train2">训练 10 步</button>
+          <button class="btn" id="nn24Scan">看还原过程</button>
+          <button class="btn" id="nn24Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="nn25">
+    <div class="sec-h">
+      <span class="sec-n">实验 25 · 应用</span>
+      <h2>电影推荐：把人和电影都变成 2 个坐标</h2>
+    </div>
+    <p class="sec-sub">每个用户、每部电影各有 2 个数（叫 Embedding）。打分 = <b>两串数做点积</b>。训练时没有任何「类型标签」，只是喂「谁喜欢看什么」——训练完，爱科幻的自动挤到一起去了。</p>
+    <div class="stepper" id="nn25Step">
+      <div class="ga-left">
+        <canvas id="nn25Board" class="board" width="420" height="420" role="img" aria-label="电影推荐：用户与电影的 Embedding 散点图与推荐连线"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="nn25What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">步数</span><span class="v" id="nn25Epoch">0</span></div>
+          <div class="stat"><span class="k">loss</span><span class="v" id="nn25Loss">—</span></div>
+        </div>
+        <div class="seg" id="nn25Users">
+          <button type="button" id="nn25U0" class="on">老周（科幻）</button>
+          <button type="button" id="nn25U1">小李（爱情）</button>
+          <button type="button" id="nn25U2">阿强（悬疑）</button>
+          <button type="button" id="nn25U3">小美（爱情）</button>
+        </div>
+        <div class="what"><span class="mini">给谁推荐：</span><span class="fx" id="nn25Rec"></span></div>
+        <div class="stepctl">
+          <button class="btn primary" id="nn25Train">训练 1 步</button>
+          <button class="btn" id="nn25Train2">训练 10 步</button>
+          <button class="btn" id="nn25Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="nn26">
+    <div class="sec-h">
+      <span class="sec-n">实验 26 · 应用</span>
+      <h2>小车自动驾驶：看人怎么开 320 次，然后自己开</h2>
+    </div>
+    <p class="sec-sub">弯道上有一辆车。它只「看到」两个数：<b>车头朝向差、车相对路中线的偏移</b>。人类司机在 320 个状态下各打了方向，网络学的是「这两个数 → 方向盘」——<b>这是模仿学习（监督学习），不是强化学习</b>：它没有奖励，也不试错。</p>
+    <div class="stepper" id="nn26Step">
+      <div class="ga-left">
+        <canvas id="nn26Board" class="board" width="420" height="420" role="img" aria-label="模仿学习：小车沿弯道行驶，网络根据状态打方向"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="nn26What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">训练步数</span><span class="v" id="nn26Epoch">0</span></div>
+          <div class="stat"><span class="k">训练误差</span><span class="v" id="nn26Mse">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="nn26Train">训练 1 步</button>
+          <button class="btn" id="nn26Train2">训练 10 步</button>
+          <button class="btn" id="nn26Drive">让它自己开</button>
+          <button class="btn" id="nn26Reset">重来</button>
         </div>
       </div>
     </div>
@@ -552,18 +745,15 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
-  <footer class="foot">
-    <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
-    <span class="footnav">
-      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/nn/">神经网络</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
-    </span>
-  </footer>
+  <footer class="site-footer" id="siteFoot"></footer>
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/nn/","name":"神经网络实验","description":"五个神经网络实验：一个神经元、XOR 隐藏层、反向传播、卷积核、过拟合。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/nn/","name":"神经网络实验","description":"五个基础实验 + 六个普通神经网络应用：垃圾邮件过滤、手写数字识别、销量预测、图片压缩、电影推荐、小车自动驾驶。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
 </script>
+<script type="module" src="/assets/nav.js"></script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/nn-lab.js"></script>
+<script type="module" src="/assets/nn-apps.js"></script>
 </body>
 </html>

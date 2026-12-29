@@ -67,19 +67,7 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
 </head>
 <body>
 <div class="wrap">
-  <header class="hdr">
-    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
-    <nav>
-      <a href="/">实验台</a>
-      <a href="/rl/">RL 实验</a>
-      <a href="/ga/">遗传算法</a>
-      <a href="/nn/">神经网络</a>
-      <a href="/logistics/">物流应用</a>
-      <a href="/wiki/">知识库</a>
-      <a href="/path/">学习路径</a>
-      <a href="/trends/">前沿</a>
-    </nav>
-  </header>
+  <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
     <span class="kicker">关于 · 为什么做这个站</span>
@@ -109,12 +97,8 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
   <h2>想说什么</h2>
   <p>发现哪里讲错了、哪里算错了、哪里拖了没反应——直接在仓库里开 issue 就行。</p>
 
-  <footer class="foot">
-    <span>不收集数据、不写 cookie、不联网。</span>
-    <span class="footnav">
-      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/nn/">神经网络</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
-    </span>
-  </footer>
+  <footer class="site-footer" id="siteFoot"></footer>
 </div>
+<script type="module" src="/assets/nav.js"></script>
 </body>
 </html>

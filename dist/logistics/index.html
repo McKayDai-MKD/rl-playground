@@ -335,21 +335,7 @@ a.card:hover .cgo{opacity:1}
 </head>
 <body>
 <div class="wrap">
-  <header class="hdr">
-    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
-    <span class="tag">不用装环境 · 不联网 · 不上传</span>
-    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
-    <nav>
-      <a href="/">实验台</a>
-      <a href="/rl/">RL 实验</a>
-      <a href="/ga/">遗传算法</a>
-      <a href="/nn/">神经网络</a>
-      <a href="/logistics/" class="on">物流应用</a>
-      <a href="/wiki/">知识库</a>
-      <a href="/path/">学习路径</a>
-      <a href="/trends/">前沿</a>
-    </nav>
-  </header>
+  <header class="site-header" id="siteNav"></header>
 
   <section class="hero">
     <span class="kicker">实验台 · 物流应用</span>
@@ -666,18 +652,14 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
-  <footer class="foot">
-    <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
-    <span class="footnav">
-      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/nn/">神经网络</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
-    </span>
-  </footer>
+  <footer class="site-footer" id="siteFoot"></footer>
 </div>
 
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/logistics/","name":"物流应用实验","description":"物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
+<script type="module" src="/assets/nav.js"></script>
 <script type="module" src="/assets/pack-lab.js"></script>
 <script type="module" src="/assets/route-lab.js"></script>
 <script type="module" src="/assets/load-lab.js"></script>

@@ -77,22 +77,10 @@ body.show-math .sym{display:inline}
 </head>
 <body>
 <div class="wrap">
-  <header class="hdr">
-    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
-    <nav>
-      <a href="/">实验台</a>
-      <a href="/rl/">RL 实验</a>
-      <a href="/ga/">遗传算法</a>
-      <a href="/nn/">神经网络</a>
-      <a href="/logistics/">物流应用</a>
-      <a href="/wiki/">知识库</a>
-      <a href="/path/" class="on">学习路径</a>
-      <a href="/trends/">前沿</a>
-    </nav>
-  </header>
+  <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
-    <span class="kicker">学习路径 · 四个阶段</span>
+    <span class="kicker">学习路径 · 六个阶段</span>
     <h1>不按书单，按"<em style="font-style:normal;color:var(--acc)">会做</em>"排</h1>
     <p>大多数人的问题不是资源不够，是不知道现在这一步该干嘛、做到什么算过关。下面按阶段给路线，每一关都有一条「做到就算过」的硬标准。</p>
   </section>
@@ -218,22 +206,35 @@ body.show-math .sym{display:inline}
     </div>
   </section>
 
+  <section class="stage" id="s5c">
+    <span class="num">阶段 5c · 神经网络应用</span>
+    <h2>学完原理，看普通神经网络真能干点啥</h2>
+    <p class="goal">目标：<b>知道「分类 / 回归 / 压缩 / 推荐 / 模仿」这五种常见活，神经网络分别是怎么干的。</b>这里的「普通神经网络」= 监督学习，没有强化学习、没有奖励、没有试错。</p>
+    <div class="card">
+      <p class="q">做到就算过</p>
+      <p class="a">在 <a href="/nn/#nn21">实验 21 垃圾邮件过滤</a> 里，说出「词袋 + 小网络」为什么只能认关键词、听不懂句子。</p>
+      <p class="a">在 <a href="/nn/#nn22">实验 22 手写数字识别</a> 里，说出「像素 → 分数」和 MNIST 是同一套流程，只是图太小了。</p>
+      <p class="a">在 <a href="/nn/#nn23">实验 23 销量预测</a> 里，指出训练误差一直降、测试误差开始升的那一天——这就是过拟合在真实数据里的样子。</p>
+      <p class="a">在 <a href="/nn/#nn24">实验 24 图片压缩</a> 里，解释「自编码器没有标签，它跟谁学？」（答案：跟原图自己）。</p>
+      <p class="a">在 <a href="/nn/#nn25">实验 25 电影推荐</a> 里，说出 Embedding 为什么能让「爱科幻的」和「爱爱情片的」自动分开。</p>
+      <p class="a">在 <a href="/nn/#nn26">实验 26 小车自动驾驶</a> 里，说清它和 RL 的区别：没有奖励，只是模仿人打的 320 次方向。</p>
+      <p class="pass"><b>✓ 过关标准</b>：能说出「分类、回归、压缩、推荐、模仿学习」各对应哪个实验。</p>
+      <p><a href="/nn/#apps">去神经网络应用（21–26）</a>　<a href="/nn/#nn16">先看基础原理（16–20）</a></p>
+    </div>
+  </section>
+
   <section class="stage" id="s6">
     <span class="num">下一步</span>
     <h2>现在就去</h2>
     <p class="goal">不用一口气读完。按顺序做，做一关算一关。</p>
-    <p><a href="/rl/#gridlab">① 实验 01：先走三步 →</a>　<a href="/wiki/">② 知识库 →</a>　<a href="/trends/">③ 前沿 →</a>　<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">④ 本站源码（GitHub）→</a></p>
+    <p><a href="/rl/#gridlab">① 实验 01：先走三步 →</a>　<a href="/nn/">② 神经网络实验 →</a>　<a href="/wiki/">③ 知识库 →</a>　<a href="/trends/">④ 前沿 →</a>　<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">④ 本站源码（GitHub）→</a></p>
   </section>
 
-  <footer class="foot">
-    <span>学习路径 · 不收集数据、不写 cookie、不联网</span>
-    <span class="footnav">
-      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/nn/">神经网络</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
-    </span>
-  </footer>
+  <footer class="site-footer" id="siteFoot"></footer>
 </div>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"强化学习学习路径","description":"从零学强化学习的四个阶段：看懂 Q 表、跑通经典算法、用神经网络（DQN/PPO）、RLHF 与 GRPO。每阶段附可验证的过关标准。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
 </script>
+<script type="module" src="/assets/nav.js"></script>
 </body>
 </html>
