@@ -58,6 +58,10 @@ const G = (() => {
     trail: [],                 // visited cells (for a faint path)
     done: false, lastA: -1,
     autoTimer: null,
+    episodes: 0,               // completed runs
+    bestPath: null,            // last finished run: {cells:[...], won:bool}
+    bump: null,                // {cell, at, dir} — one-shot value-change animation
+    anim: 0,                   // requestAnimationFrame handle
   };
 
   // ---- bulk-train state (the old lab, now inside <details>) ----
@@ -160,33 +164,62 @@ const G = (() => {
   /* ---------- stepper ---------- */
   function stepOnce() {
     if (S.done) return false;
-    const eps = 0; // in the stepper we always pick the greedy action, no exploration,
-    const a = bestA(S.state);            // so the reader sees the formula applied cleanly
+    // the visitor's "next step" is the agent's *behaviour policy*: mostly greedy,
+    // but with the same exploration the training uses — otherwise every walk
+    // would be the same line and nothing would ever be learned after the 1st run.
+    const eps = 0.2;
+    const a = bestA(S.state);
     // run the real Q-learning update on this (s, a) — same code path as training
-    const r = rng(1234);                  // any rng: epsilon=0 → unused
-    const upd = qLearnStep(q, grid, S.state, +$('gAlpha').value, 0, r, +$('gGam').value);
+    const r = rng(1234);
+    const upd = qLearnStep(q, grid, S.state, +$('gAlpha').value, eps, r, +$('gGam').value);
     S.eq = { s: S.state, a, s2: upd.s2, r: upd.reward, oldQ: upd.oldQ, target: upd.target, newQ: upd.newQ, nextMax: upd.nextMax };
     S.state = upd.s2;
     S.moves++; S.total += upd.reward; S.lastA = a;
     S.trail.push(upd.s2);
     const [rr, cc] = grid.cell(upd.s2);
     if (grid.isGoal(rr, cc) || grid.isTrap(rr, cc)) S.done = true;
+    startBump(upd.s);
     return true;
   }
 
-  function renderStepper() {
+  // one-shot "the number just moved" pulse on the cell that changed
+  function startBump(cell) {
+    S.bump = { cell, at: performance.now(), dir: null };
+    cancelAnimationFrame(S.anim);
+    const tick = () => {
+      if (!S.bump) return;
+      const t = (performance.now() - S.bump.at) / 700;
+      S.bump.phase = Math.min(1, t);
+      drawStepperBase();
+      if (t < 1) S.anim = requestAnimationFrame(tick);
+      else { S.bump = null; drawStepperBase(); }
+    };
+    S.anim = requestAnimationFrame(tick);
+  }
+
+  function drawStepperBase() {
     const [w, h] = sizeCanvas(stepBoard);
     drawGrid(sctx, stepBoard, { highlight: S.state });
     const pad = 14;
     const cell = Math.min(w - pad * 2, h - pad * 2) / grid.cols;
     const ox = (w - cell * grid.cols) / 2;
-    // values first, so the trail and the current-cell dot sit above them
     for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
       if (grid.isWall(r, c)) continue;
       qText(sctx, ox + c * cell + cell / 2, ox + r * cell + cell / 2, r * grid.cols + c, cell);
     }
-    S.trail.forEach((s) => {
-      const [r, c] = grid.cell(s);
+    // best path of the last completed run (dashed, faint — so you can see it got better)
+    if (S.bestPath && S.bestPath.length > 1) {
+      sctx.strokeStyle = 'rgba(53,208,127,.5)'; sctx.lineWidth = 1.6; sctx.setLineDash([4, 4]);
+      sctx.beginPath();
+      S.bestPath.forEach((st, i) => {
+        const [r, c] = grid.cell(st);
+        const px = ox + c * cell + cell / 2, py = ox + r * cell + cell / 2;
+        i ? sctx.lineTo(px, py) : sctx.moveTo(px, py);
+      });
+      sctx.stroke(); sctx.setLineDash([]);
+    }
+    S.trail.forEach((st) => {
+      const [r, c] = grid.cell(st);
       sctx.beginPath(); sctx.arc(ox + c * cell + cell / 2, ox + r * cell + cell / 2, cell * 0.055, 0, Math.PI * 2);
       sctx.fillStyle = 'rgba(90,162,255,.6)'; sctx.fill();
     });
@@ -194,16 +227,43 @@ const G = (() => {
     sctx.beginPath(); sctx.arc(ox + sc * cell + cell / 2, ox + sr * cell + cell / 2, cell * 0.125, 0, Math.PI * 2);
     sctx.fillStyle = COL.blue; sctx.fill();
 
+    // bump: a ring that expands and fades on the cell whose value just changed
+    if (S.bump) {
+      const [br, bc] = grid.cell(S.bump.cell);
+      const bx = ox + bc * cell + cell / 2, by = ox + br * cell + cell / 2;
+      const ph = S.bump.phase || 0;
+      sctx.beginPath();
+      sctx.arc(bx, by, cell * (0.18 + ph * 0.55), 0, Math.PI * 2);
+      sctx.strokeStyle = `rgba(255,131,104,${(1 - ph) * 0.9})`;
+      sctx.lineWidth = 2.4; sctx.stroke();
+      // a little "＋" chip near that cell
+      sctx.fillStyle = `rgba(255,131,104,${1 - ph})`;
+      sctx.font = '600 11px ui-monospace,Menlo,Consolas,monospace';
+      sctx.textAlign = 'left'; sctx.textBaseline = 'middle';
+      sctx.fillText('变', bx + cell * 0.28, by - cell * 0.28);
+    }
+  }
+
+  function renderStepper() {
+    drawStepperBase();
     const what = $('gWhat');
     if (!S.eq) {
       what.innerHTML = '<span class="big">从起点出发</span>现在表里全是 0——它什么都不知道。按「下一步」，看它走一步、表改一格。';
     } else {
       const e = S.eq;
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
+      const moved = e.s2 !== e.s;
+      // a compact "formula strip" the reader can follow without symbols:
+      // 旧值 → 目标值 → 新值, plus what the move earned
       what.innerHTML =
-        `<span class="big">这一步：(${sr0 + 1},${sc0 + 1}) —${NAME[e.a]}→ (${sr2 + 1},${sc2 + 1})　得分 ${e.r.toFixed(2)}</span>` +
-        `这一格原来的值是 ${e.oldQ.toFixed(2)}；目标值 = 得分 ${e.r.toFixed(2)} + γ × 下一格最好值 ${e.nextMax.toFixed(2)} = <b>${e.target.toFixed(2)}</b>。` +
-        ` 朝它挪 ${(+$('gAlpha').value).toFixed(2)} → 新的值 <b>${e.newQ.toFixed(2)}</b>。`;
+        `<span class="big">第 ${S.moves} 步：${moved ? '从 (' + (sr0 + 1) + ',' + (sc0 + 1) + ') 走到 (' + (sr2 + 1) + ',' + (sc2 + 1) + ')' : '撞墙了，没动'}　得分 ${e.r.toFixed(2)}</span>` +
+        `<span class="fx">` +
+          `<span class="fx-i"><b>${e.oldQ.toFixed(2)}</b><i>旧值</i></span>` +
+          `<span class="fx-a">→</span>` +
+          `<span class="fx-i"><b>${e.target.toFixed(2)}</b><i>目标 = ${e.r.toFixed(2)} + 折扣×${e.nextMax.toFixed(2)}</i></span>` +
+          `<span class="fx-a">→</span>` +
+          `<span class="fx-i hot"><b>${e.newQ.toFixed(2)}</b><i>新值 · 挪了 ${(+$('gAlpha').value).toFixed(2)}</i></span>` +
+        `</span>`;
     }
     $('gMoves').textContent = String(S.moves);
     $('gTot').textContent = S.total.toFixed(2);
@@ -225,6 +285,8 @@ const G = (() => {
   function isGoalState(s) { const [r, c] = grid.cell(s); return grid.isGoal(r, c); }
 
   function newRun() {
+    // snapshot the run that just ended so the next one can be compared against it
+    if (S.trail.length > 1) S.bestPath = [grid.start].concat(S.trail);
     S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
     $('gTrace').innerHTML = '';
     renderStepper();
@@ -337,7 +399,10 @@ const G = (() => {
   }
 
   // wire
-  $('gNext').addEventListener('click', () => { if (stepOnce()) renderStepper(); });
+  $('gNext').addEventListener('click', () => {
+    if (S.done) { newRun(); S.episodes++; renderStepper(); return; }
+    if (stepOnce()) renderStepper();
+  });
   const goBulk = document.getElementById('gGoBulk');
   if (goBulk) goBulk.addEventListener('click', () => {
     const d = document.getElementById('gMore');
@@ -547,6 +612,7 @@ const P = (() => {
   let dayPrice = null;
   let rewardMode = 'full';  // 'full' = honest profit; 'short' = revenue only (a bug)
   let realProfit = null;    // the true profit of the learned policy's round
+  let revealAt = 0;         // timestamp: when the current board started drawing
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -593,6 +659,8 @@ const P = (() => {
   }
 
   function drawBoard(path) {
+    if (!path || !path.length) revealAt = performance.now();
+    else if (!revealAt) revealAt = performance.now();
     const [w, h] = sizeCanvas(board);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
@@ -621,10 +689,13 @@ const P = (() => {
         ctx.fillRect(x(i) + 1, baseY - bh - 6, bw, 2);
       }
     }
-    // profit line
+    // profit line — drawn left→right on every redraw, so a fresh run
+    // literally "draws itself" and the eye can follow the story
     const py = (v) => baseY - ((v - minProfit) / (maxProfit - minProfit)) * H;
-    ctx.strokeStyle = COL.ok; ctx.lineWidth = 1.8; ctx.beginPath();
-    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i) + bw / 2, py(path[i].profit));
+    const reveal = Math.min(1, (performance.now() - revealAt) / 800);
+    ctx.strokeStyle = COL.ok; ctx.lineWidth = 2; ctx.beginPath();
+    const upto = Math.max(1, Math.round(reveal * n));
+    for (let i = 0; i < upto; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i) + bw / 2, py(path[i].profit));
     ctx.stroke();
     // labels
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
@@ -643,16 +714,26 @@ const P = (() => {
       return;
     }
     const pad = 20; const n = histRounds.length;
-    const max = Math.max.apply(null, histRounds); const min = Math.min(0, Math.min.apply(null, histRounds));
+    // a few lucky early rounds would squash the rest flat → plot on a
+    // compressed scale (10th-percentile floor), and draw the mean as a line.
+    const sorted = histRounds.slice().sort((a, b) => a - b);
+    const p10 = sorted[Math.floor(n * 0.1)] || 0;
+    const max = Math.max.apply(null, histRounds);
+    const min = Math.min(p10, 0);
     const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
-    const y = (v) => h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+    const y = (v) => h - pad - (Math.max(min, Math.min(max, v)) - min) / ((max - min) || 1) * (h - pad * 2);
     cctx.strokeStyle = COL.line; cctx.lineWidth = 1;
     cctx.beginPath(); cctx.moveTo(pad, y(0)); cctx.lineTo(w - pad, y(0)); cctx.stroke();
-    cctx.strokeStyle = COL.acc2; cctx.lineWidth = 1.8; cctx.beginPath();
+    cctx.strokeStyle = 'rgba(255,131,104,.55)'; cctx.lineWidth = 1; cctx.beginPath();
     for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(histRounds[i]));
     cctx.stroke();
+    // running mean
+    cctx.strokeStyle = COL.acc2; cctx.lineWidth = 2; cctx.beginPath();
+    let run = 0;
+    for (let i = 0; i < n; i++) { run += histRounds[i]; cctx[i ? 'lineTo' : 'moveTo'](x(i), y(run / (i + 1))); }
+    cctx.stroke();
     cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left';
-    cctx.fillText('每轮 30 天总利润', pad, 14);
+    cctx.fillText('每轮 30 天总利润 · 亮线 = 平均', pad, 14);
     cctx.textAlign = 'right'; cctx.fillText('第 ' + n + ' 轮', w - pad, 14);
   }
 
@@ -692,7 +773,14 @@ const P = (() => {
       lastPath = greedyEpisode();
       if (lastPath.length) dayPrice = lastPath[lastPath.length - 1].price;
       realProfit = env.replay(lastPath.map((d) => d.price * 2 + (d.reorder ? 1 : 0))).ret;
+      revealAt = performance.now();
       drawBoard(lastPath); drawChart(); refresh();
+      const loop = () => {
+        const t = (performance.now() - revealAt) / 800;
+        drawBoard(lastPath);
+        if (t < 1) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
       btn.disabled = false; btn.textContent = t;
     }, 30);
   }
@@ -1056,7 +1144,7 @@ const F = (() => {
     $('fRet').textContent = lastRet == null ? '—' : lastRet.toFixed(1);
     const live = $('fLive');
     if (live) {
-      if (lastRet == null) live.textContent = '准备就绪 — 点「跑 300 回合」看它学';
+      if (lastRet == null) live.textContent = '往下滚到这里时，它自己会先学一遍（也可以直接点「跑 300 回合」）';
       else live.textContent = '学到这一步：' + traj.length + ' 步走完升温过程，得分 ' + lastRet.toFixed(1) + (dumbRet != null ? ' ｜ 笨规则 ' + dumbRet.toFixed(1) : '（可点「看笨规则」对比）') + (cleanRet != null ? ' ｜ 换干净世界 ' + cleanRet.toFixed(1) : '');
     }
   }
@@ -1094,6 +1182,23 @@ const F = (() => {
   });
   window.addEventListener('resize', () => { drawBoard(traj); drawChart(); });
   drawBoard(traj); drawChart(); refresh();
+
+  // 预跑放到视野里再发生：这一段 300 回合一口气算完会卡住主线程，
+  // 放在滚动进入才跑，首屏就不会被它拖慢；prefers-reduced-motion 也照跑。
+  let warmed = false;
+  const warm = () => {
+    if (warmed) return; warmed = true;
+    const eps = +$('fEps').value;
+    for (let i = 0; i < 300; i++) histRet.push(learnEpisode(eps));
+    traj = greedyEpisode();
+    drawBoard(traj); drawChart(); refresh();
+  };
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) { warm(); io.disconnect(); }
+    }, { rootMargin: '120px' });
+    io.observe($('fanlab') || board);
+  } else { warm(); }
   return {};
 })();
 

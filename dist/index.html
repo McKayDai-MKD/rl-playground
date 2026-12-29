@@ -162,6 +162,13 @@ details.next .nextbody b{color:var(--text)}
 .stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
 .what{font-size:14px;color:var(--text-2);min-height:42px;line-height:1.55}
 .what b{color:var(--text)}
+.what .fx{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.what .fx-i{display:inline-flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:6px;padding:5px 9px;background:var(--surface)}
+.what .fx-i b{font-family:var(--mono);font-size:15px;letter-spacing:-.01em;color:var(--text)}
+.what .fx-i i{font-style:normal;font-size:10px;color:var(--text-3);font-family:var(--mono)}
+.what .fx-i.hot{border-color:var(--acc);background:rgba(255,90,60,.07)}
+.what .fx-i.hot b{color:var(--acc-2)}
+.what .fx-a{font-family:var(--mono);font-size:13px;color:var(--text-3)}
 .what .big{font-family:var(--mono);font-size:17px;letter-spacing:-.01em;display:block;margin-bottom:4px}
 .trace{font-family:var(--mono);font-size:12px;color:var(--text-3);line-height:1.8;max-height:108px;overflow:auto;border:1px dashed var(--line);border-radius:6px;padding:8px 10px}
 .trace .ln b{color:var(--acc-2)}
@@ -180,6 +187,20 @@ details.more summary::before{content:"补充实验 ";font-family:var(--mono);fon
 .refs .rr{font-family:var(--mono);font-size:12.5px;color:var(--text);letter-spacing:-.01em;display:block}
 .refs a:hover .rr{color:var(--acc-2)}
 .refs .rd{font-size:12px;color:var(--text-3);display:block;margin-top:2px}
+
+
+/* "一眼看懂" 小图：每张图只回答一个问题，用形状说话 */
+.pic{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 2px}
+.pic .p{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);min-width:150px;flex:1}
+@media(max-width:520px){.pic .p{min-width:0;flex:1 1 100%}}
+.pic .p .cap2{font-size:11px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em;margin-bottom:6px}
+.pic svg{display:block;width:100%;height:auto}
+.pic .txt{font-size:12px;color:var(--text-2);line-height:1.5}
+.pic .txt b{color:var(--text)}
+/* 动效：小图里的元素按需呼吸 */
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:1}}
+.pic .bl{animation:breathe 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.pic .bl{animation:none}}
 
 /* chart */
 .chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -274,6 +295,43 @@ a.card:hover .cgo{opacity:1}
     <p class="sec-sub">先别急着让它跑。下面这个棋盘，你每点一次「下一步」，它就挪一格、改一个数——你会亲眼看见那个数字是怎么从 0 变成"该往哪走"的。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
+      <div class="pic">
+        <div class="p">
+          <div class="cap2">它在做的事，一眼看</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="智能体与环境循环：环境给观察和奖励，智能体回以动作">
+            <rect x="8" y="26" width="96" height="32" rx="7" fill="rgba(90,162,255,.12)" stroke="#5aa2ff"/>
+            <text x="56" y="46" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">智能体</text>
+            <rect x="216" y="26" width="96" height="32" rx="7" fill="rgba(255,90,60,.10)" stroke="#ff5a3c"/>
+            <text x="264" y="46" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">环境</text>
+            <path d="M104 38 H214" stroke="#ffb02e" stroke-width="1.6" marker-end="url(#a1)"/>
+            <text x="160" y="30" text-anchor="middle" font-size="10" fill="#ffb02e" font-family="ui-monospace,Menlo,monospace">动作</text>
+            <path d="M214 58 H106" stroke="#35d07f" stroke-width="1.6" marker-end="url(#a2)"/>
+            <text x="160" y="72" text-anchor="middle" font-size="10" fill="#35d07f" font-family="ui-monospace,Menlo,monospace">观察 + 奖励</text>
+            <defs>
+              <marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#ffb02e"/></marker>
+              <marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#35d07f"/></marker>
+            </defs>
+          </svg>
+          <div class="txt">它做的事就两步：看环境给了什么，再回一个动作。</div>
+        </div>
+        <div class="p">
+          <div class="cap2">它记住的东西，长这样</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="每个格子四个方向各有一个值；一开始全是点">
+            <rect x="10" y="14" width="60" height="56" rx="6" fill="#0d1014" stroke="#262d3a"/>
+            <text x="40" y="30" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
+            <text x="40" y="48" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
+            <text x="40" y="66" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
+            <text x="40" y="80" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
+            <rect x="86" y="14" width="60" height="56" rx="6" fill="#0d1014" stroke="#3a4353"/>
+            <text x="116" y="30" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace" class="bl">0.3</text>
+            <text x="116" y="48" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace" class="bl">0.8</text>
+            <text x="116" y="66" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
+            <text x="162" y="30" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
+            <text x="170" y="48" font-size="11" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">→ 它的"脑子"就是这张表</text>
+          </svg>
+          <div class="txt">每个格子记四个数：往四边走各值多少。<b>一开始全是空</b>，边试边长。</div>
+        </div>
+      </div>
       <div class="grid2">
       <p><b>① 它在学什么？</b>学一张表——每个格子里，往四个方向走各值多少分。一开始全是 0，什么都不知道。按「下一步」看它走一步、表改一格。</p>
       <p><b>② 怎么更新？</b>先看这一脚实际得了多少分，再加上「下一格最好的那个值 × 折扣」凑成目标值；然后把旧估计朝目标值挪一点。</p>
@@ -364,6 +422,24 @@ a.card:hover .cgo{opacity:1}
     <p class="sec-sub">这里没有"下一步"可走——每次选择都不可逆。看懂下面三条，你就知道为什么"多试"和"死磕"是对立的。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
+      <div class="pic">
+        <div class="p">
+          <div class="cap2">它面对的选择，一眼看</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="三台机器，每台不同中奖率，只有拉过才知道">
+            <rect x="12" y="20" width="88" height="46" rx="7" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
+            <text x="56" y="40" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">机器 A</text>
+            <text x="56" y="56" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">? 不知道</text>
+            <rect x="116" y="20" width="88" height="46" rx="7" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
+            <text x="160" y="40" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">机器 B</text>
+            <text x="160" y="56" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">? 不知道</text>
+            <rect x="220" y="20" width="88" height="46" rx="7" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
+            <text x="264" y="40" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">机器 C</text>
+            <text x="264" y="56" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">? 不知道</text>
+            <text x="160" y="80" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">你只能选一台 · 只有拉过才知道</text>
+          </svg>
+          <div class="txt">三台机器，中奖率不同——但<b>没人告诉你</b>。拉一次才知道这把赢没赢。</div>
+        </div>
+      </div>
       <div class="grid2">
       <p><b>① 它在学什么？</b>每台机器值多少分——不是猜的，是拉过之后用平均分估计出来的（拉的次数越多，估计越准）。</p>
       <p><b>② 怎么学？</b>哪台看起来好，就多拉几把；但也得留一点机会试别的，否则可能永远错过更好的那台。</p>
@@ -475,6 +551,22 @@ a.card:hover .cgo{opacity:1}
     <p class="sec-sub">一个从 22° 慢慢升到 30° 的房间，一台风扇。它只做一件事：让你"体感"舒服，同时别太费电。<b>笨规则是"热了就开最大"</b>——你看它怎么把电费白白烧掉。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
+      <div class="pic">
+        <div class="p">
+          <div class="cap2">两个「温度」，别搞混</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="室温是房间的热度，体感是你感觉到的热度，风扇改变的是体感">
+            <text x="8" y="22" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">室温</text>
+            <rect x="52" y="12" width="200" height="12" rx="6" fill="#1b2027"/>
+            <rect x="52" y="12" width="150" height="12" rx="6" fill="rgba(255,176,46,.55)"/>
+            <text x="262" y="22" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">28°</text>
+            <text x="8" y="52" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">体感</text>
+            <rect x="52" y="42" width="200" height="12" rx="6" fill="#1b2027"/>
+            <rect x="52" y="42" width="120" height="12" rx="6" fill="rgba(53,208,127,.55)" class="bl"/>
+            <text x="262" y="52" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">24°</text>
+            <text x="52" y="74" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">风扇改不了室温，改的是体感 —— 而这要花钱</text>
+          </svg>
+        </div>
+      </div>
       <div class="grid2">
       <p><b>① 它在学什么？</b>一张"看到多少度、开几档"的表。ESP32 能测到的就两个数：室温、体感温度（室温减去风扇带来的降温）。动作四档：关、低、中、高。</p>
       <p><b>② 奖励是什么？</b>体感温度越偏离 24° 扣分越多，再按当前档位扣电费。所以它要在"别热"和"别贵"之间找平衡。</p>
@@ -492,7 +584,7 @@ a.card:hover .cgo{opacity:1}
     <div class="lab stack">
       <div class="lab-stage">
         <canvas id="fanBoard" class="board wide" width="720" height="240" role="img" aria-label="室温、体感温度与风扇档位随时间变化"></canvas>
-        <div class="cap"><span class="live"></span><span id="fLive">准备就绪 — 点「跑 300 回合」看它学</span></div>
+        <div class="cap"><span class="live"></span><span id="fLive">往下滚到这里时，它自己会先学一遍</span></div>
       </div>
       <div class="lab-side">
         <div class="statrow">
@@ -569,6 +661,21 @@ uint8_t pick_action(float temp, float feel) {
     <p class="sec-sub">还是一个"表"的问题，但状态从格子变成了温度——连续量。<b>这一关是表格法的天花板：</b>再往前一步，就是 DQN 用神经网络代替这张表。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
+      <div class="pic">
+        <div class="p">
+          <div class="cap2">连续的量，按格子存就「漏」了</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="温度是连续的，把 23.2 和 23.8 都装进同一个格子会看不出差别">
+            <rect x="10" y="30" width="70" height="24" rx="4" fill="rgba(255,90,60,.18)" stroke="#3a4353"/>
+            <rect x="86" y="30" width="70" height="24" rx="4" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
+            <rect x="162" y="30" width="70" height="24" rx="4" fill="rgba(255,90,60,.06)" stroke="#262d3a"/>
+            <text x="45" y="46" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">23.2°</text>
+            <text x="121" y="46" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">23.8°</text>
+            <text x="197" y="46" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">24.1°</text>
+            <text x="160" y="74" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">表里只有 9 个格子 —— 它们会被当成同一个温度</text>
+          </svg>
+          <div class="txt">温度是连续的：<b>23.2 和 23.8 差别很大，但表只能存 9 档</b>。想更准，就得把表换成函数——这就是 DQN 的由来。</div>
+        </div>
+      </div>
       <div class="grid2">
       <p><b>① 它在学什么？</b>一张"看到多少度、该按哪个键"的表。动作只有三个：制冷、不动、制热。</p>
       <p><b>② 奖励是什么？</b>室温离目标 22° 越远扣分越多（<code>-|室温 − 22°|</code>，再加一点每步的固定成本）。所以它既要快，又不能过冲——过冲回来又得扣分。</p>
@@ -617,6 +724,26 @@ uint8_t pick_action(float temp, float feel) {
     <p class="sec-sub">大模型后训练（R1 那一路）用的就是它。它没有价值网络，<b>靠「一组答案里谁比平均好」来打分</b>。这带来一个经典的坑：一组全对或全错，优势全是 0。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
+      <div class="pic">
+        <div class="p">
+          <div class="cap2">一组答案，内部的"比高低"</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="一组五个答案有对有错，好的得正优势，坏的得负优势；如果全对或全错，全部归零">
+            <text x="8" y="18" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">一半对一半错</text>
+            <rect x="10" y="26" width="16" height="30" fill="rgba(53,208,127,.7)"/>
+            <rect x="30" y="26" width="16" height="30" fill="rgba(53,208,127,.7)"/>
+            <rect x="50" y="26" width="16" height="30" fill="rgba(255,90,60,.7)"/>
+            <rect x="70" y="26" width="16" height="30" fill="rgba(255,90,60,.7)"/>
+            <text x="98" y="42" font-size="9" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">好的 +，坏的 −</text>
+            <text x="8" y="66" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">全对 / 全错</text>
+            <rect x="10" y="72" width="16" height="4" fill="#3a4353"/>
+            <rect x="30" y="72" width="16" height="4" fill="#3a4353"/>
+            <rect x="50" y="72" width="16" height="4" fill="#3a4353"/>
+            <rect x="70" y="72" width="16" height="4" fill="#3a4353"/>
+            <text x="98" y="80" font-size="9" fill="#ff5a3c" font-family="ui-monospace,Menlo,monospace">全 0 —— 白采</text>
+          </svg>
+          <div class="txt">这组答案<b>互相比较</b>定输赢；全部一样就没人能学。</div>
+        </div>
+      </div>
       <div class="grid2">
       <p><b>① 它在算什么？</b>一道题采 G 条回答，各自打分（0 或 1）。<b>优势 = (该条得分 − 组均值) ÷ 组标准差</b>。比平均好就加分，差就减分。</p>
       <p><b>② 为什么不用 critic？</b>PPO 要维护一个价值网络来当"基准"；GRPO 改用同题的一组答案互相比较，省掉一个模型、省显存。</p>
