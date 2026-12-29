@@ -43,7 +43,9 @@ const SORT = (() => {
       const x = padX + b * (boxW + 14);
       const y = padTop;
       const cap = so.capOf(b);
-      const fill = Math.min(1, load[b] / Math.max(1, cap));
+      let fill = Math.min(1, load[b] / Math.max(1, cap));
+      // 装载条缓动：o.fillTween = {b, fill} 时，这一个格口用插值后的 fill
+      if (o.fillTween && o.fillTween.b === b) fill = o.fillTween.fill;
       // 格子底
       ctx.fillStyle = 'rgba(255,255,255,.03)';
       ctx.strokeStyle = load[b] >= cap ? COL.acc : COL.line;
@@ -171,7 +173,10 @@ const SORT = (() => {
     history.push({ load: so.load().slice(), n: so.n, total: totalReward, bad: badCount });
     // 动画：包裹落入（若塞满则闪一下清空）
     const wasFull = res.r < 0;
-    await raf(260, (t) => drawBoard({ drop: { b: res.a, t: easeOut(t) } }));
+    const capB = so.capOf(res.a);
+    const newFill = Math.min(1, so.load()[res.a] / Math.max(1, capB));
+    const oldFill = wasFull ? 1 : Math.max(0, newFill - 1 / Math.max(1, capB));
+    await raf(260, (t) => drawBoard({ drop: { b: res.a, t: easeOut(t) }, fillTween: { b: res.a, fill: oldFill + (newFill - oldFill) * easeOut(t) } }));
     if (wasFull) await raf(320, (t) => drawBoard({ flash: { b: res.a, t } }));
     // 高峰切换：黄闪
     if (beforePeak !== so.isPeak()) await raf(320, (t) => drawBoard({ peakFlash: t }));

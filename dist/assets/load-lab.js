@@ -3,7 +3,7 @@ import { $, COL } from './rl-core.js';
 
 /* ================================================================= 11 RL·装车序贯决策 ==
    一次放一个托盘：RL 走一步就得到一步奖励（是否合规），并立刻更新 Q 表。
-   画布：车厢 + 3 个位子（被放满后显示托盘号与重量），底部读数「合规/违规」。
+   画布：车厢 + 6 个位子（被放满后显示托盘号与重量），底部读数「合规/违规」。
    按钮：走一步（逐步看），连放一车（放满一车，训练一次），重来（清空 Q 重新学）。
    ========================================================================= */
 
@@ -54,11 +54,11 @@ const LOAD = (() => {
     ctx.textAlign = 'right';
     ctx.fillText('车门', boxX + boxW - 4, boxY - 10);
 
-    const sbw = 74, sbh = 56;
+    const sbw = 56, sbh = 46;
     for (let a = 0; a < n; a++) {
       const sl = rl.slots[a];
       const cx = boxX + 14 + sl.x * (boxW - 28);
-      const cy = boxY + boxH / 2;
+      const cy = boxY + boxH * (sl.side === 'L' ? 0.30 : 0.70);
       // 飞行中的托盘：这个位子先不画「已放」，等它落地
       const flying = o.fly && o.fly.toSlot === a;
       const placed = ((s & (1 << a)) !== 0) && !flying;
@@ -74,22 +74,22 @@ const LOAD = (() => {
         const pa = rl.pallets[pi];
         ctx.fillStyle = 'rgba(90,162,255,.22)';
         ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 4, cy - sbh / 2 + 4, sbw - 8, sbh - 8, 6); ctx.fill();
-        ctx.fillStyle = COL.text; ctx.font = 'bold 14px ui-monospace,Menlo,monospace';
+        ctx.fillStyle = COL.text; ctx.font = 'bold 12px ui-monospace,Menlo,monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('P' + (pi + 1), cx, cy - 8);
-        ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
-        ctx.fillText(pa.kg + 'kg', cx, cy + 8);
-        ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
-        ctx.fillText('卸' + pa.stop, cx, cy + 20);
+        ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
+        ctx.fillText(pa.kg + 'kg', cx, cy + 6);
+        ctx.fillStyle = COL.text3; ctx.font = '7px ui-monospace,Menlo,monospace';
+        ctx.fillText('卸' + pa.stop, cx, cy + 17);
       } else {
         ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('空位', cx, cy);
       }
       // 位子编号
-      ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
+      ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText('位' + (a + 1), cx, cy + sbh / 2 + 4);
+      ctx.fillText('位' + (a + 1), cx, cy + sbh / 2 + 3);
 
       // ripple：落地反馈（绿=合规，红=违规 + 抖动）
       if (o.ripple && o.ripple.a === a) {
@@ -110,22 +110,22 @@ const LOAD = (() => {
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText('待装托盘：', boxX, listY + 9);
     const lx0 = boxX + 58;
-    const lw = 96;
+    const lw = 58;
     for (let p = 0; p < rl.nPallets; p++) {
       const pa = rl.pallets[p];
       const used = (d & (1 << p)) !== 0;
-      const x = lx0 + p * (lw + 8);
+      const x = lx0 + p * (lw + 4);
       ctx.fillStyle = used ? 'rgba(90,162,255,.10)' : 'rgba(255,255,255,.03)';
       ctx.strokeStyle = used ? 'rgba(90,162,255,.35)' : COL.line;
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect(x, listY - 6, lw, 26, 5); ctx.fill(); ctx.stroke();
       ctx.fillStyle = used ? COL.text3 : COL.text;
-      ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
+      ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText('P' + (p + 1), x + 6, listY + 7);
-      ctx.font = '8px ui-monospace,Menlo,monospace';
+      ctx.fillText('P' + (p + 1), x + 4, listY + 1);
+      ctx.font = '7px ui-monospace,Menlo,monospace';
       ctx.fillStyle = used ? COL.text3 : COL.text2;
-      ctx.fillText(pa.kg + 'kg 卸' + pa.stop, x + 26, listY + 7);
+      ctx.fillText(pa.kg + 'kg', x + 4, listY + 13);
     }
 
     // 底部：剩余托盘 / 读数
@@ -153,7 +153,7 @@ const LOAD = (() => {
       const fl = o.fly;
       const t = fl.t != null ? fl.t : 1;
       const e = 1 - Math.pow(1 - t, 3);
-      const fromX = lx0 + fl.pi * (lw + 8) + lw / 2;
+      const fromX = lx0 + fl.pi * (lw + 4) + lw / 2;
       const fromY = listY + 7;
       const toX = boxX + 14 + rl.slots[fl.toSlot].x * (boxW - 28);
       const toY = boxY + boxH / 2;
@@ -291,7 +291,7 @@ const LOAD = (() => {
   function reset() {
     rl = makeLoadRL({ seed: seedCounter++ });
     s = 0; d = 0; total = 0; bad = 0; done = 0; stepSeq = []; lastReward = null; steps = []; viewNo = null;
-    $('loadWhat').innerHTML = '<span class="big">初始</span>3 个位子、3 张托盘，还没放。点「走一步」放一张，或「连放一车」一次放完（顺便训练 Q 表）。';
+    $('loadWhat').innerHTML = '<span class="big">初始</span>6 个位子、6 张托盘，还没放。点「走一步」放一张，或「连放一车」一次放完（顺便训练 Q 表）。';
     drawBoard();
     refresh();
     renderSteps();

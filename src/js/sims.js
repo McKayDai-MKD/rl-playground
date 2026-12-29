@@ -951,21 +951,24 @@ export function gaRouteNext(pop, ga, rnd) {
    为让 Q 表小到能在浏览器里跑，规模压到 6 个位子 + 6 张托盘。
 --------------------------------------------------------------------------- */
 export const LOAD_RL = {
-  nSlots: 3,          // 3 个位子（简化规模）
-  nPallets: 3,        // 3 张托盘
+  nSlots: 6,          // 6 个位子（和 09 配板同一辆车）
+  nPallets: 6,        // 6 张托盘
   slots: [
-    { side: 'L', x: 0.2, zone: 2 },
-    { side: 'R', x: 0.45, zone: 1 },
-    { side: 'L', x: 0.8, zone: 1 },
+    { side: 'L', x: 0.10, zone: 3 }, { side: 'R', x: 0.10, zone: 3 },
+    { side: 'L', x: 0.40, zone: 2 }, { side: 'R', x: 0.40, zone: 2 },
+    { side: 'L', x: 0.72, zone: 1 }, { side: 'R', x: 0.72, zone: 1 },
   ],
   pallets: [
-    { kg: 800, stop: 2, tier: 0 },
-    { kg: 500, stop: 1, tier: 0 },
-    { kg: 120, stop: 1, tier: 1 },
+    { kg: 800, stop: 3, tier: 0 },
+    { kg: 600, stop: 2, tier: 0 },
+    { kg: 400, stop: 1, tier: 0 },
+    { kg: 200, stop: 3, tier: 0 },
+    { kg: 120, stop: 2, tier: 1 },
+    { kg: 100, stop: 1, tier: 1 },
   ],
   alpha: 0.3,
   gamma: 0.9,
-  eps: 0.2,
+  eps: 0.3,
 };
 
 export function makeLoadRL(overrides) {
