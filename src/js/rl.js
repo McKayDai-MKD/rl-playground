@@ -29,6 +29,9 @@ const FONT = "12px ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingF
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
     btn.textContent = on ? '数学符号：开' : '数学符号：关';
+    // turning it on means "show me the formulas" — don't make the reader
+    // click a second time on every collapsed details
+    document.querySelectorAll('details.math').forEach((d) => { if (on) d.open = true; });
   }
   btn.addEventListener('click', () => {
     on = !on;
