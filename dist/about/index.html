@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>关于 · 强化学习实验台</title>
+<meta name="description" content="强化学习实验台是什么、为谁做的、怎么做出来的——以及它不做什么。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="关于 · 强化学习实验台">
+<meta property="og:description" content="四个浏览器内可运行的强化学习实验，零依赖、纯本地、不上传。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/about/">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368;
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:760px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.hdr{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 20px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.pagehead{padding:46px 0 20px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.12;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+h2{font-size:19px;letter-spacing:-.02em;margin:34px 0 10px}
+p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
+.lead{color:var(--text);font-size:18px}
+.rules{margin-top:8px;padding:0;list-style:none}
+.rules li{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--text-2);font-size:15px}
+.rules li b{color:var(--text);display:block}
+.rules .n{font-family:var(--mono);font-size:11px;color:var(--acc);letter-spacing:.08em;padding-top:4px}
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+.footnav{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <nav>
+      <a href="/">实验台</a>
+      <a href="/wiki/">知识库</a>
+      <a href="/path/">学习路径</a>
+      <a href="/about/" class="on">关于</a>
+    </nav>
+  </header>
+
+  <section class="pagehead">
+    <span class="kicker">关于 · 为什么做这个站</span>
+    <h1>因为“学不会”的锅，<br>不该由学习者来背</h1>
+    <p class="lead">强化学习的免费资料已经很多了——多到任何一个想学的人都会被淹没。缺的不是内容，是「把这件事跑一遍」。</p>
+    <p>所以这个站只做一件事：把四个最基础的强化学习概念，做成四个能在浏览器里直接拖、直接看的实验。不用装 Python，不用配环境，不用 GPU，不上传任何数据。</p>
+  </section>
+
+  <h2>这个站不做什么</h2>
+  <ul class="rules">
+    <li><span class="n">01</span><span><b>不是课程，也不卖课。</b>这里没有付费内容、没有训练营、没有“包就业”。</span></li>
+    <li><span class="n">02</span><span><b>不收集数据。</b>不写 cookie、不接统计、不联网。你的鼠标停在哪个滑杆上，只有你的浏览器知道。</span></li>
+    <li><span class="n">03</span><span><b>不承诺“看完就能做 RL 工程师”。</b>它是个起点，不是终点。</span></li>
+  </ul>
+
+  <h2>怎么做出来的</h2>
+  <p>四个实验的算法是同一套最朴素的 Q-learning（表格法），每个实验只是把「状态 / 动作 / 奖励」三件套换成不同的场景。你能在实验里看到的每一个数字，都是页面本地算出来的，没有从服务器取任何东西。</p>
+  <p>代码是零依赖的静态页：一个 HTML + 一个模拟引擎脚本，没有框架、没有打包器、没有 CDN。</p>
+
+  <h2>想说什么</h2>
+  <p>发现哪里讲错了、哪里算错了、哪里拖了没反应——直接在仓库里开 issue 就行。</p>
+
+  <footer class="foot">
+    <span>不收集数据、不写 cookie、不联网。</span>
+    <span class="footnav">
+      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a>
+    </span>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>强化学习实验台 · 不用装环境，拖一下超参就能看见它学</title>
+<meta name="description" content="强化学习（RL）入门最常见的卡点是：公式看得懂，代码跑不通，跑出来也看不出学没学会。这个页面把 Q-learning 与多臂老虎机搬进浏览器，拖超参、点几下，就能看见策略怎么长出来。全程本地计算，不上传、不联网。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
+<meta property="og:description" content="把 Q-learning 与多臂老虎机搬进浏览器。拖超参、点几下，看见策略怎么长出来。全程本地计算。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368; --acc-dim:rgba(255,90,60,.10); --acc-line:rgba(255,90,60,.30);
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.mono{font-family:var(--mono);font-size:.78em;letter-spacing:.06em;text-transform:uppercase}
+
+/* header */
+.hdr{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 20px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr .meta{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.hdr .tag{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-left:auto;margin-right:22px}
+@media(max-width:680px){.hdr .tag{display:none}}
+
+/* hero */
+.hero{padding:64px 0 40px}
+.hero .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:20px}
+.hero h1{font-size:clamp(34px,6vw,58px);line-height:1.06;letter-spacing:-.035em;margin:0 0 22px;max-width:16em;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero p{color:var(--text-2);font-size:19px;max-width:38em;margin:0 0 14px}
+.hero .tri{color:var(--text-3);font-size:14px;max-width:34em}
+.hero .tri b{color:var(--text-2);font-weight:600}
+
+.hero-cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+.hero-cta .btn{font-size:14px;padding:10px 18px}
+.hero-cta .arr{display:inline-block;margin-left:4px;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.chips{display:flex;gap:14px;flex-wrap:wrap}
+.chips a{font-size:12px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em;border-bottom:1px dotted var(--line-2);padding-bottom:1px}
+.chips a i{font-style:normal;color:var(--acc);margin-right:4px}
+.chips a:hover{color:var(--text-2);text-decoration:none;border-bottom-color:var(--acc)}
+
+/* section */
+.sec{padding:44px 0;border-top:1px solid var(--line)}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;flex-wrap:wrap}
+.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap}
+.sec-h h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.025em;margin:0;font-weight:700;line-height:1.2}
+.sec-sub{color:var(--text-2);font-size:15px;margin:0 0 24px;max-width:42em}
+
+/* lab shell */
+.lab{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:start}
+.lab.stack{grid-template-columns:1fr}
+.lab.stack .board.wide{max-width:660px}
+.lab.stack .lab-side{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px;align-items:start}
+.lab.stack .lab-side .statrow,.lab.stack .lab-side .seg,.lab.stack .lab-side .ctl{grid-column:1/-1}
+@media(max-width:820px){.lab.stack .lab-side{grid-template-columns:1fr}}
+@media(max-width:820px){.lab{grid-template-columns:1fr}}
+.lab-stage{display:flex;flex-direction:column;gap:12px}
+.board{display:block;width:100%;max-width:360px;height:auto;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.board.wide{max-width:100%;aspect-ratio:3/1}
+.cap{color:var(--text-3);font-size:12px;font-family:var(--mono);letter-spacing:.02em}
+.lab-side{min-width:0;display:flex;flex-direction:column;gap:14px}
+.statrow{display:flex;gap:22px;flex-wrap:wrap}
+.stat{min-width:96px}
+.stat .k{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:4px}
+.stat .v{font-family:var(--mono);font-size:22px;letter-spacing:-.01em;color:var(--text);font-variant-numeric:tabular-nums}
+.stat .v.ok{color:var(--ok)}
+
+/* controls */
+.ctl{border-top:1px solid var(--line);padding-top:14px}
+.ctl .row{display:grid;grid-template-columns:104px 1fr 62px;gap:12px;align-items:center;margin-bottom:12px}
+.ctl label{font-size:13px;color:var(--text-2)}
+.ctl output{font-family:var(--mono);font-size:12px;color:var(--text);text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line-2);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc);margin-top:-6px;border:none}
+input[type=range]::-moz-range-track{height:2px;background:var(--line-2)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:var(--acc)}
+.ctl .lab-note{font-size:12px;color:var(--text-3);margin:2px 0 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{font:inherit;font-size:13px;padding:8px 14px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer;transition:.12s}
+.btn:hover{border-color:var(--acc);color:var(--acc-2)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#160b07;font-weight:600}
+.btn.primary:hover{background:var(--acc-2);color:#160b07}
+.btn:active{transform:translateY(1px)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.seg button{font:inherit;font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer}
+.seg button.on{border-color:var(--acc);color:var(--acc)}
+button:focus-visible, input:focus-visible, a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+details.fix{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+details.fix summary{cursor:pointer;color:var(--text-2);font-size:13px;list-style:none}
+details.fix summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.fix[open] summary::before{content:"- "}
+details.fix .fixbody{padding-top:10px;font-size:13px;color:var(--text-2)}
+details.fix .fixbody p{margin:0 0 8px}
+details.fix .fixbody code{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+
+
+/* explain block + stepper: the "read me first" panel every lab needs */
+.explain{border-left:2px solid var(--acc);padding:2px 0 2px 18px;margin:0 0 18px}
+.explain h3{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}
+.explain p{margin:0 0 6px;color:var(--text-2);font-size:14px;max-width:46em}
+.explain p:last-child{margin-bottom:0}
+.explain b{color:var(--text)}
+.explain .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 30px}
+@media(max-width:640px){.explain .grid2{grid-template-columns:1fr}}
+.fml{display:block;font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:10px 0 4px;overflow-x:auto;white-space:nowrap}
+.fml i{color:var(--acc);font-style:normal}
+
+.stepper{display:flex;gap:20px;align-items:flex-start;margin:8px 0 18px}
+.stepper .board{max-width:340px}
+details.next{margin-top:2px;border-top:1px dashed var(--line);padding-top:8px}
+details.next summary{cursor:pointer;color:var(--text-2);font-size:12px;list-style:none}
+details.next summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.next[open] summary::before{content:"− "}
+details.next .nextbody{padding-top:8px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+details.next .nextbody b{color:var(--text)}
+.stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
+.what{font-size:14px;color:var(--text-2);min-height:42px;line-height:1.55}
+.what b{color:var(--text)}
+.what .big{font-family:var(--mono);font-size:17px;letter-spacing:-.01em;display:block;margin-bottom:4px}
+.trace{font-family:var(--mono);font-size:12px;color:var(--text-3);line-height:1.8;max-height:108px;overflow:auto;border:1px dashed var(--line);border-radius:6px;padding:8px 10px}
+.trace .ln b{color:var(--acc-2)}
+.stepctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stepctl .btn{padding:7px 12px;font-size:12px}
+.stepctl .kbd{font-family:var(--mono);font-size:11px;color:var(--text-3);margin-left:6px}
+details.more summary{cursor:pointer;color:var(--text-2);font-size:13px;list-style:none;margin-top:10px}
+details.more summary::before{content:"补充实验 ";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--text-3)}
+@media(max-width:720px){.stepper{flex-direction:column}.stepper .board{max-width:100%}}
+
+/* chart */
+.chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.tbl th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);font-weight:500;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);color:var(--text-2);vertical-align:top}
+.tbl td:first-child{color:var(--text)}
+.tbl b{color:var(--text)}
+
+/* verdict + cards */
+.verdict{border:1px solid var(--acc-line);background:linear-gradient(180deg,rgba(255,90,60,.06),transparent);border-radius:12px;padding:20px 22px;margin-top:8px}
+.verdict h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
+.verdict p{margin:0;color:var(--text-2);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--surface)}
+.card .n{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--acc);display:block;margin-bottom:8px}
+.card h4{margin:0 0 6px;font-size:15px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--text-2);font-size:13px}
+a.card{display:block;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+a.card:hover{border-color:var(--acc);color:inherit;text-decoration:none;transform:translateY(-2px)}
+a.card:hover h4{color:var(--acc-2)}
+.card .cgo{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc);opacity:.85}
+a.card:hover .cgo{opacity:1}
+
+/* footer */
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+.footnav{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+
+/* motion: page enter + reveal */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.hero .kicker,.hero h1,.hero p,.hero .tri{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+.hero .kicker{animation-delay:.02s}.hero h1{animation-delay:.08s}.hero p:nth-of-type(1){animation-delay:.16s}.hero .tri{animation-delay:.24s}
+.sec-h,.sec-sub{animation:rise .5s both}
+.board,.chart{transition:border-color .3s}
+.live{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);animation:pulse 1.2s infinite;margin-right:8px;vertical-align:middle}
+.btn .sp{display:inline-block;margin-left:6px}
+.btn.primary:not(:disabled) .sp{animation:pulse 2.4s infinite}
+.btn:disabled{opacity:.55;cursor:default}
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important;transition:none!important}.hero .kicker,.hero h1,.hero p,.hero .tri,.sec-h,.sec-sub{animation:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hdr">
+    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <span class="tag">不用装环境 · 不联网 · 不上传</span>
+    <nav>
+      <a href="/" class="on">实验台</a>
+      <a href="/wiki/">知识库</a>
+      <a href="/path/">学习路径</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <span class="kicker">强化学习实验台 · 中文</span>
+    <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
+    <p>因为中间少了一步：跑起来，看它学。五个实验，打开就能玩。</p>
+    <p class="tri">五个实验直接在浏览器里跑：两个基础机制、两个日常应用、一个"表格法走到头"的演示。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="#gridlab" style="text-decoration:none">从第一个实验开始 <span class="arr">↓</span></a>
+      <span class="chips">
+        <a href="#gridlab"><i>01</i>网格世界</a>
+        <a href="#banditlab"><i>02</i>老虎机</a>
+        <a href="#pricelab"><i>03</i>定价</a>
+        <a href="#fanlab"><i>04</i>风扇</a>
+        <a href="#coollab"><i>05</i>空调</a>
+        <a href="/wiki/"><i>·</i>12 个概念</a>
+        <a href="/path/"><i>·</i>学习路径</a>
+      </span>
+    </div>
+  </section>
+
+  <section class="sec" id="gridlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 01</span>
+      <h2>Q-learning：它自己学会了绕开陷阱</h2>
+    </div>
+    <p class="sec-sub">先别急着让它跑。下面这个棋盘，你每点一次「下一步」，它就挪一格、改一个数——你会亲眼看见那个数字是怎么从 0 变成"该往哪走"的。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它在学什么？</b>学一张表——每个格子里，往四个方向走各值多少分（这就是 Q 表）。一开始全是 0，什么都不知道。按「下一步」看它走一步、表改一格。</p>
+      <p><b>② 怎么更新？</b>先看这一脚实际得了多少分 r，再加上「下一格最好值 × γ」凑成目标值；然后把旧估计朝目标值挪一点（挪多少 = α）。</p>
+      <p><b>③ 怎么选下一步？</b>大概率挑当前值最高的方向（利用），小概率随机乱走（探索）。</p>
+      </div>
+      <span class="fml">Q(s,a) ← Q(s,a) + α · <i>[ r + γ · max Q(s′,·) − Q(s,a) ]</i></span>
+      <p style="font-size:12px;color:var(--text-3)">r = 走这一步拿到的分　γ = 折扣　α = 学习率。棋盘上每个格子里那四个小数，就是这个公式算出来的四向数值（刚改过的那格会显示全部）。</p>
+    </div>
+
+    <div class="stepper" id="gStep">
+      <canvas id="gBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，三个陷阱格"></canvas>
+      <div class="stepper-side">
+        <div class="what" id="gWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">走了几步</span><span class="v" id="gMoves">0</span></div>
+          <div class="stat"><span class="k">这一趟总分</span><span class="v" id="gTot">0.0</span></div>
+          <div class="stat"><span class="k">走到终点了吗</span><span class="v" id="gEnd">—</span></div>
+        </div>
+        <div class="trace" id="gTrace"></div>
+        <div class="stepctl">
+          <button class="btn primary" id="gNext">下一步</button>
+          <button class="btn" id="gAuto">自动走</button>
+          <button class="btn" id="gNew">开始新一趟</button>
+          <span class="kbd">或按 → 键</span>
+        </div>
+        <details class="next" id="gNextTip">
+          <summary>单步做完，然后呢？</summary>
+          <div class="nextbody">
+            <p>你刚一步步看完了公式怎么改一个格子。现在是空的表、从零开始——其实只有一件事没看过：<b>当它不再只走一个方向、而是每一格都试过之后，整张表会变成一张地图。</b>下面把上面的表直接拿去做「整轮训练」，看 100 趟之内它能不能绕开三个陷阱走到终点。</p>
+            <div class="btns" style="margin-top:8px"><button class="btn" id="gGoBulk">展开「整轮训练」↓</button></div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <details class="more" id="gMore">
+      <summary>看完单步，再试「整轮训练」</summary>
+      <p class="sec-sub" style="margin-top:10px">单步走明白了，再让它连跑很多趟，看上面那张表怎么长成一张完整的地图。下面还挂着 α / γ / ε 三个旋钮，拖完再点「跑 100 回合」。</p>
+    <div class="lab">
+      <div class="lab-stage">
+        <canvas id="gridBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，三个陷阱格"></canvas>
+        <div class="cap"><span class="live"></span><span id="gLive">准备就绪 — 点「跑 100 回合」看它学</span></div>
+      </div>
+      <div class="lab-side">
+        <div class="statrow">
+          <div class="stat"><span class="k">已跑回合</span><span class="v" id="gEp">0</span></div>
+          <div class="stat"><span class="k">最近 20 回合平均分</span><span class="v" id="gAvg">–</span></div>
+          <div class="stat"><span class="k">走到终点了吗</span><span class="v" id="gWin">还没</span></div>
+        </div>
+        <canvas id="gChart" class="chart" width="560" height="140" role="img" aria-label="每回合得分随训练的变化曲线"></canvas>
+
+        <div class="ctl">
+          <div class="row"><label for="gAlpha">学习率 α</label><input id="gAlpha" type="range" min="0.02" max="1" step="0.02" value="0.2"><output id="gAlphaO">0.20</output></div>
+          <div class="row"><label for="gGam">折扣 γ</label><input id="gGam" type="range" min="0.5" max="1" step="0.01" value="0.95"><output id="gGamO">0.95</output></div>
+          <div class="row"><label for="gEps">探索 ε</label><input id="gEps" type="range" min="0.01" max="1" step="0.01" value="0.2"><output id="gEpsO">0.20</output></div>
+          <p class="lab-note">这三个数就是 Q-learning 的全部旋钮。其余全是表格。</p>
+          <div class="btns">
+            <button class="btn primary" id="gRun">跑 100 回合</button>
+            <button class="btn" id="gReset">清空重来</button>
+          </div>
+          <details class="fix" id="gDetail">
+            <summary>为什么我的代码跑不出结果？</summary>
+            <div class="fixbody">
+              <p>最常见的三个原因，都在你能改的这三个数里：</p>
+              <p><b>α 太大</b>（接近 1）→ 每步都推翻上一次，表永远在抖。<b>α 太小</b>（接近 0.02）→ 要跑几万回合才动。</p>
+              <p><b>ε 设成 0</b> → 它只会沿老路走，永远发现不了新路。设成 1 → 永远在瞎走。</p>
+              <p><b>γ 太小</b> → 它只看眼前一步，不会为了 10 步后的终点绕路。试着把 γ 拖到 0.5，看路径怎么变短。</p>
+              <p>还有一类不是超参问题：免费教材里的 <code>gym 0.18.3</code> 在 2025 年的 Python 上装不上，<code>reset()/step()</code> 的返回值也变了（新库叫 <code>gymnasium</code>）。那不是你笨。</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+    </details>
+  </section>
+
+  <section class="sec" id="banditlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 02</span>
+      <h2>探索与利用：三个老虎机，你只有 100 次机会</h2>
+    </div>
+    <p class="sec-sub">这里没有"下一步"可走——每次选择都不可逆。看懂下面三条，你就知道为什么"多试"和"死磕"是对立的。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它在学什么？</b>每台机器值多少分——不是猜的，是拉过之后用平均分估计出来的（拉的次数越多，估计越准）。</p>
+      <p><b>② 怎么学？</b>哪台看起来好，就多拉几把；但也得留一点机会试别的，否则可能永远错过更好的那台。</p>
+      <p><b>③ 这就是「探索与利用」。</b>ε-greedy：以 ε 的概率随机试，否则挑当前平均分最高的。UCB：分数里加一项"没怎么拉过的机器优先"，靠不确定性选。</p>
+      </div>
+      <span class="fml">ε-greedy：以概率 <i>ε</i> 随机试一臂，否则拉平均分最高的<br>UCB：平均分 + c · √( ln 总次数 ÷ 该臂次数 ) — 拉得少的臂会被加分</span>
+    </div>
+
+    <div class="lab stack">
+      <div class="lab-stage">
+        <canvas id="banditBoard" class="board wide" width="720" height="240" role="img" aria-label="三台老虎机的手臂，每台显示当前平均收益和拉动次数"></canvas>
+        <div class="cap">条形 = 该臂当前平均收益（越长越好）· 灰色 = 真实均值（算法看不见）</div>
+      </div>
+      <div class="lab-side">
+        <div class="statrow">
+          <div class="stat"><span class="k">已拉次数</span><span class="v" id="bN">0</span></div>
+          <div class="stat"><span class="k">累计收益</span><span class="v" id="bRew">0.0</span></div>
+          <div class="stat"><span class="k">最优臂</span><span class="v" id="bBest">?</span></div>
+        </div>
+        <canvas id="bChart" class="chart" width="560" height="140" role="img" aria-label="三臂拉动次数随时间的分布"></canvas>
+
+        <div class="seg" id="bAlgo">
+          <button data-algo="eps" class="on">ε-greedy</button>
+          <button data-algo="ucb">UCB</button>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="bEps">ε（ε-greedy 用）</label><input id="bEps" type="range" min="0" max="1" step="0.01" value="0.1"><output id="bEpsO">0.10</output></div>
+          <div class="row"><label for="bC">c（UCB 用）</label><input id="bC" type="range" min="0.1" max="3" step="0.1" value="1.0"><output id="bCO">1.0</output></div>
+          <p class="lab-note">把 ε 拉到 0，它会死磕第一个赢过的臂——这就是"利用"过头。</p>
+          <div class="btns">
+            <button class="btn primary" id="bRun">拉 100 次</button>
+            <button class="btn" id="bReset">换一副新机器</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="verdict">
+      <h3>算法在解的那道题</h3>
+      <p>没有哪一格有"正确答案"。奖励是一步一步给的、还会迟到。你只能改一个东西：<b>看到奖励之后，怎么改自己的选择概率。</b>这就是强化学习跟监督学习唯一的、也是根本的区别。</p>
+    </div>
+  </section>
+
+
+  <section class="sec" id="pricelab">
+    <div class="sec-h">
+      <span class="sec-n">实验 03 · 应用</span>
+      <h2>定价：奖励写错，它就"正确地"学歪</h2>
+    </div>
+    <p class="sec-sub">一个水果摊，每天定价、决定要不要补货。同一套 Q-learning，只换奖励——你会亲眼看到：<b>奖励怎么定义，它就怎么学</b>。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它在学什么？</b>一张"什么时候定什么价、要不要补货"的表。地盘小，所以能穷举：价格 1–10 元 × 库存 6 档 × 补货与否。</p>
+      <p><b>② 怎么学？</b>跟实验 01 完全同一个公式，只是奖励换成当天的利润：卖得多就加分，货压着就扣分。</p>
+      <p><b>③ 为什么要看两种奖励？</b>因为"什么叫利润"有两种写法：一种只管卖，一种连"货压着"也算钱。<b>奖励写错，它会学出一个「越卖越干净」的假聪明策略。</b></p>
+      </div>
+      <span class="fml">奖励 = 当天卖货收入 − 货压着的成本　或　奖励 = 当天卖货收入（就是这样）</span>
+    </div>
+
+    <div class="seg" id="pReward">
+      <button data-r="full" class="on">奖励：算全部成本（正常）</button>
+      <button data-r="short">奖励：只管卖货收入（写漏了成本）</button>
+    </div>
+
+    <div class="lab stack">
+      <div class="lab-stage">
+        <canvas id="priceBoard" class="board wide" width="720" height="240" role="img" aria-label="每天定价与当日利润的柱状图"></canvas>
+        <div class="cap"><span class="live"></span><span id="pLive">准备就绪 — 点「跑 200 轮」看它学定价</span></div>
+      </div>
+      <div class="lab-side">
+        <div class="statrow">
+          <div class="stat"><span class="k">累计利润</span><span class="v" id="pSum">0.0</span></div>
+          <div class="stat"><span class="k">这一轮学得怎么样</span><span class="v" id="pLast">—</span></div>
+          <div class="stat"><span class="k">它今天选的价</span><span class="v" id="pDay">—</span></div>
+          <div class="stat"><span class="k">真实利润（不管它怎么想）</span><span class="v" id="pReal">—</span></div>
+        </div>
+        <canvas id="pChart" class="chart" width="560" height="160" role="img" aria-label="每轮总利润随训练的变化"></canvas>
+        <div class="ctl">
+          <div class="row"><label for="pEps">探索 ε</label><input id="pEps" type="range" min="0.02" max="1" step="0.01" value="0.2"><output id="pEpsO">0.20</output></div>
+          <div class="row"><label for="pAlpha">学习率 α</label><input id="pAlpha" type="range" min="0.05" max="1" step="0.05" value="0.25"><output id="pAlphaO">0.25</output></div>
+          <div class="btns">
+            <button class="btn primary" id="pRun">跑 200 轮（6000 天）</button>
+            <button class="btn" id="pReset">清空重来</button>
+          </div>
+          <p class="lab-note">先试左边「正常」跑完，再切「写漏了成本」跑同一套算法 —— 看它学到的价格和真实利润差多少。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="fanlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 04 · 应用 · ESP32</span>
+      <h2>风扇：它学会"该有多大推多大"</h2>
+    </div>
+    <p class="sec-sub">一个从 22° 慢慢升到 30° 的房间，一台风扇。它只做一件事：让你"体感"舒服，同时别太费电。<b>笨规则是"热了就开最大"</b>——你看它怎么把电费白白烧掉。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它在学什么？</b>一张"看到多少度、开几档"的表。ESP32 能测到的就两个数：室温、体感温度（室温减去风扇带来的降温）。动作四档：关、低、中、高。</p>
+      <p><b>② 奖励是什么？</b>体感温度越偏离 24° 扣分越多，再按当前档位扣电费。所以它要在"别热"和"别贵"之间找平衡。</p>
+      <p><b>③ 笨的规则为什么不行？</b>阈值控制只有开/关——一到 27° 就开最大，体感一下掉到 20°，过冷又关掉，来回拉锯。学到的策略是<b>分档微调</b>：从没动过到低档，再到中档、高档，一步一步来。</p>
+      </div>
+      <span class="fml">奖励 = −偏差 − 电费　　（偏差 = 体感离 24° 的距离，超过舒适区才算）</span>
+    </div>
+
+    <div class="lab stack">
+      <div class="lab-stage">
+        <canvas id="fanBoard" class="board wide" width="720" height="240" role="img" aria-label="室温、体感温度与风扇档位随时间变化"></canvas>
+        <div class="cap"><span class="live"></span><span id="fLive">准备就绪 — 点「跑 300 回合」看它学</span></div>
+      </div>
+      <div class="lab-side">
+        <div class="statrow">
+          <div class="stat"><span class="k">当前室温</span><span class="v" id="fTemp">—</span></div>
+          <div class="stat"><span class="k">体感温度</span><span class="v" id="fFeel">—</span></div>
+          <div class="stat"><span class="k">风扇档位</span><span class="v" id="fLevel">—</span></div>
+          <div class="stat"><span class="k">这一回合得分</span><span class="v" id="fRet">—</span></div>
+        </div>
+        <canvas id="fChart" class="chart" width="560" height="160" role="img" aria-label="每回合得分随训练的变化"></canvas>
+        <div class="ctl">
+          <div class="row"><label for="fEps">探索 ε</label><input id="fEps" type="range" min="0.02" max="1" step="0.01" value="0.05"><output id="fEpsO">0.05</output></div>
+          <div class="row"><label for="fReal">仿真真实度</label><input id="fReal" type="range" min="0" max="1" step="0.1" value="0"><output id="fRealO">0.0</output></div>
+          <p class="lab-note">把「仿真真实度」往右拖：<b>0</b> = 教科书里的完美世界；<b>1</b> = 传感器抖动 ±2°、风扇要 3 步才反应、偶尔有太阳晒进来。再跑一遍，看同一个策略变成什么样。</p>
+          <div class="btns">
+            <button class="btn primary" id="fRun">跑 300 回合</button>
+            <button class="btn" id="fDumb">看「笨规则」怎么做</button>
+            <button class="btn" id="fReset">清空重来</button>
+          </div>
+          <p class="lab-note">先跑完看学到的曲线，再按「看笨规则」——同一台风扇、同一段升温，两个得分放一起比。</p>
+        </div>
+      </div>
+    </div>
+    <details class="fix" id="fHw">
+      <summary>这个实验在 ESP32 上长什么样</summary>
+      <div class="fixbody">
+        <p><b>硬件</b>：ESP32 开发板 + DHT22 温湿度（或 DS18B20）+ 5V 小风扇 + MOS 管模块 + 12V 电源。想做调档就用电调 PWM，否则只要继电器开/关。</p>
+        <p><b>跑法</b>：模拟逻辑（4 档动作、体感奖励、Q 表）原样搬到固件里——状态用温度读数分 9 档，动作写 4 档 PWM。<b>训练在电脑上先跑好，只把学到的 Q 表烧进去</b>；板子平时只做查表。</p>
+
+        <p><b>为什么先软件、再硬件？</b>训练要试错上千次，真机上每次试错都要等一个回合（30 秒），还费电、有损耗。电脑上 3 秒能跑完 300 个回合。</p>
+
+        <p style="margin-top:12px"><b>② 学完的表长什么样（这才是要烧进板子的东西）</b></p>
+        <pre class="code" id="fCode">// Q 表：81 个状态 × 4 个动作（float，单位：分）
+const float Q[81][4] = {
+  { -2.41f, -2.93f, -3.10f, -3.55f },  // 状态 0 = 室温 0-4°C
+  { -2.10f, -2.44f, -2.77f, -3.02f },  // 状态 1
+  ...
+};
+// 固件运行时只做三件事：读传感器 → 查这张表 → 输出 PWM
+uint8_t pick_action(float temp, float feel) {
+  int st = bucket(temp) * 9 + bucket(feel);
+  int best = 0;
+  for (int a = 1; a < 4; a++) if (Q[st][a] > Q[st][best]) best = a;
+  return best;   // 0=关 1=低 2=中 3=高
+}</pre>
+        <p><b>大小</b>：81 × 4 × 4 字节 = 1.3 KB，ESP32 的 flash 随便放。导出的就是一串小数，不是模型文件。</p>
+
+        <p><b>③ 烧录 = 写固件，和 Q 表一起</b>：把上面这张表嵌进固件（C 数组）→ <code>idf.py flash</code> / Arduino 上传。表变了就重新编译烧一次，不用动其他代码。</p>
+
+        <p><b>④ 要一直学下去吗？——三种做法，按场景选</b></p>
+        <p style="margin:0 0 4px"><b>a) 一次性训练（推荐入门）</b>：电脑上训到收敛 → 导出 Q 表 → 烧进板子 → 之后永远只查表。简单、稳定、离线。</p>
+        <p style="margin:0 0 4px"><b>b) 增量学习（板子上继续学）</b>：固件里保留 Q 表，每次用真实反馈更新一小步（哪怕只是 <code>Q += 0.05 × 误差</code>）。适合环境会变（换个季节、换了灯），但<b>必须限制动作范围做安全边界</b>，否则它会为了试错去动不安全的动作。</p>
+        <p style="margin:0 0 4px"><b>c) 定期重训（全量替换）</b>：攒一批真实数据 → 回电脑上重训 → 覆盖旧表重新烧。适合有运维能力的场景（数据能传回来），好处是能发现"增量慢慢漂坏了"。</p>
+
+        <p style="margin-top:12px"><b>⑤ 增量 vs 全量，什么时候用哪个</b></p>
+        <p style="margin:0 0 4px"><b>增量（在板子上学）</b>：只适合环境变化慢、动作安全、且你敢让它自己试的场景。坑：数据少会学歪、越学越偏（漂移）、没有"回滚"按钮。</p>
+        <p style="margin:0 0 4px"><b>全量（重训替换）</b>：每次拿全量数据重新训，结果可复现、可回滚（保留上一版表）。代价是要把数据传回服务器、训练要时间。</p>
+        <p>手机 App / OTA 推送新 Q 表 = 全量更新的轻量做法：表只有 1 KB，OTA 一个 JSON 就行。</p>
+
+        <p style="margin-top:12px"><b>⑥ 真机上最容易翻车的三件事（就是你刚拖过的那个滑块）</b><br>
+        传感器 ±2° 抖动 → 状态必须分档；风扇 3 步后才见效 → 仿真里要加延迟；太阳晒进来 → 仿真里要有扰动。<b>先把「仿真真实度」拖到 1 再训练，再烧板子</b>，比在真机上试错便宜一万倍。</p>
+      </div>
+    </details>
+    <style>
+      .fixbody pre.code{font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--text-2);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0;white-space:pre}
+      .fixbody pre.code b{color:var(--text)}
+    </style>
+  </section>
+
+  <section class="sec" id="coollab">
+    <div class="sec-h">
+      <span class="sec-n">实验 05 · 概念</span>
+      <h2>空调：状态是连续的，表就装不下了</h2>
+    </div>
+    <p class="sec-sub">还是一个"表"的问题，但状态从格子变成了温度——连续量。<b>这一关是表格法的天花板：</b>再往前一步，就是 DQN 用神经网络代替这张表。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它在学什么？</b>一张"看到多少度、该按哪个键"的表。动作只有三个：制冷、不动、制热。</p>
+      <p><b>② 奖励是什么？</b>室温离目标 22° 越远扣分越多（<code>-|室温 − 22°|</code>，再加一点每步的固定成本）。所以它既要快，又不能过冲——过冲回来又得扣分。</p>
+      <p><b>③ 跟前面有什么不同？</b>这里温度是连续的（不是格子），表只能按"温度档"来存，一档里所有温度被当成同一个状态。想再准，就得把表换成函数——这就是 DQN 的理由。</p>
+      </div>
+      <span class="fml">Q(温度档, 动作) ← Q + α · <i>[ −|室温 − 22°| − 0.05 + γ · max Q(下一档, ·) − Q ]</i></span>
+    </div>
+
+    <div class="lab stack">
+      <div class="lab-stage">
+        <canvas id="coolBoard" class="board wide" width="720" height="240" role="img" aria-label="室温随时间的曲线与目标线"></canvas>
+        <div class="cap"><span class="live"></span><span id="cLive">准备就绪 — 点「跑 300 回合」</span></div>
+      </div>
+      <div class="lab-side">
+        <div class="statrow">
+          <div class="stat"><span class="k">当前室温</span><span class="v" id="cTemp">—</span></div>
+          <div class="stat"><span class="k">距离目标</span><span class="v" id="cDev">—</span></div>
+          <div class="stat"><span class="k">用了多少步</span><span class="v" id="cStep">0</span></div>
+        </div>
+        <canvas id="cChart" class="chart" width="560" height="160" role="img" aria-label="每回合耗步数随训练的变化"></canvas>
+        <div class="ctl">
+          <div class="row"><label for="cEps">探索 ε</label><input id="cEps" type="range" min="0.02" max="1" step="0.01" value="0.15"><output id="cEpsO">0.15</output></div>
+          <div class="btns">
+            <button class="btn primary" id="cRun">跑 300 回合</button>
+            <button class="btn" id="cReset">清空重来</button>
+          </div>
+          <p class="lab-note">跑完看左边：曲线从乱抖变成一条平滑的下坡，然后贴着目标线停住。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="more">
+    <div class="sec-h">
+      <span class="sec-n">继续读</span>
+      <h2>这只是五个实验。词和路线都单独成页。</h2>
+    </div>
+    <div class="cards">
+      <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：12 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……12 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
+      <a class="card" href="/path/"><span class="n">路径</span><h4>学习路径：四个阶段</h4><p>不按书单，按"会做"排。每一关都有"做到就算过"的硬标准，从看懂 Q 表到 RLHF。</p><span class="cgo">看学习路径 →</span></a>
+      <a class="card" href="/about/"><span class="n">关于</span><h4>这个站为什么做这个</h4><p>不卖课、不收集数据、不承诺包就业。只有一个目标：让"学不会"不成为你的错。</p><span class="cgo">看关于 →</span></a>
+    </div>
+  </section>
+
+  <section class="sec" id="path">
+    <div class="sec-h">
+      <span class="sec-n">下一步</span>
+      <h2>这五个实验通关，才算进了门</h2>
+    </div>
+    <div class="cards">
+      <a class="card" href="#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
+      <a class="card" href="https://gymnasium.farama.org/" target="_blank" rel="noopener"><span class="n">02</span><h4>换一个环境</h4><p>把 5×5 改成 10×10、换地形，看看同样的超参还灵不灵。真正的坑从这里开始（Gymnasium 是现在新库）。</p><span class="cgo">去 Gymnasium →</span></a>
+      <a class="card" href="https://stable-baselines3.readthedocs.io/" target="_blank" rel="noopener"><span class="n">03</span><h4>从表到函数</h4><p>网格小所以能存表；CartPole 状态是连续的，表存不下 → 这才是 DQN 要解决的问题。</p><span class="cgo">看 Stable-Baselines3 →</span></a>
+      <a class="card" href="https://spinningup.openai.com/" target="_blank" rel="noopener"><span class="n">04</span><h4>再看 PPO / RLHF</h4><p>上面搞定后，LLM 对齐（PPO→DPO→GRPO）才是当下真正热的一段。</p><span class="cgo">读 Spinning Up →</span></a>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
+    <span class="footnav">
+      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a>
+    </span>
+  </footer>
+</div>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"四个浏览器内可运行的强化学习实验：Q-learning 网格世界、多臂老虎机、动态定价、空调控制。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
+</script>
+<script type="module" src="/assets/rl.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习路径 · 强化学习实验台</title>
+<meta name="description" content="从零开始学强化学习：四个阶段、每一阶段做什么、做什么算过关。不按章节给书单，按"会做"给路线——先看懂 Q 表，再上神经网络，再做 PPO，最后是 RLHF 与 GRPO。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="学习路径 · 强化学习实验台">
+<meta property="og:description" content="四个阶段：看懂表 → 跑通经典算法 → 用神经网络（DQN/PPO）→ RLHF 与 GRPO。每一步都有可验证的过关标准。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/path/">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368; --acc-dim:rgba(255,90,60,.10); --acc-line:rgba(255,90,60,.30);
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.hdr{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 20px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.pagehead{padding:48px 0 26px}
+.pagehead .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
+.pagehead h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+.pagehead p{color:var(--text-2);font-size:16px;max-width:42em;margin:0}
+.stage{padding:36px 0;border-top:1px solid var(--line)}
+.stage .num{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--acc);display:block;margin-bottom:8px}
+.stage h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.025em;margin:0 0 6px;font-weight:700}
+.stage .goal{color:var(--text-2);font-size:15px;margin:0 0 18px;max-width:44em}
+.stage .goal b{color:var(--text)}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--surface);margin-bottom:12px}
+.card .q{font-size:15px;letter-spacing:-.01em;color:var(--text);margin:0 0 6px;font-weight:600}
+.card .a{color:var(--text-2);font-size:14px;margin:0 0 8px}
+.card .pass{font-family:var(--mono);font-size:12px;color:var(--text-3);margin:0}
+.card .pass b{color:var(--ok)}
+.card a{font-family:var(--mono);font-size:12px}
+.card a::after{content:" →";color:var(--acc)}
+.done{list-style:none;padding:0;margin:8px 0 0}
+.done li{position:relative;padding:5px 0 5px 22px;color:var(--text-2);font-size:14px;border-bottom:1px dashed var(--line)}
+.done li::before{content:"□";position:absolute;left:0;color:var(--text-3);font-family:var(--mono)}
+.num-tag{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text-3)}
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <nav>
+      <a href="/">实验台</a>
+      <a href="/wiki/">知识库</a>
+      <a href="/path/" class="on">学习路径</a>
+    </nav>
+  </header>
+
+  <section class="pagehead">
+    <span class="kicker">学习路径 · 四个阶段</span>
+    <h1>不按书单，按"<em style="font-style:normal;color:var(--acc)">会做</em>"排</h1>
+    <p>大多数人的问题不是资源不够，是不知道现在这一步该干嘛、做到什么算过关。下面按阶段给路线，每一关都有一条「做到就算过」的硬标准。</p>
+  </section>
+
+  <section class="stage" id="s0">
+    <span class="num">阶段 0 · 出门前</span>
+    <h2>必备的只有两样</h2>
+    <p class="goal">不需要线性代数、不需要微积分、不需要先学完深度学习。<b>只要两样：</b></p>
+    <ul class="done">
+      <li>会一点 Python（看得懂 for 循环、列表、字典就行）</li>
+      <li>知道"概率"是什么感觉（一个事件发生的可能性）</li>
+    </ul>
+    <p class="sec-sub" style="margin-top:14px">心里没底？先打开实验 01 走三步，完全不用写代码。</p>
+  </section>
+
+  <section class="stage" id="s1">
+    <span class="num">阶段 1 · 看懂那张表</span>
+    <h2>把 Q-learning 讲出来</h2>
+    <p class="goal">目标：<b>能用自己的话把"Q-learning 在学什么"讲给外行听。</b>这一阶段不用写一行代码。</p>
+    <div class="card">
+      <p class="q">做到就算过</p>
+      <p class="a">在实验 01 里，能用一句话说清：每个格子里的四个小数是什么；为什么点一次「下一步」数字会变；为什么 γ 拖小了它不再绕路。</p>
+      <p class="pass"><b>✓ 过关标准</b>：不看笔记，能把这三点说出来。</p>
+      <p><a href="/#gridlab">去实验 01</a>　<a href="/wiki/#s5">读知识库 §05</a></p>
+    </div>
+  </section>
+
+  <section class="stage" id="s2">
+    <span class="num">阶段 2 · 把经典算法跑通</span>
+    <h2>在真代码里跑出第一个学会的智能体</h2>
+    <p class="goal">目标：<b>在自己的电脑上（或网页 notebook 里）跑通一个真正学会的算法。</b>从 Q-learning 起步，再到多臂老虎机。</p>
+    <div class="card">
+      <p class="q">做什么</p>
+      <p class="a">找一个现成环境（Gymnasium 的 FrozenLake 最适合，它和你刚玩的网格几乎一样），跑通 Q-learning，看它从"老是掉进坑"变成"能走到终点"。</p>
+      <p class="pass"><b>✓ 过关标准</b>：同一份代码，跑 10 次，8 次以上能找到最优路径（RL 有随机性，要求 100% 是不现实的）。</p>
+      <p><a href="https://gymnasium.farama.org/" target="_blank" rel="noopener">Gymnasium 文档</a></p>
+    </div>
+    <div class="card">
+      <p class="q">做到就算过的第二件事</p>
+      <p class="a">把实验 02 的 ε-greedy 和 UCB 比较一次：同一组机器、同样次数，看哪个总分高。用自己的话说出差别。</p>
+      <p><a href="/#banditlab">去实验 02</a></p>
+    </div>
+  </section>
+
+  <section class="stage" id="s3">
+    <span class="num">阶段 3 · 从表到函数</span>
+    <h2>DQN 与 PPO：神经网络接进来</h2>
+    <p class="goal">目标：<b>用神经网络代替表格，跑通一个连续状态的任务。</b>这一步是分水岭：过了它，才算真的"会 RL"。</p>
+    <div class="card">
+      <p class="q">为什么必须过这一步</p>
+      <p class="a">实验 04 里你已经碰到过：温度只能分档，因为表存不下"无限多种温度"。DQN 就是把这张表换成一个神经网络——输入温度，输出四个方向的值。</p>
+      <p class="pass"><b>✓ 过关标准</b>：CartPole 训练后能稳定撑到 200 步（满分），连续跑 10 局有 8 局以上达标。</p>
+      <p><a href="/#coollab">先看实验 04 的档位问题</a></p>
+    </div>
+    <div class="card">
+      <p class="q">再往后：PPO</p>
+      <p class="a">PPO 是"直接改策略"那一派的代表，也是大模型对齐用的算法。先读它的两页原理（clip 裁剪为什么让它稳定），再用一个 PPO 示例跑一遍。</p>
+      <p class="pass"><b>✓ 过关标准</b>：能说出 PPO 和 Q-learning 的根本区别（一个先估价值，一个直接改概率）。</p>
+      <p><a href="https://stable-baselines3.readthedocs.io/" target="_blank" rel="noopener">Stable-Baselines3</a></p>
+    </div>
+  </section>
+
+  <section class="stage" id="s4">
+    <span class="num">阶段 4 · 当下最热的那段</span>
+    <h2>RLHF 与 GRPO：让模型更"有用"</h2>
+    <p class="goal">目标：<b>理解大模型为什么要用 RL 训，以及 PPO→DPO→GRPO 这条线各自解决了什么。</b>不用真的训一个 7B 模型，先看懂链条。</p>
+    <div class="card">
+      <p class="q">三个词一句话</p>
+      <p class="a">RLHF：用人的偏好排序训一个奖励模型，再用 PPO 调策略。<br>DPO：跳过奖励模型，直接优化"好答案概率 &gt; 差答案概率"。<br>GRPO：用"一组之间比高低"来代替价值函数，最近在大模型上很流行。</p>
+      <p class="pass"><b>✓ 过关标准</b>：能说出"为什么 RLHF 要排序而不是打分"。</p>
+      <p><a href="/wiki/#s12">读知识库 §12</a></p>
+    </div>
+  </section>
+
+  <section class="stage" id="s5">
+    <span class="num">阶段 5 · 常见死法</span>
+    <h2>你会卡在哪，以及为什么</h2>
+    <p class="goal">这些不是"你不行"，是这个领域公认的坑。<b>提前知道，就不会把失败当成自己笨。</b></p>
+    <div class="card">
+      <p class="q">① 装不上环境</p>
+      <p class="a">免费教材里的 <code>gym 0.18.3</code> 在 2025 年后的 Python 上装不上；<code>reset()/step()</code> 的返回值也变了（新库叫 Gymnasium）。照抄老教程报错，不说明你笨。</p>
+    </div>
+    <div class="card">
+      <p class="q">② 跑出来是随机结果</p>
+      <p class="a">RL 天生带随机性。同一份代码跑 10 次，结果可能相差很大——这不是 bug，是 RL 的常态。好的做法是多次跑取平均，而不是调参数调到"这一次过了"。</p>
+    </div>
+    <div class="card">
+      <p class="q">③ 超参一动就全军覆没</p>
+      <p class="a">α 太大、ε 太小、γ 太小——任何一条都能让学习彻底停摆。这也是为什么实验 01 把三个旋钮单独拉出来给你拖。</p>
+    </div>
+  </section>
+
+  <section class="stage" id="s6">
+    <span class="num">下一步</span>
+    <h2>现在就去</h2>
+    <p class="goal">不用一口气读完。按顺序做，做一关算一关。</p>
+    <p><a href="/#gridlab">① 实验 01：先走三步 →</a>　<a href="/wiki/">② 知识库 →</a></p>
+  </section>
+
+  <footer class="foot">
+    <span>学习路径 · 不收集数据、不写 cookie、不联网</span>
+    <span>RL Playground</span>
+  </footer>
+</div>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"强化学习学习路径","description":"从零学强化学习的四个阶段：看懂 Q 表、跑通经典算法、用神经网络（DQN/PPO）、RLHF 与 GRPO。每阶段附可验证的过关标准。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+</script>
+</body>
+</html>

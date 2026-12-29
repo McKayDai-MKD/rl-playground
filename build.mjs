@@ -1,0 +1,77 @@
+// Build the deployable site into ./dist — zero dependencies.
+// dist/ is disposable; src/ is the source of truth.
+//
+// Pages (pretty URLs, one directory per route — same shape the existing sites use):
+//   /               首页（四个实验）
+//   /wiki/          知识库（12 个概念）
+//   /path/          学习路径（四阶段 + 过关标准）
+//   /about/         关于本站
+//   /404.html
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const ORIGIN = 'https://rl.kernellens.dev';
+const SRC = resolve(ROOT, 'src');
+const DIST = resolve(ROOT, 'dist');
+
+// 只清内容、不删 dist 目录本身：本地预览服务占用目录时 rmSync 会失败。
+mkdirSync(resolve(DIST, 'assets'), { recursive: true });
+for (const e of readdirSync(DIST)) rmSync(resolve(DIST, e), { recursive: true, force: true });
+mkdirSync(resolve(DIST, 'assets'), { recursive: true });
+
+const PAGES = [
+  { file: 'index.html', out: 'index.html', url: '/', title: '强化学习实验台' },
+  { file: 'wiki.html', out: 'wiki/index.html', url: '/wiki/', title: '知识库' },
+  { file: 'path.html', out: 'path/index.html', url: '/path/', title: '学习路径' },
+  { file: 'about.html', out: 'about/index.html', url: '/about/', title: '关于' },
+];
+
+for (const p of PAGES) {
+  const dir = resolve(DIST, p.out, '..');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(resolve(DIST, p.out), readFileSync(resolve(SRC, p.file)));
+}
+
+// copy assets (js)
+for (const f of ['sims.js', 'rl.js']) {
+  writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
+}
+
+// robots
+writeFileSync(resolve(DIST, 'robots.txt'), `User-agent: *
+Allow: /
+
+Sitemap: ${ORIGIN}/sitemap.xml
+`);
+
+// sitemap
+const today = new Date().toISOString().slice(0, 10);
+writeFileSync(resolve(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${PAGES.map((p) => `  <url><loc>${ORIGIN}${p.url}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>${p.url === '/' ? '1.0' : '0.8'}</priority></url>`).join('\n')}
+</urlset>
+`);
+
+// headers
+writeFileSync(resolve(DIST, '_headers'), `/*
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; frame-ancestors 'self'
+
+/assets/*
+  Cache-Control: public, max-age=86400
+`);
+
+// 404
+writeFileSync(resolve(DIST, '404.html'), `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>页面不存在 · 强化学习实验台</title><style>body{background:#0a0b0e;color:#eef1f6;font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0}p a{color:#ff8368}</style></head>
+<body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">rl.kernellens.dev</a></p></div></body></html>`);
+
+console.log('built ->', DIST);
+for (const f of ['index.html', 'wiki/index.html', 'path/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
+  console.log(' ', f, statSync(resolve(DIST, f)).size, 'bytes');
+}

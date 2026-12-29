@@ -1,0 +1,379 @@
+// RL Playground — simulation engines.
+// No dependencies, no network. Every function returns plain objects so the
+// engines can be unit-tested in node and drawn on <canvas> in the browser.
+
+/* ---------------------------------------------------------------- utils -- */
+
+export function rng(seed) {
+  let s = (seed >>> 0) || 1;
+  return function () {
+    s |= 0; s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function argmax(arr) {
+  let best = 0;
+  for (let i = 1; i < arr.length; i++) if (arr[i] > arr[best]) best = i;
+  return best;
+}
+
+/* ------------------------------------------------------------- GridWorld --
+   State = (row, col) flattened to r*cols+c. Actions: 0 up, 1 right, 2 down, 3 left.
+   Rewards are the raw reward for entering a cell (step cost included).
+--------------------------------------------------------------------------- */
+
+export const GRID_DEFAULT = {
+  rows: 5, cols: 5, seed: 3,
+  start: [4, 0], goal: [0, 4],
+  traps: [[1, 1], [2, 3], [3, 1]],
+  walls: [[1, 2]],
+  stepReward: -0.04, goalReward: 1, trapReward: -1,
+  discount: 0.95, alpha: 0.2, epsilon: 0.2,
+};
+
+export function makeGrid(overrides) {
+  const cfg = Object.assign({}, GRID_DEFAULT, overrides || {});
+  const { rows, cols } = cfg;
+  const n = rows * cols;
+  const isTrap = (r, c) => cfg.traps.some(([tr, tc]) => tr === r && tc === c);
+  const isWall = (r, c) => cfg.walls.some(([wr, wc]) => wr === r && wc === c);
+  const isGoal = (r, c) => r === cfg.goal[0] && c === cfg.goal[1];
+
+  const MOVE = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+  function step(s, a) {
+    const r = Math.floor(s / cols), c = s % cols;
+    let nr = r + MOVE[a][0], nc = c + MOVE[a][1];
+    let reward = cfg.stepReward;
+    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || isWall(nr, nc)) { nr = r; nc = c; }
+    else if (isGoal(nr, nc)) reward = cfg.goalReward;
+    else if (isTrap(nr, nc)) reward = cfg.trapReward;
+    return { s2: nr * cols + nc, reward };
+  }
+
+  return {
+    cfg, rows, cols, n, start: cfg.start[0] * cols + cfg.start[1],
+    isTrap, isWall, isGoal, step,
+    cell(s) { return [Math.floor(s / cols), s % cols]; },
+    reset() { return this.start; },
+  };
+}
+
+/* ----------------------------------------------------------- Q-learning -- */
+
+export function makeQ(grid) {
+  return new Float64Array(grid.n * 4); // 0-initialised is standard
+}
+
+function argmaxOf(q, s) {
+  const b = s * 4;
+  let best = 0;
+  for (let k = 1; k < 4; k++) if (q[b + k] > q[b + best]) best = k;
+  return best;
+}
+
+export function qLearnStep(q, grid, state, alpha, epsilon, r, discount) {
+  const a = epsilon > 0 && r() < epsilon ? Math.floor(r() * 4) : argmaxOf(q, state);
+  const { s2, reward } = grid.step(state, a);
+  const oldQ = q[state * 4 + a];
+  const maxNext = q[s2 * 4 + argmaxOf(q, s2)];
+  const target = reward + discount * maxNext;
+  const i = state * 4 + a;
+  q[i] += alpha * (target - q[i]);
+  return { s2, reward, a, oldQ, target, newQ: q[i], nextMax: maxNext };
+}
+
+/* --------------------------------------------------------------- Bandit --
+   Multi-armed bandit. k arms, true means drawn once per run. The only thing
+   you get back is a reward from the arm you chose.
+--------------------------------------------------------------------------- */
+
+export function makeMab(k, seed) {
+  const r = rng(seed || 11);
+  const means = Array.from({ length: k }, () => 0.15 + r() * 0.75);
+  return {
+    k, means,
+    reset() {},
+    pull(a) { return means[a] + (r() - 0.5) * 0.6; },
+    best() { return means.indexOf(Math.max.apply(null, means)); },
+  };
+}
+
+/* --------------- bandit algorithms (state is per-arm statistics) ----------- */
+
+export function makeEpsGreedy(k, epsilon) {
+  return { k, epsilon, n: new Int32Array(k), sum: new Float64Array(k) };
+}
+export function epsGreedyPick(st, r) {
+  // untried arms first (optimistic initialisation)
+  for (let a = 0; a < st.k; a++) if (st.n[a] === 0) return a;
+  if (r() < st.epsilon) return Math.floor(r() * st.k);
+  let best = 0, bv = -Infinity;
+  for (let a = 0; a < st.k; a++) {
+    const v = st.sum[a] / st.n[a];
+    if (v > bv) { bv = v; best = a; }
+  }
+  return best;
+}
+export function updateMean(st, a, reward) { st.n[a]++; st.sum[a] += reward; }
+
+/* ------------------------------------------------------------- Policy -- */
+
+export function greedyTrajectory(grid, q, start) {
+  const path = [start];
+  let s = start;
+  for (let t = 0; t < 200; t++) {
+    if (grid.isGoal.apply(null, grid.cell(s)) || grid.isTrap.apply(null, grid.cell(s))) break;
+    s = grid.step(s, argmaxOf(q, s)).s2;
+    path.push(s);
+  }
+  return path;
+}
+
+/* ====================================================== 03 pricing ======
+   Dynamic pricing: one product. We pick a price in {1..maxPrice}; demand
+   falls as price rises, with noise. Reward = profit · demand is sold, stock
+   decays, and every unit left in stock costs money at the end.
+   State = (price, stock bucket) so the policy can learn "when stock is
+   low, price up; when stock is full, discount".
+--------------------------------------------------------------------------- */
+
+export const PRICE_DEFAULT = {
+  maxPrice: 10,
+  baseDemand: 24,       // units demanded at price 0 (before noise)
+  unitCost: 1.0,        // holding cost per unit per day — high on purpose: ice cream melts
+  restockFee: 1,        // fixed cost of ordering a batch
+  batch: 50,            // units per restock order
+  stockMax: 60,         // capacity
+  stock0: 60,           // starting stock
+  days: 30,             // horizon per episode
+  noise: 0.3,
+  discount: 0.95, alpha: 0.3, epsilon: 0.2,
+  epsMin: 0.05, epsDecay: 0.995,
+};
+
+export function makePricing(overrides) {
+  const cfg = Object.assign({}, PRICE_DEFAULT, overrides || {});
+  const { maxPrice, baseDemand, unitCost, restockFee, batch, stockMax, days } = cfg;
+  const nPrices = maxPrice + 1;
+  const nStock = stockMax + 1;
+  // state = (price chosen yesterday, stock bucket, restocked yesterday 0/1)
+  // The policy is free to choose price AND whether to reorder; the reorder
+  // decision is invisible in the state except through the stock level, so the
+  // second action is a separate column the agent learns for each state.
+  const STOCKS = [0, 12, 24, 36, 48, 60];
+  const sBucket = (v) => Math.min(STOCKS.length - 1, Math.round(v / (stockMax / (STOCKS.length - 1))));
+  const nStates = nPrices * STOCKS.length * 2; // price × stock × ordered-flag
+  const nActions = nPrices * 2;                // (price, reorder bit)
+  const idx = (price, sb, ord) => (price * STOCKS.length + sb) * 2 + ord;
+  const aIdx = (price, ord) => price * 2 + ord;
+
+  let stock = cfg.stock0, day = 0, ord = 0;
+  const r = rng(7);
+
+  function demand(price) {
+    const mean = baseDemand * (1 - price / nPrices) + (r() - 0.5) * cfg.noise * 2;
+    return Math.max(0, Math.min(stock, Math.round(mean)));
+  }
+
+  function reset() { stock = cfg.stock0; day = 0; ord = 0; return idx(0, sBucket(stock), 0); }
+
+  function step(state, action) {
+    const p = Math.floor(action / 2);
+    const reorder = action % 2 === 1;
+    const sold = demand(p);
+    const revenue = sold * p;
+    const holding = stock * unitCost;
+    stock = Math.max(0, stock - sold);
+    let fee = 0;
+    if (reorder) {
+      const room = Math.max(0, stockMax - stock);
+      const add = Math.min(batch, room);
+      stock += add;
+      fee = restockFee;
+    }
+    day++;
+    const done = day >= days;
+    const reward = revenue - holding - fee - (done ? stock * unitCost * 0.5 : 0);
+    ord = reorder ? 1 : 0;
+    return { s2: idx(p, sBucket(stock), ord), reward, revenue, sold, profit: revenue - holding - fee, done, stock, reorder };
+  }
+
+  // deterministic replay of a policy's action sequence from the starting stock
+  function replay(actions) {
+    let st = cfg.stock0, path = [], ret = 0;
+    for (let i = 0; i < actions.length; i++) {
+      const p = Math.floor(actions[i] / 2), reorder = actions[i] % 2 === 1;
+      const mean = Math.max(0, Math.round(baseDemand * (1 - p / nPrices)));
+      const sold = Math.min(st, mean);
+      const revenue = sold * p, holding = st * unitCost;
+      st = Math.max(0, st - sold);
+      let fee = 0;
+      if (reorder) { const add = Math.min(batch, Math.max(0, stockMax - st)); st += add; fee = restockFee; }
+      const done = i === actions.length - 1;
+      const reward = revenue - holding - fee - (done ? st * unitCost * 0.5 : 0);
+      ret += reward;
+      path.push({ price: p, profit: reward, sold, stock: st, reorder });
+    }
+    return { path, ret };
+  }
+
+  return { cfg, maxPrice, nPrices, nStock, nStates, nActions, idx, aIdx, reset, step, replay,
+    get stock() { return stock; }, get day() { return day; }, get stockMax() { return stockMax; } };
+}
+
+/* ====================================================== 04 cooling ======
+   A thermostat: room temperature 0..40, setpoint 22. Actions: cool, hold,
+   heat. The plant has inertia toward the outside temperature (28°), so a
+   controller that "bangs" overshoots and pays a penalty for |temp - target|
+   every step. Q-learning over (temp bucket, outside bucket) finds a gentle
+   nudge policy.
+--------------------------------------------------------------------------- */
+
+export const COOL_DEFAULT = {
+  target: 22, startTemp: 28, outside: 34,
+  coolPower: 0.8, heatPower: 0.8, inertia: 0.25,
+  maxSteps: 60, stepCost: 0.05, settle: 0.5,
+  discount: 0.95, alpha: 0.2, epsilon: 0.15,
+};
+
+export function makeCooling(overrides) {
+  const cfg = Object.assign({}, COOL_DEFAULT, overrides || {});
+  const tempMin = 0, tempMax = 40;
+  const BUCKETS = 9; // 0..8 → ~4.4° per bucket
+  const nStates = BUCKETS * BUCKETS; // (temp bucket, outside bucket)
+  const nActions = 3;                 // 0 cool, 1 hold, 2 heat
+  const lvl = (t) => Math.max(0, Math.min(BUCKETS - 1, Math.floor((t - tempMin) / ((tempMax - tempMin) / BUCKETS))));
+  const idx = (tb, ob) => tb * BUCKETS + ob;
+
+  let temp = cfg.startTemp, steps = 0;
+  let outside = cfg.outside;
+
+  function step(state, action) {
+    let d = (outside - temp) * cfg.inertia * 0.1;
+    if (action === 0) d -= cfg.coolPower;
+    else if (action === 2) d += cfg.heatPower;
+    temp = Math.max(tempMin, Math.min(tempMax, temp + d));
+    steps++;
+    const dev = Math.abs(temp - cfg.target);
+    const reward = -dev - cfg.stepCost;
+    const done = steps >= cfg.maxSteps || dev < cfg.settle;
+    return { s2: idx(lvl(temp), lvl(outside)), reward, done, temp };
+  }
+
+  function reset() { temp = cfg.startTemp; steps = 0; outside = cfg.outside; return idx(lvl(temp), lvl(outside)); }
+  return { cfg, BUCKETS, nStates, nActions, idx, lvl, reset, step,
+    get temp() { return temp; }, get steps() { return steps; }, get outside() { return outside; } };
+}
+
+/* ====================================================== 05 ESP32 fan ======
+   A room fan cannot change the room temperature — it only changes how hot
+   you *feel*, and it costs electricity. Reward = comfort − electricity.
+
+   The naive controller is a threshold (ON above 27°, OFF below 23°): it only
+   knows "on/off", so it lives in the wrong band. The agent sees two numbers
+   an ESP32 actually has (room temperature, feels-like temperature) and learns
+   a graded rule — low at 25°, mid at 26°, high at 27°, rest at 23°.
+
+   One episode = the room heats up from 22° toward 30°. State = (room bucket,
+   feels-like bucket), action = 0..3.
+
+   "sim2real" (realism) adds the three things the web simulation normally
+   leaves out — sensor noise, actuator delay, external disturbance — so the
+   learner can see WHY a policy trained in a perfect sim stops being safe
+   on the board, and why you add those knobs to the sim before you burn.
+--------------------------------------------------------------------------- */
+
+export const FAN_DEFAULT = {
+  startTemp: 22,          // room starts comfortable
+  outside: 30,            // the room heats toward this
+  heatRate: 1.1,          // °C per step while the fan is off
+  relief: [0, 2.5, 3.5, 4.5],       // °C of feels-like relief per fan level
+  comfort: 24, comfortBand: 1,     // feels-like target band: 23–25 (tight on purpose)
+  powerCost: [0, 0.1, 0.1, 0.1],   // cost per step for each level
+  maxSteps: 30, settle: 0.5,
+  discount: 0.95, alpha: 0.25, epsilon: 0.05,
+  ema: 0.5,                        // sensor smoothing: new = ema*new + (1-ema)*old
+  // realism (sim2real). 0 = the clean textbook simulation.
+  realism: 0,                      // 0..1 — the UI slider
+  sensorNoise: 0.0,                // ± °C per reading (DHT22 is ±2)
+  actionDelay: 0,                  // steps the fan command waits before taking effect
+  disturbance: 0.0,                // occasional +°C jolt (sun through the window)
+  disturbanceRate: 0.08,           // chance per step
+};
+
+export function makeFan(overrides) {
+  const cfg = Object.assign({}, FAN_DEFAULT, overrides || {});
+  const BUCKETS = 9;                       // 0..8 → 4.4° per bucket
+  const nStates = BUCKETS * BUCKETS;       // (room bucket, feels-like bucket)
+  const nActions = 4;
+  const lvl = (t) => Math.max(0, Math.min(BUCKETS - 1, Math.floor(t / (40 / BUCKETS))));
+  const feels = (temp, action) => temp - cfg.relief[action];
+
+  // realism components, derived from the 0..1 slider
+  const r = Math.max(0, Math.min(1, cfg.realism));
+  const p = {
+    noise: cfg.sensorNoise != null ? cfg.sensorNoise : r * 2.0,
+    delay: cfg.actionDelay != null ? cfg.actionDelay : Math.round(r * 3),
+    disturb: cfg.disturbance != null ? cfg.disturbance : r * 2.2,
+  };
+  const rnd = rng(17);
+
+  // the RAW (possibly noisy) number the ESP32 reads; the agent only sees this
+  let temp = cfg.startTemp, steps = 0;
+  let sensor = temp;                       // shown in the UI: raw sensor value
+  let pending = cfg.startTemp;             // temp after the actuator delay queue
+  const queue = [];                        // pending feels-like bucket to land
+
+  // obs: state index from a sensor reading. With noise, the reading can land
+  // in a different bucket than the truth — that IS the sim2real lesson.
+  const obsIdx = (reading, action) => {
+    const feel = reading - cfg.relief[action];
+    return lvl(reading) * BUCKETS + lvl(feel);
+  };
+  const trueIdx = (action) => lvl(temp) * BUCKETS + lvl(feels(temp, action));
+
+  function reset() {
+    temp = cfg.startTemp; steps = 0; sensor = temp; queue.length = 0;
+    return obsIdx(sensor, 0);
+  }
+
+  function step(state, action) {
+    // 1) the room heats (with occasional sun bursts when realism > 0)
+    let heat = cfg.heatRate;
+    if (p.disturb > 0 && rnd() < cfg.disturbanceRate) heat += p.disturb;
+    temp = Math.min(cfg.outside + 2, temp + heat);
+
+    // 2) the next sensor reading = truth + noise (DHT22 ±2°C)
+    sensor = temp + (p.noise > 0 ? (rnd() - 0.5) * 2 * p.noise : 0);
+
+    // 3) the actuator: this step's feel uses the command from `delay` steps ago
+    //    (a queue of pending commands; older commands land first)
+    let act = action;
+    if (p.delay > 0) {
+      queue.push(action);
+      if (queue.length > p.delay) act = queue.shift();
+      else act = 0;                         // fan has not reacted yet
+    }
+    const feel = feels(temp, act);
+    steps++;
+    const dev = Math.max(0, Math.abs(feel - cfg.comfort) - cfg.comfortBand);
+    const reward = -dev - cfg.powerCost[action] * 3;
+    const done = steps >= cfg.maxSteps || temp >= cfg.outside - 0.01;
+
+    // the state the agent OBSERVES is built from the noisy sensor reading
+    const obs = obsIdx(sensor, action);
+    return { s2: obs, trueS2: trueIdx(act), reward, done, temp, sensor, feel, act };
+  }
+
+  return { cfg, BUCKETS, nStates, nActions, lvl, reset, step, feels, obsIdx, trueIdx,
+    get temp() { return temp; }, get sensor() { return sensor; }, get steps() { return steps; },
+    realismParams: p };
+}
+
+/* helper: the dumb threshold controller (ON above 27°, OFF below 23°) */
+export function dumbFanController(temp, outside = 30) {
+  return temp > 27 ? 2 : 0;
+}

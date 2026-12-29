@@ -1,0 +1,1085 @@
+// RL Playground — page wiring: canvas drawing + controls.
+// Pure local computation: no network, no storage, no analytics.
+
+import { rng, makeGrid, makeQ, qLearnStep, makeMab, makePricing, makeCooling, makeFan, dumbFanController } from './sims.js';
+
+const $ = (id) => document.getElementById(id);
+const COL = {
+  bg: '#0a0b0e', surface: '#0d1014', line: '#262d3a', line2: '#3a4353',
+  text: '#eef1f6', text2: '#9aa4b4', text3: '#646d7d',
+  acc: '#ff5a3c', acc2: '#ff8368', ok: '#35d07f', warn: '#ffb02e',
+  blue: '#5aa2ff', trap: '#ff5a3c',
+};
+const FONT = "12px ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace";
+
+/* ================================================================ 01 grid == */
+
+const G = (() => {
+  const stepBoard = $('gBoard');            // the interactive single-step board
+  const sctx = stepBoard.getContext('2d');
+  const growBoard = $('gridBoard');         // the "train a hundred episodes" board
+  const gctx = growBoard.getContext('2d');
+  const chart = $('gChart');
+  const cctx = chart.getContext('2d');
+  const grid = makeGrid();
+  const q = makeQ(grid);
+  const rnd = rng(42);
+
+  // ---- stepper state (one move at a time) ----
+  const S = {
+    state: grid.start, moves: 0, total: 0,
+    eq: null,                  // last update payload {s, a, r, s2, oldQ, target, newQ}
+    trail: [],                 // visited cells (for a faint path)
+    done: false, lastA: -1,
+    autoTimer: null,
+  };
+
+  // ---- bulk-train state (the old lab, now inside <details>) ----
+  let episodes = 0, history = [], lastA2 = -1, trace = [];
+  const NAME = ['上', '右', '下', '左'];
+  const NAME_EN = ['up', 'right', 'down', 'left'];
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width;
+    const h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+
+  const qmax = () => Math.max(0.001, Math.max.apply(null, Array.from(q, (v) => Math.abs(v))));
+  const bestA = (s) => {
+    let b = 0;
+    for (let k = 1; k < 4; k++) if (q[s * 4 + k] > q[s * 4 + b]) b = k;
+    return b;
+  };
+
+  /* ---------- drawing ---------- */
+  function drawGrid(ctx, board, opts) {
+    const { highlight = null, showArrows = true } = opts || {};
+    const [w, h] = sizeCanvas(board);
+    const pad = 14;
+    const cell = Math.min(w - pad * 2, h - pad * 2) / grid.cols;
+    const ox = (w - cell * grid.cols) / 2;
+    const m = qmax();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+
+    for (let r = 0; r < grid.rows; r++) {
+      for (let c = 0; c < grid.cols; c++) {
+        const s = r * grid.cols + c;
+        const x = ox + c * cell, y = ox + r * cell;
+        const isGoal = grid.isGoal(r, c), isTrap = grid.isTrap(r, c), isWall = grid.isWall(r, c);
+        if (isWall) { ctx.fillStyle = '#1b2027'; ctx.fillRect(x, y, cell, cell); }
+        else {
+          const v = Math.max(0, Math.min(1, q[s * 4 + bestA(s)] / m));
+          ctx.fillStyle = isGoal ? 'rgba(53,208,127,.22)' : isTrap ? 'rgba(255,90,60,.18)'
+            : `rgba(255,90,60,${(0.03 + v * 0.24).toFixed(3)})`;
+          ctx.fillRect(x, y, cell, cell);
+        }
+        ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = FONT;
+        if (isGoal) { ctx.fillStyle = COL.ok; ctx.fillText('终', x + cell / 2, y + cell / 2); }
+        else if (isTrap) { ctx.fillStyle = COL.trap; ctx.fillText('陷', x + cell / 2, y + cell / 2); }
+        else if (isWall) { ctx.fillStyle = COL.text3; ctx.fillText('墙', x + cell / 2, y + cell / 2); }
+
+        // greedy arrow, when learned
+        if (showArrows && !isGoal && !isTrap && !isWall) {
+          const a = bestA(s), v = q[s * 4 + a];
+          if (v > 0.02) {
+            const cx = x + cell / 2, cy = y + cell / 2, len = cell * 0.22;
+            const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][a];
+            const sx = cx + dir[0] * cell * 0.10, sy = cy + dir[1] * cell * 0.10;
+            const ex = sx + dir[0] * len, ey = sy + dir[1] * len;
+            ctx.strokeStyle = 'rgba(238,241,246,.55)'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(ex, ey);
+            ctx.lineTo(ex - dir[0] * 4 - dir[1] * 3, ey - dir[1] * 4 - dir[0] * 3);
+            ctx.lineTo(ex - dir[0] * 4 + dir[1] * 3, ey - dir[1] * 4 + dir[0] * 3);
+            ctx.closePath(); ctx.fillStyle = 'rgba(238,241,246,.55)'; ctx.fill();
+          }
+        }
+      }
+    }
+  }
+
+  // per-cell readout: the four Q values, one decimal, printed over the
+  // painted value. Below 0.05 everything is still noise → show a dot.
+  function qText(ctx, x, y, s, cell) {
+    if (grid.isWall(...grid.cell(s))) return;
+    const vals = [0, 1, 2, 3].map((k) => q[s * 4 + k]);
+    let top = 0;
+    for (let k = 1; k < 4; k++) if (vals[k] > vals[top]) top = k;
+    // the cell that was just updated shows each direction's value in full
+    const just = !!(S.eq && S.eq.s === s);
+    const fs = Math.max(10, Math.round(cell * 0.19));
+    ctx.font = fs + "px ui-monospace,'SF Mono',Menlo,Consolas,monospace";
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const off = cell * 0.26;
+    for (let k = 0; k < 4; k++) {
+      const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][k];
+      const tx = x + dir[0] * off, ty = y + dir[1] * off;
+      const active = k === top && Math.abs(vals[k]) >= 0.05;
+      ctx.fillStyle = active ? COL.acc2 : COL.text3;
+      ctx.fillText((just || active) ? vals[k].toFixed(2) : '·', tx, ty);
+    }
+  }
+
+  /* ---------- stepper ---------- */
+  function stepOnce() {
+    if (S.done) return false;
+    const eps = 0; // in the stepper we always pick the greedy action, no exploration,
+    const a = bestA(S.state);            // so the reader sees the formula applied cleanly
+    // run the real Q-learning update on this (s, a) — same code path as training
+    const r = rng(1234);                  // any rng: epsilon=0 → unused
+    const upd = qLearnStep(q, grid, S.state, +$('gAlpha').value, 0, r, +$('gGam').value);
+    S.eq = { s: S.state, a, s2: upd.s2, r: upd.reward, oldQ: upd.oldQ, target: upd.target, newQ: upd.newQ, nextMax: upd.nextMax };
+    S.state = upd.s2;
+    S.moves++; S.total += upd.reward; S.lastA = a;
+    S.trail.push(upd.s2);
+    const [rr, cc] = grid.cell(upd.s2);
+    if (grid.isGoal(rr, cc) || grid.isTrap(rr, cc)) S.done = true;
+    return true;
+  }
+
+  function renderStepper() {
+    const [w, h] = sizeCanvas(stepBoard);
+    drawGrid(sctx, stepBoard, { highlight: S.state });
+    const pad = 14;
+    const cell = Math.min(w - pad * 2, h - pad * 2) / grid.cols;
+    const ox = (w - cell * grid.cols) / 2;
+    // values first, so the trail and the current-cell dot sit above them
+    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
+      if (grid.isWall(r, c)) continue;
+      qText(sctx, ox + c * cell + cell / 2, ox + r * cell + cell / 2, r * grid.cols + c, cell);
+    }
+    S.trail.forEach((s) => {
+      const [r, c] = grid.cell(s);
+      sctx.beginPath(); sctx.arc(ox + c * cell + cell / 2, ox + r * cell + cell / 2, cell * 0.055, 0, Math.PI * 2);
+      sctx.fillStyle = 'rgba(90,162,255,.6)'; sctx.fill();
+    });
+    const [sr, sc] = grid.cell(S.state);
+    sctx.beginPath(); sctx.arc(ox + sc * cell + cell / 2, ox + sr * cell + cell / 2, cell * 0.125, 0, Math.PI * 2);
+    sctx.fillStyle = COL.blue; sctx.fill();
+
+    const what = $('gWhat');
+    if (!S.eq) {
+      what.innerHTML = '<span class="big">从起点出发</span>现在表里全是 0——它什么都不知道。按「下一步」，看它走一步、表改一格。';
+    } else {
+      const e = S.eq;
+      const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
+      what.innerHTML =
+        `<span class="big">这一步：(${sr0 + 1},${sc0 + 1}) —${NAME[e.a]}→ (${sr2 + 1},${sc2 + 1})　得分 ${e.r.toFixed(2)}</span>` +
+        `这一格原来的值是 ${e.oldQ.toFixed(2)}；目标值 = 得分 ${e.r.toFixed(2)} + γ × 下一格最好值 ${e.nextMax.toFixed(2)} = <b>${e.target.toFixed(2)}</b>。` +
+        ` 朝它挪 ${(+$('gAlpha').value).toFixed(2)} → 新的值 <b>${e.newQ.toFixed(2)}</b>。`;
+    }
+    $('gMoves').textContent = String(S.moves);
+    $('gTot').textContent = S.total.toFixed(2);
+    $('gEnd').textContent = S.done ? (isGoalState(S.state) ? '到了 ✓' : '踩到陷阱 ✗') : '—';
+    $('gEnd').className = 'v' + (S.done ? (isGoalState(S.state) ? ' ok' : '') : '');
+
+    // trace lines
+    const tr = $('gTrace');
+    if (S.eq) {
+      const e = S.eq;
+      const line = document.createElement('div'); line.className = 'ln';
+      line.innerHTML = `step ${S.moves} · ${NAME_EN[e.a]} · Q ${e.oldQ.toFixed(2)} → <b>${e.newQ.toFixed(2)}</b>` +
+        `　(${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)}×${e.nextMax.toFixed(2)})`;
+      tr.insertBefore(line, tr.firstChild);
+      while (tr.children.length > 12) tr.removeChild(tr.lastChild);
+    }
+    $('gNext').disabled = S.done;
+  }
+  function isGoalState(s) { const [r, c] = grid.cell(s); return grid.isGoal(r, c); }
+
+  function newRun() {
+    S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
+    $('gTrace').innerHTML = '';
+    renderStepper();
+  }
+
+  function autoRun() {
+    if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; return; }
+    $('gAuto').textContent = '暂停';
+    const tick = () => {
+      if (!stepOnce()) { $('gAuto').textContent = '自动走'; S.autoTimer = null; renderStepper(); return; }
+      renderStepper();
+      S.autoTimer = setTimeout(tick, 550);
+    };
+    tick();
+  }
+
+  /* ---------- bulk trainer (kept from v1, now behind <details>) ---------- */
+  function learnOneEpisode() {
+    let s = grid.start, ret = 0, steps = 0;
+    const alpha = +$('gAlpha').value, gamma = +$('gGam').value, eps = +$('gEps').value;
+    while (steps++ < 200) {
+      const { s2, reward } = qLearnStep(q, grid, s, alpha, eps, rnd, gamma);
+      ret += reward; s = s2;
+      const [r, c] = grid.cell(s);
+      if (grid.isGoal(r, c) || grid.isTrap(r, c)) break;
+    }
+    episodes++; history.push(ret);
+    if (history.length > 400) history = history.slice(-400);
+  }
+  function greedyPath() {
+    let s = grid.start; const path = [s];
+    for (let t = 0; t < 60; t++) {
+      const [r, c] = grid.cell(s);
+      if (grid.isGoal(r, c) || grid.isTrap(r, c)) break;
+      s = grid.step(s, bestA(s)).s2; path.push(s);
+    }
+    return path;
+  }
+
+  function drawChart() {
+    const [w, h] = sizeCanvas(chart);
+    cctx.clearRect(0, 0, w, h);
+    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
+    if (!history.length) { cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center'; cctx.fillText('跑几个回合后，这里画出每回合得分', w / 2, h / 2); return; }
+    const pad = 18, n = history.length;
+    const max = Math.max(1, Math.max(...history)), min = Math.min(0, Math.min(...history));
+    const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+    const y = (v) => h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+    cctx.strokeStyle = COL.line; cctx.lineWidth = 1;
+    cctx.beginPath(); cctx.moveTo(pad, y(0)); cctx.lineTo(w - pad, y(0)); cctx.stroke();
+    cctx.strokeStyle = 'rgba(255,90,60,.35)'; cctx.lineWidth = 1; cctx.beginPath();
+    for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(history[i]));
+    cctx.stroke();
+    const win = Math.min(20, Math.max(1, Math.floor(n / 10) || 1));
+    cctx.strokeStyle = COL.acc2; cctx.lineWidth = 1.8; cctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      let sum = 0, lo = Math.max(0, i - win + 1);
+      for (let j = lo; j <= i; j++) sum += history[j];
+      cctx[i ? 'lineTo' : 'moveTo'](x(i), y(sum / (i - lo + 1)));
+    }
+    cctx.stroke();
+    cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left'; cctx.fillText('每回合得分', pad, 14);
+    cctx.textAlign = 'right'; cctx.fillText(String(episodes), w - pad, 14);
+  }
+
+  function drawGrowBoard() {
+    drawGrid(gctx, growBoard, { highlight: -1, showArrows: true });
+    // top-2 best-arrow cells get an accent outline in the bulk view
+    const [w] = sizeCanvas(growBoard);
+    const pad = 14; const cell = (w - pad * 2) / grid.cols;
+    for (let s = 0; s < grid.n; s++) {
+      const [r, c] = grid.cell(s);
+      if (grid.isGoal(r, c) || grid.isTrap(r, c) || grid.isWall(r, c)) continue;
+      if (q[s * 4 + bestA(s)] > 0.02) {
+        gctx.strokeStyle = 'rgba(255,131,104,.35)'; gctx.lineWidth = 1;
+        gctx.strokeRect(pad + c * cell + 3, pad + r * cell + 3, cell - 6, cell - 6);
+      }
+    }
+  }
+
+  function refreshStats() {
+    $('gEp').textContent = String(episodes);
+    const recent = history.slice(-20);
+    const avg = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
+    $('gAvg').textContent = recent.length ? avg.toFixed(2) : '–';
+    const path = greedyPath();
+    const [lr, lc] = grid.cell(path[path.length - 1]);
+    const win = grid.isGoal(lr, lc);
+    $('gWin').textContent = win ? '是' : '还没';
+    $('gWin').className = 'v' + (win ? ' ok' : '');
+    const live = $('gLive');
+    if (live) live.textContent = episodes === 0 ? '准备就绪 — 点「跑 100 回合」看它学'
+      : !win ? '它还在试错：' + episodes + ' 回合了，还没走到终点'
+        : '它找到了通往终点的路（已跑 ' + episodes + ' 回合）';
+  }
+
+  function run(n) {
+    const btn = $('gRun');
+    if (btn.disabled) return;
+    btn.disabled = true; const txt = btn.textContent; btn.textContent = '跑着…';
+    setTimeout(() => {
+      for (let i = 0; i < n; i++) learnOneEpisode();
+      drawGrowBoard(); drawChart(); refreshStats();
+      btn.disabled = false; btn.textContent = txt;
+    }, 30);
+  }
+  function resetBulk() {
+    q.fill(0); episodes = 0; history = [];
+    drawGrowBoard(); drawChart(); refreshStats();
+  }
+
+  // wire
+  $('gNext').addEventListener('click', () => { if (stepOnce()) renderStepper(); });
+  const goBulk = document.getElementById('gGoBulk');
+  if (goBulk) goBulk.addEventListener('click', () => {
+    const d = document.getElementById('gMore');
+    if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); }
+  });
+  $('gAuto').addEventListener('click', autoRun);
+  $('gNew').addEventListener('click', () => { if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; } newRun(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) { if (stepOnce()) renderStepper(); }
+  });
+  $('gRun').addEventListener('click', () => run(100));
+  $('gReset').addEventListener('click', resetBulk);
+  $('gAlpha').addEventListener('input', (e) => { $('gAlphaO').textContent = (+e.target.value).toFixed(2); });
+  $('gGam').addEventListener('input', (e) => { $('gGamO').textContent = (+e.target.value).toFixed(2); });
+  $('gEps').addEventListener('input', (e) => { $('gEpsO').textContent = (+e.target.value).toFixed(2); });
+  window.addEventListener('resize', () => { renderStepper(); drawGrowBoard(); drawChart(); });
+
+  // seed: the stepper gets its own zeroed table; the bulk trainer shares the same `q`
+  // so walking a few steps first makes the training run visibly "warm" — that is the point.
+  newRun(); drawGrowBoard(); drawChart(); refreshStats();
+
+  // the training UI lives inside a collapsed <details>; redraw when it opens
+  const more = $('gMore');
+  if (more) more.addEventListener('toggle', () => { if (more.open) { drawGrowBoard(); drawChart(); } });
+
+  return {};
+})();
+
+/* ================================================================ 02 bandit = */
+
+const B = (() => {
+  const board = $('banditBoard');
+  const ctx = board.getContext('2d');
+  const chart = $('bChart');
+  const cctx = chart.getContext('2d');
+  let mab = makeMab(3, 11);
+  let algo = 'eps';
+  let n = new Float64Array(mab.k);
+  let sum = new Float64Array(mab.k);
+  let total = 0, totalReward = 0;
+  let history = []; // per-step chosen arm
+  let counts = Array.from({ length: mab.k }, () => new Int32Array(0));
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width;
+    const h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+
+  function drawBoard() {
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+    const k = mab.k;
+    const pad = 22;
+    const gap = 16;
+    const bw = (w - pad * 2 - gap * (k - 1)) / k;
+    const maxR = 1.2;
+    for (let a = 0; a < k; a++) {
+      const x = pad + a * (bw + gap);
+      const baseY = h - 40;
+      const top = 46;
+      const H = baseY - top;
+      // ground line
+      ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, baseY); ctx.lineTo(x + bw, baseY); ctx.stroke();
+      // true mean bar (goes up from baseline)
+      const ty = baseY - (mab.means[a] / maxR) * H;
+      ctx.fillStyle = 'rgba(100,109,125,.30)';
+      ctx.fillRect(x, ty, bw, baseY - ty);
+      // learned mean bar
+      const learned = n[a] ? sum[a] / n[a] : 0;
+      const ly = baseY - (Math.max(0, Math.min(maxR, learned)) / maxR) * H;
+      ctx.fillStyle = a === mab.best() ? 'rgba(53,208,127,.85)' : 'rgba(255,90,60,.85)';
+      ctx.fillRect(x + bw * 0.28, ly, bw * 0.44, baseY - ly);
+      // label
+      ctx.fillStyle = COL.text2; ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('臂 ' + (a + 1), x + bw / 2, baseY + 18);
+      ctx.fillStyle = COL.text3; ctx.font = FONT;
+      ctx.fillText(n[a] + ' 次', x + bw / 2, baseY + 34);
+      // reward ticks
+      if (n[a]) {
+        ctx.fillStyle = COL.text; ctx.font = FONT;
+        ctx.fillText(learned.toFixed(2), x + bw / 2, ly - 8);
+      }
+    }
+    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('条形 = 当前平均收益 · 灰底 = 真实均值', pad, 14);
+  }
+
+  function drawChart() {
+    chart.style.height = '200px';
+    const [w, h] = sizeCanvas(chart);
+    cctx.clearRect(0, 0, w, h);
+    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
+    if (!history.length) {
+      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center';
+      cctx.fillText('拉几次后，这里画出三臂的选择分布', w / 2, h / 2);
+      return;
+    }
+    const pad = 18;
+    const nH = history.length;
+    const x = (i) => pad + (i / Math.max(1, nH - 1)) * (w - pad * 2);
+    // stacked proportion chart
+    const totals = new Float64Array(nH);
+    for (let i = 0; i < nH; i++) totals[i] = i + 1;
+    // running counts per arm, one pass; stacked bottom-up
+    const run = new Float64Array(mab.k);
+    const bw = Math.max(1, (w - pad * 2) / nH);
+    for (let i = 0; i < nH; i++) {
+      run[history[i]]++;
+      const tot = i + 1;
+      let acc = 0;
+      for (let a = 0; a < mab.k; a++) {
+        const col = a === mab.best() ? 'rgba(53,208,127,.55)' : a === 0 ? 'rgba(255,90,60,.55)' : 'rgba(90,162,255,.55)';
+        const seg = (h - pad * 2) * (run[a] / tot);
+        cctx.fillStyle = col;
+        cctx.fillRect(x(i), h - pad - acc - seg, bw, seg);
+        acc += seg;
+      }
+    }
+    cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left';
+    cctx.fillText('三臂占比（绿=最优臂）', pad, 14);
+    cctx.textAlign = 'right';
+    cctx.fillText(String(nH), w - pad, 14);
+  }
+
+  function pick() {
+    const eps = +$('bEps').value;
+    const c = +$('bC').value;
+    // untried arms first
+    for (let a = 0; a < mab.k; a++) if (n[a] === 0) return a;
+    if (algo === 'eps') {
+      if (Math.random() < eps) return Math.floor(Math.random() * mab.k);
+      let best = 0, bv = -Infinity;
+      for (let a = 0; a < mab.k; a++) { const v = sum[a] / n[a]; if (v > bv) { bv = v; best = a; } }
+      return best;
+    }
+    // UCB
+    let best = 0, bv = -Infinity;
+    for (let a = 0; a < mab.k; a++) {
+      const v = sum[a] / n[a] + c * Math.sqrt(Math.log(total + 1) / n[a]);
+      if (v > bv) { bv = v; best = a; }
+    }
+    return best;
+  }
+
+  function pull(nTimes) {
+    for (let t = 0; t < nTimes; t++) {
+      const a = pick();
+      const reward = mab.pull(a);
+      n[a]++; sum[a] += reward; total++; totalReward += reward;
+      history.push(a);
+    }
+    drawBoard(); drawChart(); refreshStats();
+  }
+
+  function refreshStats() {
+    $('bN').textContent = String(total);
+    $('bRew').textContent = totalReward.toFixed(1);
+    // 最优臂 is hidden until the run ends: revealing it during play would
+    // give the answer away and quietly change how people explore.
+    $('bBest').textContent = total >= 100 ? ('臂 ' + (mab.best() + 1)) : '拉完揭晓';
+  }
+
+  function reset() {
+    mab = makeMab(3, 11 + Math.floor(Math.random() * 1000));
+    n = new Float64Array(mab.k); sum = new Float64Array(mab.k);
+    total = 0; totalReward = 0; history = [];
+    drawBoard(); drawChart(); refreshStats();
+  }
+
+  $('bRun').addEventListener('click', () => pull(100));
+  $('bReset').addEventListener('click', reset);
+  $('bEps').addEventListener('input', (e) => { $('bEpsO').textContent = (+e.target.value).toFixed(2); });
+  $('bC').addEventListener('input', (e) => { $('bCO').textContent = (+e.target.value).toFixed(1); });
+  document.querySelectorAll('#bAlgo button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#bAlgo button').forEach((b) => b.classList.remove('on'));
+      btn.classList.add('on');
+      algo = btn.dataset.algo;
+    });
+  });
+  window.addEventListener('resize', () => { drawBoard(); drawChart(); });
+
+  drawBoard(); drawChart(); refreshStats();
+  return {};
+})();
+
+
+/* ================================================================= 03 pricing == */
+
+const P = (() => {
+  const board = $('priceBoard'); const ctx = board.getContext('2d');
+  const chart = $('pChart'); const cctx = chart.getContext('2d');
+  const env = makePricing();
+  const q = new Float64Array(env.nStates * env.nActions);
+  const rnd = rng(5);
+  let rounds = 0, sum = 0, total = 0;
+  let lastPath = [];        // {price, profit, sold} per day
+  let histRounds = [];      // total profit per round
+  let dayPrice = null;
+  let rewardMode = 'full';  // 'full' = honest profit; 'short' = revenue only (a bug)
+  let realProfit = null;    // the true profit of the learned policy's round
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width, h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+  const qvals = (s) => Array.from(q.subarray(s * env.nActions, s * env.nActions + env.nActions));
+  const greedy = (s) => { let b = 0, best = -Infinity; const v = qvals(s); for (let k = 0; k < v.length; k++) if (v[k] > best) { best = v[k]; b = k; } return b; };
+
+  function learnEpisode(eps) {
+    let s = env.reset(); let done = false, steps = 0; let path = []; let epRet = 0;
+    const e = Math.max(env.cfg.epsMin, eps * Math.pow(env.cfg.epsDecay, rounds));
+    const short = rewardMode === 'short';
+    while (!done && steps < 200) {
+      const a = rnd() < e ? Math.floor(rnd() * env.nActions) : greedy(s);
+      const st = env.step(s, a);
+      // the reward the AGENT learns from. 'short' deliberately drops the
+      // holding cost and the terminal write-off — the classic reward bug.
+      const feed = short ? st.revenue : st.reward;
+      const nextMax = Math.max.apply(null, qvals(st.s2));
+      q[s * env.nActions + a] += env.cfg.alpha * (feed + env.cfg.discount * nextMax - q[s * env.nActions + a]);
+      path.push({ price: Math.floor(a / 2), profit: st.reward, sold: st.sold, reorder: st.reorder });
+      epRet += feed;
+      s = st.s2; done = st.done; steps++;
+    }
+    return { path, epRet };
+  }
+
+  function greedyEpisode() {
+    // deterministic: run the learned policy over the noise-free replay for
+    // exactly one round (30 days), so what you see is the policy, not a lucky draw.
+    let s = env.reset(); let done = false, steps = 0; const acts = [];
+    while (!done && steps < 400) {
+      const a = greedy(s); acts.push(a);
+      const st = env.step(s, a);
+      s = st.s2; done = st.done; steps++;
+    }
+    const rp = env.replay(acts.slice(0, env.cfg.days));
+    return rp.path;
+  }
+
+  function drawBoard(path) {
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+    if (!path || !path.length) {
+      ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'center';
+      ctx.fillText('跑一轮，这里画出它 30 天的定价', w / 2, h / 2);
+      return;
+    }
+    const pad = 26; const n = path.length;
+    const maxP = env.cfg.maxPrice;
+    const maxProfit = Math.max(1, Math.max.apply(null, path.map((d) => d.profit)));
+    const minProfit = Math.min(0, Math.min.apply(null, path.map((d) => d.profit)));
+    const bw = Math.max(2, (w - pad * 2) / n - 2);
+    const x = (i) => pad + i * ((w - pad * 2) / n);
+    const baseY = h - 34;
+    const H = baseY - 30;
+    // price bars (bottom-up)
+    for (let i = 0; i < n; i++) {
+      const p = path[i].price;
+      const bh = (p / maxP) * H;
+      ctx.fillStyle = 'rgba(255,90,60,.55)';
+      ctx.fillRect(x(i) + 1, baseY - bh, bw, bh);
+      if (path[i].reorder) {
+        // reorder day: small green tick above the bar
+        ctx.fillStyle = COL.ok;
+        ctx.fillRect(x(i) + 1, baseY - bh - 6, bw, 2);
+      }
+    }
+    // profit line
+    const py = (v) => baseY - ((v - minProfit) / (maxProfit - minProfit)) * H;
+    ctx.strokeStyle = COL.ok; ctx.lineWidth = 1.8; ctx.beginPath();
+    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i) + bw / 2, py(path[i].profit));
+    ctx.stroke();
+    // labels
+    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
+    ctx.fillText('柱 = 定价（' + maxP + ' 最高）· 绿标 = 补货日 · 线 = 当日利润', pad, 14);
+    ctx.textAlign = 'center';
+    ctx.fillText('30 天', w - pad - 16, h - 10);
+  }
+
+  function drawChart() {
+    const [w, h] = sizeCanvas(chart);
+    cctx.clearRect(0, 0, w, h);
+    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
+    if (!histRounds.length) {
+      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center';
+      cctx.fillText('每轮总利润 — 跑几轮后画出', w / 2, h / 2);
+      return;
+    }
+    const pad = 20; const n = histRounds.length;
+    const max = Math.max.apply(null, histRounds); const min = Math.min(0, Math.min.apply(null, histRounds));
+    const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+    const y = (v) => h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+    cctx.strokeStyle = COL.line; cctx.lineWidth = 1;
+    cctx.beginPath(); cctx.moveTo(pad, y(0)); cctx.lineTo(w - pad, y(0)); cctx.stroke();
+    cctx.strokeStyle = COL.acc2; cctx.lineWidth = 1.8; cctx.beginPath();
+    for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(histRounds[i]));
+    cctx.stroke();
+    cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left';
+    cctx.fillText('每轮 30 天总利润', pad, 14);
+    cctx.textAlign = 'right'; cctx.fillText('第 ' + n + ' 轮', w - pad, 14);
+  }
+
+  function refresh() {
+    $('pSum').textContent = sum.toFixed(0);
+    $('pLast').textContent = rounds ? (histRounds.length ? histRounds[histRounds.length - 1].toFixed(0) : '—') : '—';
+    $('pDay').textContent = dayPrice == null ? '—' : String(dayPrice);
+    const rp = $('pReal');
+    if (rp) rp.textContent = realProfit == null ? '—' : realProfit.toFixed(0);
+    const live = $('pLive');
+    if (live) {
+      const mode = rewardMode === 'short' ? '【写漏成本】' : '';
+      live.textContent = rounds === 0
+        ? '预览：它刚学 200 轮 — 再点按钮接着学'
+        : mode + '已跑 ' + rounds + ' 轮 · 平均每轮得分 ' + (sum / rounds).toFixed(1);
+    }
+  }
+  function setReward(mode) {
+    rewardMode = mode;
+    document.querySelectorAll('#pReward button').forEach((b) => b.classList.toggle('on', b.dataset.r === mode));
+    reset();
+  }
+
+  function run(n) {
+    const btn = $('pRun');
+    if (btn.disabled) return;
+    btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
+    setTimeout(() => {
+      const eps = +$('pEps').value; const alpha = +$('pAlpha').value;
+      env.cfg.alpha = alpha;
+      for (let i = 0; i < n; i++) {
+        const { epRet } = learnEpisode(eps);
+        rounds++; sum += epRet; total += epRet;
+        histRounds.push(epRet);
+        if (histRounds.length > 200) histRounds.shift();
+      }
+      lastPath = greedyEpisode();
+      if (lastPath.length) dayPrice = lastPath[lastPath.length - 1].price;
+      realProfit = env.replay(lastPath.map((d) => d.price * 2 + (d.reorder ? 1 : 0))).ret;
+      drawBoard(lastPath); drawChart(); refresh();
+      btn.disabled = false; btn.textContent = t;
+    }, 30);
+  }
+  function reset() {
+    q.fill(0); rounds = 0; sum = 0; total = 0; lastPath = []; histRounds = []; dayPrice = null; realProfit = null;
+    drawBoard(lastPath); drawChart(); refresh();
+  }
+  document.querySelectorAll('#pReward button').forEach((b) => {
+    b.addEventListener('click', () => setReward(b.dataset.r));
+  });
+
+  // first paint: show what a freshly-learned policy does — 200 rounds is a
+  // few ms on the main thread, and it means the reader sees the result before
+  // pressing anything. The numbers (sum, rounds) are NOT accumulated for this
+  // warm-up, so the "累计利润" stat starts from 0 and only reflects user runs.
+  (function warmUp() {
+    const eps = +$('pEps').value; const alpha = +$('pAlpha').value;
+    env.cfg.alpha = alpha;
+    const savedRounds = rounds, savedSum = sum;
+    for (let i = 0; i < 200; i++) { const { epRet } = learnEpisode(eps); histRounds.push(epRet); if (histRounds.length > 200) histRounds.shift(); }
+    lastPath = greedyEpisode();
+    if (lastPath.length) dayPrice = lastPath[lastPath.length - 1].price;
+    rounds = savedRounds; sum = savedSum;   // keep the user-facing stats at 0
+    drawBoard(lastPath); drawChart(); refresh();
+  })();
+  $('pRun').addEventListener('click', () => run(200));
+  $('pReset').addEventListener('click', reset);
+  $('pEps').addEventListener('input', (e) => { $('pEpsO').textContent = (+e.target.value).toFixed(2); });
+  $('pAlpha').addEventListener('input', (e) => { $('pAlphaO').textContent = (+e.target.value).toFixed(2); });
+  window.addEventListener('resize', () => { drawBoard(lastPath); drawChart(); });
+  drawBoard(lastPath); drawChart(); refresh();
+  return {};
+})();
+
+/* ================================================================= 04 cooling == */
+
+const C = (() => {
+  const board = $('coolBoard'); const ctx = board.getContext('2d');
+  const chart = $('cChart'); const cctx = chart.getContext('2d');
+  const env = makeCooling();
+  const q = new Float64Array(env.nStates * env.nActions);
+  const rnd = rng(9);
+  let traj = [];            // {temp, action}
+  let histSteps = [];       // steps per episode
+  let lastTemp = null, lastDev = null;
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width, h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+  const qvals = (s) => Array.from(q.subarray(s * env.nActions, s * env.nActions + env.nActions));
+  const greedy = (s) => { let b = 0, best = -Infinity; const v = qvals(s); for (let k = 0; k < v.length; k++) if (v[k] > best) { best = v[k]; b = k; } return b; };
+
+  function learnEpisode(eps) {
+    let s = env.reset(); let done = false, steps = 0;
+    while (!done && steps < 300) {
+      const a = rnd() < eps ? Math.floor(rnd() * env.nActions) : greedy(s);
+      const st = env.step(s, a);
+      const nextMax = Math.max.apply(null, qvals(st.s2));
+      q[s * env.nActions + a] += env.cfg.alpha * (st.reward + env.cfg.discount * nextMax - q[s * env.nActions + a]);
+      s = st.s2; done = st.done; steps++;
+    }
+    return steps;
+  }
+
+  function greedyEpisode() {
+    let s = env.reset(); let done = false, steps = 0; let path = [];
+    while (!done && steps < 300) {
+      const a = greedy(s); const st = env.step(s, a);
+      path.push({ temp: st.temp, action: a });
+      s = st.s2; done = st.done; steps++;
+    }
+    return path;
+  }
+
+  function warmUp() {
+    const eps = +$('cEps').value;
+    for (let i = 0; i < 300; i++) histSteps.push(learnEpisode(eps));
+    traj = greedyEpisode();
+    if (traj.length) { lastTemp = traj[traj.length - 1].temp; lastDev = lastTemp - env.cfg.target; }
+    drawBoard(traj); drawChart(); refresh();
+  }
+
+  function drawBoard(path) {
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+    if (!path || !path.length) {
+      ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'center';
+      ctx.fillText('跑一个回合，这里画出室温曲线', w / 2, h / 2);
+      return;
+    }
+    const pad = 26; const n = path.length;
+    const tmin = 15, tmax = 40;
+    const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+    const y = (t) => h - 26 - ((t - tmin) / (tmax - tmin)) * (h - 26 - 26);
+    // target line
+    ctx.strokeStyle = COL.line2; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, y(env.cfg.target)); ctx.lineTo(w - pad, y(env.cfg.target)); ctx.stroke();
+    ctx.setLineDash([]);
+    // temperature curve
+    ctx.strokeStyle = COL.acc2; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].temp));
+    ctx.stroke();
+    // action dots: cool=blue, hold=gray, heat=red
+    for (let i = 0; i < n; i++) {
+      const a = path[i].action;
+      ctx.fillStyle = a === 0 ? COL.blue : a === 2 ? COL.acc : COL.text3;
+      ctx.beginPath(); ctx.arc(x(i), y(path[i].temp), 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
+    ctx.fillText('—— 室温', pad, 14);
+    ctx.fillText('目标 22°', w - pad - 54, y(env.cfg.target) - 6);
+  }
+
+  function drawChart() {
+    const [w, h] = sizeCanvas(chart);
+    cctx.clearRect(0, 0, w, h);
+    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
+    if (!histSteps.length) {
+      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center';
+      cctx.fillText('每回合耗步数 — 跑几轮后画出', w / 2, h / 2);
+      return;
+    }
+    const pad = 20; const n = histSteps.length;
+    const max = Math.max.apply(null, histSteps);
+    const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+    const y = (v) => h - pad - (v / Math.max(1, max)) * (h - pad * 2);
+    cctx.strokeStyle = COL.acc2; cctx.lineWidth = 1.8; cctx.beginPath();
+    for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(histSteps[i]));
+    cctx.stroke();
+    cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left';
+    cctx.fillText('每回合耗步数（越少越好）', pad, 14);
+    cctx.textAlign = 'right'; cctx.fillText('第 ' + n + ' 回合', w - pad, 14);
+  }
+
+  function refresh() {
+    $('cTemp').textContent = lastTemp == null ? '—' : lastTemp.toFixed(1) + '°';
+    $('cDev').textContent = lastDev == null ? '—' : Math.abs(lastDev).toFixed(1) + '°';
+    $('cStep').textContent = String(traj.length);
+    const live = $('cLive');
+    if (live) live.textContent = lastTemp == null ? '准备就绪 — 点「跑 300 回合」' : '它现在用 ' + traj.length + ' 步把室温从 28° 拉到 ' + lastTemp.toFixed(1) + '°';
+  }
+
+  function run(n) {
+    const btn = $('cRun');
+    if (btn.disabled) return;
+    btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
+    setTimeout(() => {
+      const eps = +$('cEps').value;
+      for (let i = 0; i < n; i++) histSteps.push(learnEpisode(eps));
+      if (histSteps.length > 300) histSteps = histSteps.slice(-300);
+      traj = greedyEpisode();
+      if (traj.length) { lastTemp = traj[traj.length - 1].temp; lastDev = lastTemp - env.cfg.target; }
+      drawBoard(traj); drawChart(); refresh();
+      btn.disabled = false; btn.textContent = t;
+    }, 30);
+  }
+  function reset() {
+    q.fill(0); traj = []; histSteps = []; lastTemp = null; lastDev = null;
+    drawBoard(traj); drawChart(); refresh();
+  }
+
+  $('cRun').addEventListener('click', () => run(300));
+  $('cReset').addEventListener('click', reset);
+  $('cEps').addEventListener('input', (e) => { $('cEpsO').textContent = (+e.target.value).toFixed(2); });
+  window.addEventListener('resize', () => { drawBoard(traj); drawChart(); });
+  warmUp();
+  return {};
+})();
+
+/* ================================================================= 04 fan (ESP32) == */
+
+const F = (() => {
+  const board = $('fanBoard'); const ctx = board.getContext('2d');
+  const chart = $('fChart'); const cctx = chart.getContext('2d');
+  let env = makeFan();
+  const q = new Float64Array(env.nStates * env.nActions);
+  const rnd = rng(11);
+  let traj = [];           // {temp, feel, action} of the greedy policy
+  let histRet = [];        // episode returns during training
+  let dumbRet = null;      // the naive threshold controller's return
+  let lastRet = null;
+  let realism = 0;         // 0 = clean textbook sim, 1 = noisy / laggy / sunny
+  let cleanRet = null;     // what the same policy scores in the clean world
+
+  // changing the realism slider rebuilds the environment and retrains from
+  // scratch: a policy learned in a clean world is not a policy for a noisy one.
+  function setRealism(v) {
+    realism = Math.max(0, Math.min(1, v));
+    env = makeFan({ realism });
+    q.fill(0); histRet = []; traj = []; dumbRet = null; lastRet = null;
+    for (let i = 0; i < 300; i++) histRet.push(learnEpisode(+$('fEps').value));
+    traj = greedyEpisode();
+    // the dumb threshold controller on the SAME realistic world, so the two
+    // numbers on screen are comparable (apples to apples)
+    dumbRet = dumbEpisode();
+    // the slider's promise is "see how the same policy changes", so also keep
+    // the clean-world baseline visible for comparison
+    cleanRet = cleanEpisode(traj);
+    drawBoard(traj); drawChart(); refresh();
+  }
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width, h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+  const qvals = (s) => Array.from(q.subarray(s * env.nActions, s * env.nActions + env.nActions));
+  const greedy = (s) => { let b = 0, best = -Infinity; const v = qvals(s); for (let k = 0; k < v.length; k++) if (v[k] > best) { best = v[k]; b = k; } return b; };
+
+  function learnEpisode(eps) {
+    let s = env.reset(), done = false, steps = 0, ret = 0;
+    while (!done && steps < 120) {
+      const a = rnd() < eps ? Math.floor(rnd() * env.nActions) : greedy(s);
+      const st = env.step(s, a);
+      const nextMax = Math.max.apply(null, qvals(st.s2));
+      q[s * env.nActions + a] += env.cfg.alpha * (st.reward + env.cfg.discount * nextMax - q[s * env.nActions + a]);
+      ret += st.reward;
+      s = st.s2; done = st.done; steps++;
+    }
+    return ret;
+  }
+
+  function greedyEpisode() {
+    let s = env.reset(), done = false, steps = 0, path = [], ret = 0;
+    while (!done && steps < 120) {
+      const a = greedy(s);
+      const st = env.step(s, a);
+      path.push({ temp: st.temp, feel: st.feel, action: a });
+      ret += st.reward;
+      s = st.s2; done = st.done; steps++;
+    }
+    lastRet = ret;
+    return path;
+  }
+
+  function cleanEpisode(policy) {
+    // replay the learned policy's actions against the clean environment —
+    // the gap to `lastRet` is exactly what sim2real costs you.
+    const g = makeFan();
+    let s = g.reset(), done = false, steps = 0, ret = 0;
+    for (const stp of policy) {
+      if (done) break;
+      const st = g.step(s, stp.action);
+      ret += st.reward; s = st.s2; done = st.done; steps++;
+    }
+    return ret;
+  }
+
+  function dumbEpisode() {
+    // replay the trained policy's environment but with the dumb threshold controller
+    const g = makeFan();
+    let s = g.reset(), done = false, steps = 0, ret = 0;
+    while (!done && steps < 120) {
+      const a = dumbFanController(g.temp);
+      const st = g.step(s, a);
+      ret += st.reward;
+      s = st.s2; done = st.done; steps++;
+    }
+    return ret;
+  }
+
+  const LEVEL_NAME = ['关', '低', '中', '高'];
+
+  function drawBoard(path) {
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+    if (!path || !path.length) {
+      ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'center';
+      ctx.fillText('跑一个回合，这里画出室温 / 体感 / 档位', w / 2, h / 2);
+      return;
+    }
+    const pad = 26; const n = path.length;
+    const tmin = 18, tmax = 34;
+    const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+    const y = (t) => h - 30 - ((t - tmin) / (tmax - tmin)) * (h - 30 - 30);
+    // comfort band 23–25
+    ctx.fillStyle = 'rgba(53,208,127,.08)';
+    ctx.fillRect(pad, y(25), w - pad * 2, y(23) - y(25));
+    ctx.strokeStyle = COL.line2; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, y(24)); ctx.lineTo(w - pad, y(24)); ctx.stroke();
+    ctx.setLineDash([]);
+    // room temp (dim line)
+    ctx.strokeStyle = 'rgba(238,241,246,.28)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].temp));
+    ctx.stroke();
+    // feels-like (accent line)
+    ctx.strokeStyle = COL.acc2; ctx.lineWidth = 2.2; ctx.beginPath();
+    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].feel));
+    ctx.stroke();
+    // fan level as small bar chart along the bottom
+    for (let i = 0; i < n; i++) {
+      const lvl = path[i].action;
+      const bh = 6 + lvl * 6;
+      const bx = x(i) - 5;
+      ctx.fillStyle = lvl ? 'rgba(255,90,60,.85)' : 'rgba(100,109,125,.6)';
+      ctx.fillRect(bx, h - 8 - bh, 10, bh);
+    }
+    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
+    ctx.fillText('——体感  ——室温  绿带=舒适区', pad, 14);
+  }
+
+  function drawChart() {
+    const [w, h] = sizeCanvas(chart);
+    cctx.clearRect(0, 0, w, h);
+    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
+    if (!histRet.length) {
+      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center';
+      cctx.fillText('每回合得分 — 跑几轮后画出', w / 2, h / 2);
+      return;
+    }
+    const pad = 20; const n = histRet.length;
+    // the y-range must include the dumb-rule baseline, otherwise the dashed
+    // line would be drawn off-canvas (that was a bug: it "appeared nowhere").
+    const all = dumbRet == null ? histRet : histRet.concat([dumbRet]);
+    const max = Math.max(...all), min = Math.min(...all);
+    const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+    const y = (v) => h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+    cctx.strokeStyle = COL.line; cctx.lineWidth = 1;
+    cctx.beginPath(); cctx.moveTo(pad, y(0)); cctx.lineTo(w - pad, y(0)); cctx.stroke();
+    // every-episode return: light, noisy
+    cctx.strokeStyle = 'rgba(255,90,60,.30)'; cctx.lineWidth = 1; cctx.beginPath();
+    for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(histRet[i]));
+    cctx.stroke();
+    // running average: what the reader should actually look at
+    const win = Math.max(1, Math.round(n / 20));
+    cctx.strokeStyle = COL.acc2; cctx.lineWidth = 1.8; cctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      let sum = 0, lo = Math.max(0, i - win + 1);
+      for (let j = lo; j <= i; j++) sum += histRet[j];
+      cctx[i ? 'lineTo' : 'moveTo'](x(i), y(sum / (i - lo + 1)));
+    }
+    cctx.stroke();
+    if (dumbRet != null) {
+      cctx.strokeStyle = COL.text3; cctx.setLineDash([5, 4]); cctx.lineWidth = 1.4;
+      cctx.beginPath(); cctx.moveTo(pad, y(dumbRet)); cctx.lineTo(w - pad, y(dumbRet)); cctx.stroke();
+      cctx.setLineDash([]);
+      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'right';
+      cctx.fillText('笨规则 ' + dumbRet.toFixed(1), w - pad, y(dumbRet) - 6);
+    }
+    cctx.fillStyle = COL.text3; cctx.textAlign = 'left';
+    cctx.fillText('每回合得分（越接近 0 越好）', pad, 14);
+  }
+
+  function refresh() {
+    const last = traj[traj.length - 1];
+    $('fTemp').textContent = last ? last.temp.toFixed(1) + '°' : '—';
+    $('fFeel').textContent = last ? last.feel.toFixed(1) + '°' : '—';
+    $('fLevel').textContent = last ? LEVEL_NAME[last.action] : '—';
+    $('fRet').textContent = lastRet == null ? '—' : lastRet.toFixed(1);
+    const live = $('fLive');
+    if (live) {
+      if (lastRet == null) live.textContent = '准备就绪 — 点「跑 300 回合」看它学';
+      else live.textContent = '学到这一步：' + traj.length + ' 步走完升温过程，得分 ' + lastRet.toFixed(1) + (dumbRet != null ? ' ｜ 笨规则 ' + dumbRet.toFixed(1) : '（可点「看笨规则」对比）') + (cleanRet != null ? ' ｜ 换干净世界 ' + cleanRet.toFixed(1) : '');
+    }
+  }
+
+  function run(n) {
+    const btn = $('fRun');
+    if (btn.disabled) return;
+    btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
+    setTimeout(() => {
+      const eps = +$('fEps').value;
+      for (let i = 0; i < n; i++) histRet.push(learnEpisode(eps));
+      traj = greedyEpisode();
+      dumbRet = null;               // comparison line only appears on "看笨规则"
+      drawBoard(traj); drawChart(); refresh();
+      btn.disabled = false; btn.textContent = t;
+    }, 30);
+  }
+  function reset() {
+    q.fill(0); traj = []; histRet = []; dumbRet = null; lastRet = null; cleanRet = null;
+    drawBoard(traj); drawChart(); refresh();
+  }
+  function showDumb() {
+    dumbRet = dumbEpisode();
+    drawChart(); refresh();
+  }
+
+  $('fRun').addEventListener('click', () => run(300));
+  $('fReset').addEventListener('click', reset);
+  $('fDumb').addEventListener('click', showDumb);
+  $('fEps').addEventListener('input', (e) => { $('fEpsO').textContent = (+e.target.value).toFixed(2); });
+  const realSlider = $('fReal');
+  if (realSlider) realSlider.addEventListener('input', (e) => {
+    $('fRealO').textContent = (+e.target.value).toFixed(1);
+    setRealism(+e.target.value);
+  });
+  window.addEventListener('resize', () => { drawBoard(traj); drawChart(); });
+  drawBoard(traj); drawChart(); refresh();
+  return {};
+})();
+
+/* reveal on scroll */
+(() => {
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }, { threshold: 0.08 }) : null;
+  document.querySelectorAll('.sec').forEach((el) => {
+    if (io) { el.classList.add('reveal'); io.observe(el); } else el.classList.add('in');
+  });
+})();
+
+/* no-op reference so the module is not tree-shaken away in dev */
+export const __ready = true;

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知识库 · 强化学习实验台</title>
+<meta name="description" content="强化学习的 12 个核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF。每个概念都配一个能直接玩的实验。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="知识库 · 强化学习实验台">
+<meta property="og:description" content="12 个核心概念说成人话，每个都配一个能直接玩的实验。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/wiki/">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368; --acc-dim:rgba(255,90,60,.10); --acc-line:rgba(255,90,60,.30);
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.hdr{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 20px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr .meta{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.pagehead{padding:48px 0 26px}
+.pagehead .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
+.pagehead h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+.pagehead p{color:var(--text-2);font-size:16px;max-width:42em;margin:0}
+.sec{padding:40px 0;border-top:1px solid var(--line)}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;flex-wrap:wrap}
+.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap}
+.sec-h h2{font-size:clamp(20px,2.6vw,26px);letter-spacing:-.025em;margin:0;font-weight:700;line-height:1.2}
+.sec-sub{color:var(--text-2);font-size:14px;margin:0 0 20px}
+.entries{display:flex;flex-direction:column}
+.entry{display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.entry:hover{text-decoration:none;background:rgba(255,255,255,.012)}
+.entry:hover .et{color:var(--acc-2)}
+.entry .en{font-family:var(--mono);font-size:11px;color:var(--text-3);letter-spacing:.06em}
+.et{font-size:15px;color:var(--text);letter-spacing:-.01em}
+.ed{font-family:var(--mono);font-size:11px;color:var(--text-3);white-space:nowrap}
+.entry .sub{display:block;color:var(--text-3);font-size:12.5px;margin-top:2px;font-family:var(--sans)}
+.node{scroll-margin-top:80px;padding:26px 0;border-bottom:1px solid var(--line)}
+.node:last-child{border-bottom:none}
+.node .nh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.node .no{font-family:var(--mono);font-size:11px;color:var(--acc);letter-spacing:.1em}
+.node h3{margin:0;font-size:19px;letter-spacing:-.02em}
+.node .tag{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text-3);border:1px solid var(--line);border-radius:4px;padding:1px 6px;text-transform:uppercase}
+.node p{color:var(--text-2);font-size:15px;margin:0 0 8px;max-width:46em}
+.node p b{color:var(--text)}
+.node .fml{display:inline-block;font-family:var(--mono);font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:6px 0 8px}
+.node .lablink{font-family:var(--mono);font-size:12px;letter-spacing:.03em}
+.node .lablink::after{content:" →";color:var(--acc)}
+.cheat{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 30px;margin-top:6px}
+.cheat div{padding:9px 0;border-bottom:1px solid var(--line)}
+.cheat dt{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--acc);margin:0}
+.cheat dd{margin:2px 0 0;font-size:13.5px;color:var(--text-2)}
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <nav>
+      <a href="/">实验台</a>
+      <a href="/wiki/" class="on">知识库</a>
+      <a href="/path/">学习路径</a>
+    </nav>
+  </header>
+
+  <section class="pagehead">
+    <span class="kicker">知识库 · 12 个概念</span>
+    <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
+    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 12 个最常卡人的概念逐个说清，每个都指到一个你能亲手拖的实验。</p>
+  </section>
+
+  <section class="sec" id="toplevel">
+    <div class="sec-h"><span class="sec-n">00</span><h2>先用一句话记住</h2></div>
+    <div class="cheat">
+      <div><dt>智能体 Agent</dt><dd>做决定的那个东西</dd></div>
+      <div><dt>环境 Environment</dt><dd>给它打分的那套规则</dd></div>
+      <div><dt>状态 State</dt><dd>它现在看到的局面</dd></div>
+      <div><dt>动作 Action</dt><dd>它能做的选择</dd></div>
+      <div><dt>奖励 Reward</dt><dd>每走一步打的分，可正可负</dd></div>
+      <div><dt>策略 Policy</dt><dd>看到局面→选动作的那张表</dd></div>
+      <div><dt>价值 Value</dt><dd>从这个局面往后，总共能拿多少分</dd></div>
+      <div><dt>γ 折扣</dt><dd>未来分的打折率</dd></div>
+      <div><dt>α 学习率</dt><dd>新信息占多少比重</dd></div>
+      <div><dt>ε 探索率</dt><dd>多大比例去试新动作</dd></div>
+      <div><dt>回合 Episode</dt><dd>从开局到结束的一趟</dd></div>
+      <div><dt>收敛 Converge</dt><dd>再跑下去结果也不太变了</dd></div>
+    </div>
+  </section>
+
+  <section class="sec" id="map">
+    <div class="sec-h"><span class="sec-n">01</span><h2>十二个概念，按顺序读</h2></div>
+    <div class="entries" id="entries">
+      <a class="entry" href="#s1"><span class="en">01</span><span class="et">状态、动作、奖励：问题的三件套<span class="sub">RL 的问题长什么样，和"有标准答案"的题有什么区别</span></span><span class="ed">实验 01</span></a>
+      <a class="entry" href="#s2"><span class="en">02</span><span class="et">策略：它在选什么<span class="sub">"看到局面→选动作"的规则，也就是你要学的东西</span></span><span class="ed">实验 01</span></a>
+      <a class="entry" href="#s3"><span class="en">03</span><span class="et">价值函数：这个局面值多少<span class="sub">V(s) 与 Q(s,a)，一个看局面，一个连动作一起看</span></span><span class="ed">实验 01</span></a>
+      <a class="entry" href="#s4"><span class="en">04</span><span class="et">贝尔曼方程：把"以后"折成"现在"<span class="sub">递归——万恶之源，也是万善之源</span></span><span class="ed">实验 01</span></a>
+      <a class="entry" href="#s5"><span class="en">05</span><span class="et">Q-learning：一个公式就学完了<span class="sub">你刚刚在实验 01 里看到的那一行</span></span><span class="ed">实验 01</span></a>
+      <a class="entry" href="#s6"><span class="en">06</span><span class="et">探索与利用：ε-greedy 与 UCB<span class="sub">为什么"一直挑最好的"反而学不会</span></span><span class="ed">实验 02</span></a>
+      <a class="entry" href="#s7"><span class="en">07</span><span class="et">三个超参：α、γ、ε<span class="sub">手一抖就学不会，手一抖又变成死记</span></span><span class="ed">实验 01 / 03</span></a>
+      <a class="entry" href="#s8"><span class="en">08</span><span class="et">回合与回合制：为什么"30 天"要打包<span class="sub">为什么不是"每一步都学"，而是"一趟一趟地学"</span></span><span class="ed">实验 03</span></a>
+      <a class="entry" href="#s9"><span class="en">09</span><span class="et">奖励设计：最容易被钻的空子<span class="sub">你把什么写进奖励，它就会把什么学歪</span></span><span class="ed">实验 03</span></a>
+      <a class="entry" href="#s10"><span class="en">10</span><span class="et">从表格到神经网络：为什么要 DQN<span class="sub">状态是连续量时，表存不下——实验 05 的门槛</span></span><span class="ed">实验 05</span></a>
+      <a class="entry" href="#s11"><span class="en">11</span><span class="et">策略梯度与 PPO：直接改"选动作的概率"<span class="sub">大模型对齐那一路，和 Q-learning 是两条路</span></span><span class="ed">延伸</span></a>
+      <a class="entry" href="#s12"><span class="en">12</span><span class="et">RLHF：为什么大模型要用 RL 训<span class="sub">"有用的回答"没有标准答案，只有"哪个更好"</span></span><span class="ed">延伸</span></a>
+    </div>
+  </section>
+
+  <section class="sec" id="nodes">
+    <div class="sec-h"><span class="sec-n">02</span><h2>逐条读</h2></div>
+
+    <article class="node" id="s1">
+      <div class="nh"><span class="no">01</span><h3>状态、动作、奖励：问题的三件套</h3><span class="tag">问题</span></div>
+      <p>监督学习给你「题目 → 标准答案」；强化学习只给你<b>题目</b>，答案对不对要等做了才知道。它把问题写成三件套：<b>状态</b>（现在看到什么）、<b>动作</b>（能做什么）、<b>奖励</b>（做完这一下得了多少分）。</p>
+      <p>以网格为例：状态是这个格子的位置，动作是上下左右，奖励是踩到终点 +1、踩陷阱 −1、每走一步 −0.04。</p>
+      <p><a class="lablink" href="/#gridlab">看实验 01 的棋盘</a></p>
+    </article>
+
+    <article class="node" id="s2">
+      <div class="nh"><span class="no">02</span><h3>策略：它在选什么</h3><span class="tag">核心</span></div>
+      <p>策略就是「看到局面 → 选哪个动作」的规则。它可以是一张写死的表，也可以是一个神经网络。<b>强化学习要学的，就是这张规则表——不是某个动作，而是所有局面下该选什么。</b></p>
+      <p>实验 01 里那些箭头，就是学出来的策略：每个格子里箭头指的方向，就是它此时此刻认为"该往哪走"。</p>
+      <p><a class="lablink" href="/#gridlab">看策略长什么样</a></p>
+    </article>
+
+    <article class="node" id="s3">
+      <div class="nh"><span class="no">03</span><h3>价值函数：这个局面值多少</h3><span class="tag">核心</span></div>
+      <p>光知道"这一步得了多少分"不够，因为奖励会迟到。于是定义价值：<b>V(s)</b> 是从这个局面往后总共能拿多少分；<b>Q(s,a)</b> 是把"动作"也算进来的版本——在这个局面做这个动作，往后总共值多少。</p>
+      <p>实验 01 里每个格子印着四个小数，那就是 Q：往四个方向各值多少。你每走一步，就是往这张表里写一个数。</p>
+      <span class="fml">V(s) = 从这个局面往后能拿的总分　　Q(s,a) = 做动作 a 之后再走能拿的总分</span>
+      <p><a class="lablink" href="/#gridlab">看格子里的四个数</a></p>
+    </article>
+
+    <article class="node" id="s4">
+      <div class="nh"><span class="no">04</span><h3>贝尔曼方程：把"以后"折成"现在"</h3><span class="tag">原理</span></div>
+      <p>它解决的是一个很朴素的递推：<b>当下的价值 = 这一步的奖励 + 下一步价值的折扣</b>。也就是说，"以后所有的分"可以被折成"现在的一个数"，然后反复套用。整套 RL 的数学骨架就是这个递推。</p>
+      <span class="fml">V(s) = r + γ · max V(s′)　　γ 是折扣：越远的回报越不值钱</span>
+      <p>实验 01 右上角那句"目标值 = 得分 r + γ × 下一格最好值"就是它，只是写成了能直接算的样子。</p>
+      <p><a class="lablink" href="/#gridlab">看这一步怎么算的</a></p>
+    </article>
+
+    <article class="node" id="s5">
+      <div class="nh"><span class="no">05</span><h3>Q-learning：一个公式就学完了</h3><span class="tag">算法</span></div>
+      <p>它是把贝尔曼方程变成"可执行的一行"：拿每一步的真实奖励，去修正表里的旧估计。<b>不是「算」出来的，是「改」出来的</b>——先给它一个乱猜的初始值，然后一次次往对的方向揉。</p>
+      <span class="fml">Q(s,a) ← Q(s,a) + α · [ r + γ · max Q(s′,·) − Q(s,a) ]</span>
+      <p>你在实验 01 里点「下一步」看到的，就是这行公式每执行一次的结果：旧值 0.00，目标 −0.04，挪一点变成 −0.01。</p>
+      <p><a class="lablink" href="/#gridlab">进去点「下一步」</a></p>
+    </article>
+
+    <article class="node" id="s6">
+      <div class="nh"><span class="no">06</span><h3>探索与利用：ε-greedy 与 UCB</h3><span class="tag">核心</span></div>
+      <p>如果永远挑「当前看起来最好的」，就永远不知道别的动作是不是更好——<b>这是 RL 和所有优化问题都要面对的矛盾</b>。ε-greedy：以 ε 的概率随便试，否则挑目前最好的。UCB：给"拉得少"的动作额外加分，靠不确定性来选。</p>
+      <p>实验 02 把它单独拎出来：三台机器中奖率未知，你只有 100 次。ε 拉到 0，它就会一直拉第一个赢过的，然后错过更好的。</p>
+      <p><a class="lablink" href="/#banditlab">去拉老虎机</a></p>
+    </article>
+
+    <article class="node" id="s7">
+      <div class="nh"><span class="no">07</span><h3>三个超参：α、γ、ε</h3><span class="tag">工程</span></div>
+      <p>α 学习率：新信息占多大比重。太大→每步推翻上一次，表永远在抖；太小→要跑几万轮才动。<br>γ 折扣：太小时它只看眼前，不会为 10 步后的终点绕路；等于 0 时它就完全短视。<br>ε 探索：0 就沿着老路走，永远发现不了新路。</p>
+      <p>这三个数是你调 RL 时最常被卡的三个旋钮。实验 01 的训练区里可以直接拖着看差别。</p>
+      <p><a class="lablink" href="/#gridlab">拖这三个旋钮</a></p>
+    </article>
+
+    <article class="node" id="s8">
+      <div class="nh"><span class="no">08</span><h3>回合与回合制：为什么"30 天"要打包</h3><span class="tag">概念</span></div>
+      <p>RL 通常不按"一步"结算，而是按<b>回合</b>：从开局到结束，把所有分加起来算一趟。因为一步的好坏由后面几十步决定——只看这一步是看不出来的。</p>
+      <p>实验 03 的"30 天"就是一个回合：一个季节从满货卖到空货，它要学的是整个季节的总账，而不是某一单赚没赚。</p>
+      <p><a class="lablink" href="/#pricelab">看一个回合 30 天</a></p>
+    </article>
+
+    <article class="node" id="s9">
+      <div class="nh"><span class="no">09</span><h3>奖励设计：最容易被钻的空子</h3><span class="tag">陷阱</span></div>
+      <p>你写下什么奖励，它就学会什么。<b>写得不对，它会找到"拿高分但没做对事"的捷径</b>——这叫 reward hacking。比如你奖励"步数少"，它就可能宁可撞墙原地不动，因为那样步数也不多。</p>
+      <p>实验 03 里"货压在手里要倒贴钱"就是一个奖励设计：如果没有这笔持有成本，它就会把价定到最低一口气卖光——那也是一种"学术上正确、生意上错误"。</p>
+      <p><a class="lablink" href="/#pricelab">去看它怎么学定价</a></p>
+    </article>
+
+    <article class="node" id="s10">
+      <div class="nh"><span class="no">10</span><h3>从表格到神经网络：为什么要 DQN</h3><span class="tag">进阶</span></div>
+      <p>表格法有个硬前提：<b>状态得能被数出来</b>。网格只有 25 格，五个方向四个动作也才一百格。但真实世界的状态是连续量——室温可以是 22.3°，CartPole 的角度是任意小数，你没法给每一"种"状态都建一行。</p>
+      <p>实验 04 已经暴露了这个矛盾：它只能把温度按 5° 分档，一档里所有温度被当成同一个状态。想再准，就得把"表"换成"函数"——这就是 DQN 用神经网络近似 Q 的原因。</p>
+      <p><a class="lablink" href="/#coollab">看档位带来的误差</a></p>
+      <p>风扇那个实验（实验 04）先让你看到一个真问题：状态维度一多，表就变大了。</p>
+    </article>
+
+    <article class="node" id="s11">
+      <div class="nh"><span class="no">11</span><h3>策略梯度与 PPO：直接改"选动作的概率"</h3><span class="tag">进阶</span></div>
+      <p>Q-learning 的路子是"先估价值，再按价值选动作"。另一条路是<b>直接改策略</b>：让带来高分的动作概率上升，带来低分的下降。PPO 用"裁剪"限制每次只改一点——所以它稳定，成了工业界最常用的。</p>
+      <p>这条路是大模型对齐的主航道：PPO → DPO → GRPO，一路都是"怎么改策略才既稳又快"。</p>
+    </article>
+
+    <article class="node" id="s12">
+      <div class="nh"><span class="no">12</span><h3>RLHF：为什么大模型要用 RL 训</h3><span class="tag">应用</span></div>
+      <p>因为"有用的回答"没有唯一标准答案，只有"哪个更好"。RLHF 的做法是：先让人对多个回答排序，训一个奖励模型来模仿人的偏好，再用 PPO 优化策略——<b>让模型学会"人更喜欢的那种答法"</b>。</p>
+      <p>这也是今天 RL 最热的落点：不是机器人、不是游戏，是把"会说话"变成"有用"。</p>
+    </article>
+  </section>
+
+  <section class="sec" id="next">
+    <div class="sec-h"><span class="sec-n">03</span><h2>读完该去哪</h2></div>
+    <div class="entries">
+      <a class="entry" href="/"><span class="en">→</span><span class="et">回实验台，五个实验挨个点一遍<span class="sub">看一遍不如自己拖一遍</span></span><span class="ed">5 个实验</span></a>
+      <a class="entry" href="/path/"><span class="en">→</span><span class="et">看学习路径：从零到能跑 PPO<span class="sub">按阶段给路线，不按章节给书单</span></span><span class="ed">路径</span></a>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>知识库 · 不收集数据、不写 cookie、不联网</span>
+    <span>RL Playground</span>
+  </footer>
+</div>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"EntryPoint","url":"https://rl.kernellens.dev/wiki/","name":"强化学习知识库","description":"强化学习的 12 个核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+</script>
+</body>
+</html>
