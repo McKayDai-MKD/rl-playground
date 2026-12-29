@@ -295,6 +295,12 @@ const G = (() => {
     }
     const c = cand[best];
 
+    // 并列 / 全等：决定「一样的值怎么选」的规则要讲清楚
+    const vals4 = cand.map((x) => x.q);
+    const maxQ = Math.max.apply(null, vals4);
+    const tied = vals4.filter((v) => v >= maxQ - 1e-9).length;   // 有几个并列最大
+    const allEqual = vals4.every((v) => v >= maxQ - 1e-9);        // 四个完全一样
+
     const oldQ = q[S.state * 4 + c.a];
     const maxNext = q[c.s2 * 4 + bestA(c.s2)];
     const target = c.r + gamma * maxNext;
@@ -303,6 +309,7 @@ const G = (() => {
     const walkStart = S.state;
     S.eq = { s: walkStart, a: c.a, s2: c.s2, r: c.r, oldQ, target, newQ,
       nextMax: maxNext, cand, chosen: c.a, qBefore: oldQ,
+      tieMax: tied, allEqual,
       explore: S.mode === 'train' && (eps > 0 && rng(S.moves * 7919 + 13)() < eps),
       beat: 0, beatStart: performance.now(), mode: S.mode };
 
@@ -524,11 +531,11 @@ const G = (() => {
           `<br><b>按「下一步」开始第 ${S.walkNo} 趟</b>，看它这次会不会绕开。`;
       } else {
         what.innerHTML = isRun
-          ? '<span class="big">现在只用表，不改表</span>表已经学好了。这一趟它只做一件事：<b>看当前格的四个数，挑最大的那个走</b>。' +
+          ? '<span class="big">现在只用表，不改表</span>表已经学好了。这一趟它只做一件事：<b>看当前格的四个数，挑最大的那个走</b>；四个一样大时，按 上→右→下→左 取第一个。' +
             '<span class="beats">① 查表 → ② 走一步 → ③ 拿分</span>' +
             '<br><span class="hint">没有随机、没有学习、一个数都不改。所以每次回放结果都一样。</span>'
           : '<span class="big">它现在什么都不会</span>' +
-            '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
+            '表里全是 0，四个方向一模一样——<b>并列时有一套固定规矩：按 上 → 右 → 下 → 左 的顺序，取第一个</b>（这叫「平局取靠前」，不是随便挑，也不掷骰子）。所以它会先往上走。<b>按「下一步」</b>，一次只看一件事：' +
             '<span class="beats">① 看四个方向 → ② 走一步 → ③ 拿分 → ④ 改表 → ⑤ 决定下一步</span>' +
             '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。<b>Q-learning 每次更新前，先把当前格四个方向的 Q 都读一遍，挑最大的那个当「下一格最好」。</b></span>';
       }
@@ -544,7 +551,10 @@ const G = (() => {
 
       let lines;
       if (isRun) {
-        const why = e.qBefore > 0.01 ? `表里往${NAME[e.a]}记的是 <code>${e.qBefore.toFixed(2)}</code>，四个方向里最高（并列取靠前的方向）` : `四个方向都是 <code>0.00</code>，一样大 → 取第一个（上）`;
+        const why = e.allEqual
+          ? `四个方向都是 <code>${e.qBefore.toFixed(2)}</code>，一模一样 → 约定取最靠前的方向「上」（不是运气，是死规矩：并列时按 上→右→下→左 的顺序取第一个）`
+          : `表里往${NAME[e.a]}记的是 <code>${e.qBefore.toFixed(2)}</code>，四个方向里最高` +
+            (e.tieMax > 1 ? `（有 ${e.tieMax} 个并列最高 → 按 上→右→下→左 的顺序取最靠前的那个）` : '');
         lines = [
           `<b>① 查表</b>　当前格 (${sr0 + 1},${sc0 + 1})：${why}`,
           `<b>② 走一步</b>　往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})`,
@@ -553,12 +563,30 @@ const G = (() => {
         ];
       } else {
         const qTxt = e.cand.map((c) => `${NAME[c.a]} <b>${c.q.toFixed(2)}</b>`).join(' · ');
+        // 并列 / 全等时：把"凭什么选这个方向"讲清楚，而不是含糊地"挑最大的"
+        let how;
+        if (e.explore) {
+          // 这一步是 ε 探索：跟表里的值无关，随机挑的
+          how = e.allEqual
+            ? `四个一模一样 → 这一步是随机试的，碰巧抽中「${NAME[e.a]}」`
+            : `这一步是随机试的（探索），没看表，抽中「${NAME[e.a]}」`;
+        } else if (e.allEqual) {
+          how = `四个一模一样 → 按固定规矩取最靠前的「上」（顺序 上→右→下→左，不是随便挑）`;
+        } else if (e.tieMax > 1) {
+          how = `有 ${e.tieMax} 个并列最高 → 按 上→右→下→左 的顺序取最靠前的「${NAME[e.a]}」`;
+        } else {
+          how = `四个都算了，挑最大的那个 → 「${NAME[e.a]}」`;
+        }
         lines = [
-          `<b>① 看四个方向</b>　当前格 (${sr0 + 1},${sc0 + 1}) 的四个候选：${qTxt}　<span class="mini">四个都算了，挑最大的那个</span>`,
+          `<b>① 看四个方向</b>　当前格 (${sr0 + 1},${sc0 + 1}) 的四个候选：${qTxt}　<span class="mini">${how}</span>`,
           `<b>② 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
           `<b>③ 拿分</b>　${rewardLine}`,
           `<b>④ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
-          `<b>⑤ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
+          `<b>⑤ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，` +
+            (e.explore ? `这一步是随机试的，表没变` :
+              e.allEqual ? `四个方向一样 → 按 上→右→下→左 取靠前的，下次还往上` :
+              e.tieMax > 1 ? `四个方向里最高（有 ${e.tieMax} 个并列 → 取靠前的）→ 下次还往这走` :
+              `四个方向里最高 → 下次还往这走`)
         ];
       }
       const shown = lines.slice(0, Math.max(1, isRun ? Math.min(cur, 3) : cur));
