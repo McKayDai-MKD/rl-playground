@@ -173,6 +173,10 @@ details.next[open] summary::before{content:"− "}
 details.next .nextbody{padding-top:8px;font-size:12.5px;color:var(--text-2);line-height:1.6}
 details.next .nextbody b{color:var(--text)}
 .stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
+.ga-left{flex:0 0 auto;max-width:420px}
+.ga-left .board{max-width:420px;width:100%}
+@media(max-width:720px){.ga-left{max-width:100%}}
+
 /* 步骤时间线：每走一步留一个可点的小方块，点回去重看那一拍 */
 .steplist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:0}
 .steplist:empty{display:none}
@@ -437,7 +441,9 @@ a.card:hover .cgo{opacity:1}
     </div>
 
     <div class="stepper" id="gaStep">
-      <canvas id="gaBoard" class="board" width="360" height="360" role="img" aria-label="种群：12 条 01 串，每条下方显示适应度"></canvas>
+      <div class="ga-left">
+        <canvas id="gaBoard" class="board" width="420" height="420" role="img" aria-label="种群：12 条 01 串，逐位与答案对比，标出对错"></canvas>
+      </div>
       <div class="stepper-side">
         <div class="what" id="gaWhat" aria-live="polite"></div>
         <div class="statrow">
@@ -445,6 +451,7 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">最好适应度</span><span class="v" id="gaBest">—</span></div>
           <div class="stat"><span class="k">平均适应度</span><span class="v" id="gaMean">—</span></div>
         </div>
+        <canvas id="gaChart" class="chart" width="560" height="120" role="img" aria-label="每代适应度变化曲线：最优与平均"></canvas>
         <div class="stepctl">
           <button class="btn primary" id="gaNext">下一代</button>
           <button class="btn" id="gaReset">重新开始</button>

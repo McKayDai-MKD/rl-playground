@@ -382,11 +382,11 @@ export function dumbFanController(temp, outside = 30) {
    Genetic algorithm (遗传算法): a population of candidate solutions,
    each a bit-string (0/1). Every generation:
      1) 适应度 fitness — how good each individual is on the task
-     2) 选择 selection — keep the better ones (tournament / roulette)
+     2) 选择 selection — keep the better ones (tournament)
      3) 交叉 crossover — two parents exchange bit chunks → two children
      4) 变异 mutation  — flip a few bits at random
    The task here is a simple one: a bit string's fitness = number of bits
-   that match the hidden target (target is a random pattern).
+   that match the hidden target.
 --------------------------------------------------------------------------- */
 
 export const GA_DEFAULT = {
@@ -429,49 +429,65 @@ export function makeGa(overrides) {
     return pop;
   }
 
-  return { cfg, G, mask, bitsOf, fitness, fNorm, randomPopulation, randBits, rnd };
+  return { cfg, G, mask, bitsOf, fitness, fNorm, randomPopulation, randBits, rnd,
+    target: cfg.target };
 }
 
-/* one generation: returns {next, stats}
-   - 选择: tournament of size k
-   - 交叉: single-point crossover on a pair with prob crossRate
-   - 变异: flip each bit with prob mutRate
-   - 精英: top `elite` carried unchanged */
-export function gaNextGen(pop, ga, rnd) {
+/* one generation. Returns the population plus a trace of what happened,
+   so the UI can replay the four beats (选择 / 交叉 / 变异 / 下一代) truthfully:
+     trace.parents  : indices chosen as parents (of the scored population)
+     trace.pairs    : [{p1, p2, cut, c1, c2, flip1, flip2}] — one per crossover
+   `pick` is called as pick(ranked) so the caller can see each pair as it forms.
+*/
+export function gaNextGen(pop, ga, rnd, opts) {
   const { cfg, G, fitness } = ga;
   const r = rnd || ga.rnd;
   const scored = pop.map((v, i) => ({ v, f: fitness(v), i })).sort((a, b) => b.f - a.f);
   const next = [];
-  // 精英直接过
-  for (let i = 0; i < cfg.elite && i < scored.length; i++) next.push(scored[i].v);
+  const trace = { parents: [], pairs: [], elites: [], crossed: 0, flipped: 0 };
+
+  // 精英（最好的一批原样带进下一代）
+  for (let i = 0; i < cfg.elite && i < scored.length; i++) {
+    next.push(scored[i].v);
+    trace.elites.push(scored[i].i);
+    trace.parents.push(scored[i].i);
+  }
+
   const pickOne = () => {
-    // 锦标赛：抽 k 个（可能重复），取最好的那个
     let best = null, bestF = -1;
     for (let t = 0; t < cfg.tournament; t++) {
       const c = scored[Math.floor(r() * scored.length)];
       if (c.f > bestF) { bestF = c.f; best = c; }
     }
-    return best.v;
+    return best;
   };
+
   while (next.length < cfg.pop) {
-    let p1 = pickOne(), p2 = pickOne();
-    const crMax = Math.min(G - 1, G);
-    const point = Math.floor(r() * crMax);
+    const a = pickOne(), b = pickOne();
+    const p1 = a.v, p2 = b.v;
+    const cut = 1 + Math.floor(r() * (G - 1));   // single-point crossover, 1..G-1
     let c1 = p1, c2 = p2;
-    if (r() < cfg.crossRate) {
-      const lowMask = (1 << point) - 1;
+    const doCross = r() < cfg.crossRate;
+    if (doCross) {
+      const lowMask = (1 << cut) - 1;
       c1 = (p1 & lowMask) | (p2 & ~lowMask & ga.mask);
       c2 = (p2 & lowMask) | (p1 & ~lowMask & ga.mask);
+      trace.crossed += 1;
     }
-    // 变异
+    // 变异：每个孩子按 mutRate 翻一位
     let m1 = c1, m2 = c2;
-    if (r() < cfg.mutRate) m1 ^= (1 << Math.floor(r() * G));
-    if (r() < cfg.mutRate) m2 ^= (1 << Math.floor(r() * G));
+    let f1 = -1, f2 = -1;
+    if (r() < cfg.mutRate) { f1 = Math.floor(r() * G); m1 ^= (1 << f1); trace.flipped += 1; }
+    if (r() < cfg.mutRate) { f2 = Math.floor(r() * G); m2 ^= (1 << f2); trace.flipped += 1; }
+    trace.pairs.push({ p1, p2, cut, c1, c2, m1, m2, f1, f2, doCross,
+      i1: a.i, i2: b.i });
     if (next.length < cfg.pop) next.push(m1);
     if (next.length < cfg.pop) next.push(m2);
   }
+
   const fitNext = next.map((v) => fitness(v));
   const best = Math.max.apply(null, fitNext);
   const mean = fitNext.reduce((a, b) => a + b, 0) / fitNext.length;
-  return { next, stats: { best, mean, bestIdx: fitNext.indexOf(best), fit: fitNext } };
+  trace.nextFit = fitNext;
+  return { next, trace, stats: { best, mean, bestIdx: fitNext.indexOf(best), fit: fitNext } };
 }
