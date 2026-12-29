@@ -491,3 +491,132 @@ export function gaNextGen(pop, ga, rnd, opts) {
   trace.nextFit = fitNext;
   return { next, trace, stats: { best, mean, bestIdx: fitNext.indexOf(best), fit: fitNext } };
 }
+
+/* ============================================== 08 GA · 排班（业务应用）==
+   A small real-world-style problem: schedule 8 shifts among 4 staff.
+
+   Encoding (the "gene"): one shift per index — gene[i] ∈ {0,1,2,3}
+   says WHICH staff works shift i.  (2 bits each → 16-bit chromosome.)
+
+   The hard constraint: every person takes at most `cap` shifts (2).
+   The objective (fitness): satisfaction = sum of preference[shift][person]
+   (0..1, how much this person likes that shift), and a big penalty for
+   breaking the constraint or giving someone two night shifts in a row.
+   GA searches for the assignment that satisfies the constraint and
+   maximizes satisfaction — no calculus, just select / crossover / mutate.
+--------------------------------------------------------------------------- */
+
+export const GA_SCHED = {
+  nShifts: 8,
+  nStaff: 4,
+  pop: 12,
+  elite: 2,
+  crossRate: 0.8,
+  mutRate: 0.10,
+  cap: 3,                 // each person takes at most 3 shifts
+  nightSets: [[2, 3], [6, 7]],   // pairs of shifts that are consecutive nights
+  // preference[shift][person] 0..1, hand-tuned so a good answer exists
+  pref: [
+    [0.9, 0.2, 0.3, 0.1],
+    [0.1, 0.8, 0.4, 0.2],
+    [0.2, 0.3, 0.9, 0.1],
+    [0.1, 0.2, 0.8, 0.3],
+    [0.7, 0.1, 0.2, 0.6],
+    [0.2, 0.7, 0.1, 0.5],
+    [0.3, 0.2, 0.6, 0.7],
+    [0.8, 0.1, 0.3, 0.4],
+  ],
+};
+
+export function makeGaSched(overrides) {
+  const cfg = Object.assign({}, GA_SCHED, overrides || {});
+  const { nShifts, nStaff, cap, pref, nightSets } = cfg;
+  const rnd = rng(31);
+  const MASK = 3;                      // 2 bits per gene
+  const bits = 2;
+  const G = nShifts * bits;            // 16
+
+  // decode a chromosome (integer) → array of nShifts staff indices
+  function decode(v) {
+    const out = [];
+    for (let i = 0; i < nShifts; i++) out.push((v >> (i * bits)) & MASK);
+    return out;
+  }
+  function encode(arr) {
+    let v = 0;
+    for (let i = 0; i < nShifts; i++) v |= (arr[i] & MASK) << (i * bits);
+    return v;
+  }
+
+  // 适应度：满意度 − 违规惩罚（每人超 cap、连上夜班）
+  function evaluate(v) {
+    const a = decode(v);
+    const load = new Array(nStaff).fill(0);
+    let sat = 0;
+    for (let s = 0; s < nShifts; s++) {
+      const p = a[s];
+      load[p]++;
+      sat += pref[s][p];
+    }
+    let penalty = 0;
+    for (let p = 0; p < nStaff; p++) {
+      if (load[p] > cap) penalty += (load[p] - cap) * 0.9;   // 超班
+      if (load[p] === 0) penalty += 0.9;                     // 每人至少 1 班（不能有人闲着）
+    }
+    for (const pair of nightSets) {
+      if (a[pair[0]] === a[pair[1]]) penalty += 0.8;   // same person on two consecutive nights
+    }
+    return { fit: Math.max(0, sat - penalty), sat, penalty, load, assign: a };
+  }
+
+  function randomChromosome() {
+    const a = [];
+    for (let i = 0; i < nShifts; i++) a.push(Math.floor(rnd() * nStaff));
+    return encode(a);
+  }
+
+  return { cfg, G, bits, nShifts, nStaff, cap, pref, nightSets,
+    decode, encode, evaluate, randomChromosome, rnd };
+}
+
+/* GA step for the schedule problem: tournament select → single-point
+   crossover (cut on GENE boundaries, not bits, so 2-bit staff codes stay
+   valid) → per-gene mutation.  Elite keeps best `elite`. */
+export function gaSchedNext(pop, ga, rnd) {
+  const cfg = ga.cfg;
+  const r = rnd || ga.rnd;
+  const scored = pop.map((v, i) => ({ v, f: ga.evaluate(v).fit, i })).sort((a, b) => b.f - a.f);
+  const next = [];
+  const elite = Math.max(1, cfg.elite || 1);
+  for (let i = 0; i < elite && i < scored.length; i++) next.push(scored[i].v);
+  const pickOne = () => {
+    let best = scored[Math.floor(r() * scored.length)];
+    for (let t = 1; t < 2; t++) {
+      const c = scored[Math.floor(r() * scored.length)];
+      if (c.f > best.f) best = c;
+    }
+    return best.v;
+  };
+  const nSH = ga.nShifts;
+  while (next.length < cfg.pop) {
+    const p1 = ga.decode(pickOne()), p2 = ga.decode(pickOne());
+    const cut = 1 + Math.floor(r() * (nSH - 1));
+    let c1, c2;
+    if (r() < cfg.crossRate) {
+      c1 = p1.slice(0, cut).concat(p2.slice(cut));
+      c2 = p2.slice(0, cut).concat(p1.slice(cut));
+    } else {
+      c1 = p1.slice(); c2 = p2.slice();
+    }
+    // 变异：某个班换个人
+    if (r() < cfg.mutRate) c1[Math.floor(r() * nSH)] = Math.floor(r() * ga.nStaff);
+    if (r() < cfg.mutRate) c2[Math.floor(r() * nSH)] = Math.floor(r() * ga.nStaff);
+    if (next.length < cfg.pop) next.push(ga.encode(c1));
+    if (next.length < cfg.pop) next.push(ga.encode(c2));
+  }
+  const evals = next.map((v) => ga.evaluate(v));
+  const fits = evals.map((e) => e.fit);
+  const best = Math.max.apply(null, fits);
+  const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
+  return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
+}

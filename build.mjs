@@ -38,7 +38,7 @@ for (const p of PAGES) {
 }
 
 // copy assets (js)
-for (const f of ['sims.js', 'rl-core.js', 'rl-lab.js', 'ga-lab.js']) {
+for (const f of ['sims.js', 'rl-core.js', 'rl-lab.js', 'ga-lab.js', 'sched-lab.js']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }
 
@@ -75,6 +75,6 @@ writeFileSync(resolve(DIST, '404.html'), `<!DOCTYPE html>
 <body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">rl.kernellens.dev</a></p></div></body></html>`);
 
 console.log('built ->', DIST);
-for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
+for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'assets/sched-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
   console.log(' ', f, statSync(resolve(DIST, f)).size, 'bytes');
 }

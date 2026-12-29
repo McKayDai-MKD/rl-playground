@@ -470,6 +470,66 @@ a.card:hover .cgo{opacity:1}
 
 
 
+  <section class="sec" id="schedlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 08 · 应用</span>
+      <h2>排班：8 个班分给 4 个人，让他们尽量干自己爱干的</h2>
+    </div>
+    <p class="sec-sub">一家咖啡店有 <b>8 个班次</b>、<b>4 个店员</b>。每个班谁干都行，但<b>每人最多上 3 班</b>，而且<b>不能同一个人连上两个夜班</b>。你只能改一件事：<b>谁排第几个班</b>——让「所有人都干自己最爱干的班」这件事，交给遗传算法去找。</p>
+
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 基因是什么？</b>一条 8 位的染色体——第 i 位写着「第 i 个班给谁」（0~3 号员工）。一共 4⁸ = 65536 种排法。</p>
+      <p><b>② 适应度怎么算？</b>「满意度」——每个人干的那几个班，他有多喜欢（偏好表 ÷ 总分）。超班 / 连上夜班要<b>扣分</b>。</p>
+      <p><b>③ 怎么推进？</b>跟实验 07 一模一样：<b>选满意度高的当父母 → 交叉（交换半天排班）→ 变异（某人换班）→ 下一代</b>。</p>
+      </div>
+      <details class="math" id="m8">
+        <summary class="mx"><b>数学版</b>：适应度 = 满意度 − 违规惩罚（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="sched">
+          <div class="fx-row" aria-label="排班适应度公式">
+            <span class="fx-tok">适应度</span><span class="fx-op">=</span>
+            <span class="fx-tok" data-role="sched-sat">Σ 每个班那个人的喜欢度</span><span class="fx-op">−</span>
+            <span class="fx-tok" data-role="sched-pen">违规惩罚</span>
+            <span class="fx-note">（超班 / 连上夜班）</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok" data-role="sched-cap">每人 ≤ 3 班</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="sched-night">夜班不连排</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="sched-best">找最大满意度</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：先按偏好表算总满意度（喜欢的班拿高分），再减去"超班"和"连上夜班"的惩罚——两者相加就是适应度，越高越好。</div>
+          <div><button class="fx-play" type="button" data-play="sched">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="stepper" id="schedStep">
+      <div class="ga-left">
+        <canvas id="schedBoard" class="board" width="420" height="420" role="img" aria-label="排班表：8 个班次 × 4 个员工的偏好矩阵，当前排班用高亮标出"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="schedWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前代数</span><span class="v" id="schedGen">0</span></div>
+          <div class="stat"><span class="k">最高满意度</span><span class="v" id="schedBest">—</span></div>
+          <div class="stat"><span class="k">平均满意度</span><span class="v" id="schedMean">—</span></div>
+        </div>
+        <canvas id="schedChart" class="chart" width="560" height="120" role="img" aria-label="每代满意度变化曲线"></canvas>
+        <div class="stepctl">
+          <button class="btn primary" id="schedNext">下一代</button>
+          <button class="btn" id="schedAuto">连跑多代</button>
+          <button class="btn" id="schedReset">换一批人</button>
+        </div>
+        <div class="steplist" id="schedGens" aria-label="每一代的记录，点一下回看"></div>
+        <div class="ctl">
+          <div class="row"><label for="schedMut">变异率</label><input id="schedMut" type="range" min="0" max="0.4" step="0.01" value="0.10"><output id="schedMutO">0.10</output></div>
+          <p class="lab-note">排班是「组合优化」：解空间 4⁸ = 65536 种，穷举也能做——但到了 <b>20 人 × 40 班</b>，穷举就废了，遗传算法照样跑。<b>只要「评价一个方案有多好」说得清，GA 就能帮你找。</b></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="cross">
     <div class="sec-h">
       <span class="sec-n">看完去哪</span>
@@ -504,5 +564,6 @@ a.card:hover .cgo{opacity:1}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/ga-lab.js"></script>
+<script type="module" src="/assets/sched-lab.js"></script>
 </body>
 </html>
