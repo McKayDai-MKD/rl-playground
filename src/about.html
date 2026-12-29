@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="关于 · 强化学习实验台">
-<meta property="og:description" content="四个浏览器内可运行的强化学习实验，零依赖、纯本地、不上传。">
+<meta property="og:description" content="七个浏览器内可运行的实验：六个强化学习实验 + 一个遗传算法，零依赖、纯本地、不上传。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/about/">
 <style>
@@ -72,10 +72,11 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
     <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
+      <a href="/rl/">RL 实验</a>
+      <a href="/ga/">遗传算法</a>
       <a href="/wiki/">知识库</a>
       <a href="/path/">学习路径</a>
       <a href="/trends/">前沿</a>
-      <a href="/about/" class="on">关于</a>
     </nav>
   </header>
 
@@ -97,7 +98,7 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
   </ul>
 
   <h2>怎么做出来的</h2>
-  <p>五个实验的算法是同一套最朴素的 Q-learning（表格法），每个实验只是把「状态 / 动作 / 奖励」三件套换成不同的场景。你能在实验里看到的每一个数字，都是页面本地算出来的，没有从服务器取任何东西。</p>
+  <p>这些实验的算法是一套最朴素的强化学习（表格法 Q-learning）与遗传算法，每个实验只是把「状态 / 动作 / 奖励」三件套换成不同的场景。你能在实验里看到的每一个数字，都是页面本地算出来的，没有从服务器取任何东西。</p>
   <p>代码是零依赖的静态页：一个 HTML + 一个模拟引擎脚本，没有框架、没有打包器、没有 CDN。<b>本站不引用教程、不引用文档站——所有外部引用都指向 GitHub 上的开源仓库</b>（见首页「延伸阅读」）。</p>
 
   <h2>源代码</h2>

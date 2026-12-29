@@ -316,6 +316,22 @@ a.card:hover .cgo{opacity:1}
 .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
 .reveal.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important;transition:none!important}.hero .kicker,.hero h1,.hero p,.hero .tri,.sec-h,.sec-sub{animation:none!important}}
+
+/* 首页路线卡 + 实验目录 */
+.route-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 6px}
+@media(max-width:640px){.route-cards{grid-template-columns:1fr}}
+.route-card{display:block;border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.route-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.route-card .rc-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:8px}
+.route-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;color:var(--text)}
+.route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
+.route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
+.lab-index{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:18px}
+.lab-index .li{display:flex;align-items:baseline;gap:8px;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s}
+.lab-index .li:hover{border-color:var(--acc)}
+.lab-index .ln{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--acc)}
+.lab-index b{font-size:13px;color:var(--text);font-weight:600}
+.lab-index .ld{font-size:12px;color:var(--text-3);margin-left:auto;text-align:right;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -328,7 +344,8 @@ a.card:hover .cgo{opacity:1}
     <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/" class="on">实验台</a>
-      <a href="#galab">遗传算法</a>
+      <a href="/rl/">RL 实验</a>
+      <a href="/ga/">遗传算法</a>
       <a href="/wiki/">知识库</a>
       <a href="/path/">学习路径</a>
       <a href="/trends/">前沿</a>
@@ -342,15 +359,10 @@ a.card:hover .cgo{opacity:1}
     <p class="tri">六个强化学习实验 + 一个遗传算法，全在浏览器里跑：基础机制、日常应用、"表格法走到头"、2026 前沿、还有一条完全不同的进化路线。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>想看点符号，右上角有个「数学符号」开关，随时开——公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
-      <a class="btn primary" href="#gridlab" style="text-decoration:none">从第一个实验开始 <span class="arr">↓</span></a>
+      <a class="btn primary" href="/rl/" style="text-decoration:none">进入强化学习实验 <span class="arr">→</span></a>
       <span class="chips">
-        <a href="#gridlab"><i>01</i>网格世界</a>
-        <a href="#banditlab"><i>02</i>老虎机</a>
-        <a href="#pricelab"><i>03</i>定价</a>
-        <a href="#fanlab"><i>04</i>风扇</a>
-        <a href="#coollab"><i>05</i>空调</a>
-        <a href="#grpolab"><i>06</i>GRPO</a>
-        <a href="#galab"><i>07</i>遗传算法</a>
+        <a href="/rl/"><i>A</i>强化学习六实验</a>
+        <a href="/ga/"><i>B</i>遗传算法</a>
         <a href="/wiki/"><i>·</i>12 个概念</a>
         <a href="/path/"><i>·</i>学习路径</a>
         <a href="/trends/"><i>·</i>2026 前沿</a>
@@ -358,689 +370,36 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
-  <section class="sec" id="gridlab">
+  <section class="sec" id="labs">
     <div class="sec-h">
-      <span class="sec-n">实验 01</span>
-      <h2>Q-learning：它自己学会了绕开陷阱</h2>
+      <span class="sec-n">实验目录</span>
+      <h2>两条路线，七个实验，打开就能玩</h2>
     </div>
-    <p class="sec-sub">先别急着让它跑。下面这个棋盘，你每点一次「下一步」，它就挪一格、改一个数——你会亲眼看见那个数字是怎么从 0 变成"该往哪走"的。</p>
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="pic">
-        <div class="p">
-          <div class="cap2">它在做的事，一眼看</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="智能体与环境循环：环境给观察和奖励，智能体回以动作">
-            <rect x="8" y="26" width="96" height="32" rx="7" fill="rgba(90,162,255,.12)" stroke="#5aa2ff"/>
-            <text x="56" y="46" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">智能体</text>
-            <rect x="216" y="26" width="96" height="32" rx="7" fill="rgba(255,90,60,.10)" stroke="#ff5a3c"/>
-            <text x="264" y="46" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">环境</text>
-            <path d="M104 38 H214" stroke="#ffb02e" stroke-width="1.6" marker-end="url(#a1)"/>
-            <text x="160" y="30" text-anchor="middle" font-size="10" fill="#ffb02e" font-family="ui-monospace,Menlo,monospace">动作</text>
-            <path d="M214 58 H106" stroke="#35d07f" stroke-width="1.6" marker-end="url(#a2)"/>
-            <text x="160" y="72" text-anchor="middle" font-size="10" fill="#35d07f" font-family="ui-monospace,Menlo,monospace">观察 + 奖励</text>
-            <defs>
-              <marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#ffb02e"/></marker>
-              <marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#35d07f"/></marker>
-            </defs>
-          </svg>
-          <div class="txt">它做的事就两步：看环境给了什么，再回一个动作。</div>
-        </div>
-        <div class="p">
-          <div class="cap2">它记住的东西，长这样</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="每个格子四个方向各有一个值；一开始全是点">
-            <rect x="10" y="14" width="60" height="56" rx="6" fill="#0d1014" stroke="#262d3a"/>
-            <text x="40" y="30" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
-            <text x="40" y="48" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
-            <text x="40" y="66" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
-            <text x="40" y="80" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
-            <rect x="86" y="14" width="60" height="56" rx="6" fill="#0d1014" stroke="#3a4353"/>
-            <text x="116" y="30" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace" class="bl">0.3</text>
-            <text x="116" y="48" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace" class="bl">0.8</text>
-            <text x="116" y="66" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
-            <text x="162" y="30" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">·</text>
-            <text x="170" y="48" font-size="11" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">→ 它的"脑子"就是这张表</text>
-          </svg>
-          <div class="txt">每个格子记四个数：往四边走各值多少。<b>一开始全是空</b>，边试边长。</div>
-        </div>
-      </div>
-      <div class="grid2">
-      <p><b>① 它在学什么？</b>学一张表——每个格子里，往四个方向走各值多少分。一开始全是 0，什么都不知道。按「下一步」看它走一步、表改一格。</p>
-      <p><b>② 怎么更新？</b>先看这一脚实际得了多少分，再加上「下一格最好的那个值 × 折扣」凑成目标值；然后把旧估计朝目标值挪一点。</p>
-      <p><b>③ 怎么选下一步？</b>大概率挑当前值最高的方向（利用），小概率随机乱走（探索）。</p>
-      </div>
-      <details class="math" id="m1">
-        <summary class="mx"><b>数学版</b>：把上面三句话写成一行公式（点右侧「播放」看它一步步长出来）</summary>
-        <div class="fx-panel" data-fx="qlearn">
-          <div class="fx-row" aria-label="Q-learning 更新公式">
-            <span class="fx-tok" data-role="old">Q(s,a)</span><span class="fx-op">←</span>
-            <span class="fx-tok" data-role="old2">Q(s,a)</span><span class="fx-op">+</span>
-            <span class="fx-tok" data-role="alpha">α</span><span class="fx-op">·</span>
-            <span class="fx-op">[</span>
-            <span class="fx-tok" data-role="reward">r</span><span class="fx-op">+</span>
-            <span class="fx-tok" data-role="discount">γ</span><span class="fx-op">·</span>
-            <span class="fx-tok" data-role="next">max<sub>a′</sub>Q(s′)</span>
-            <span class="fx-op">−</span>
-            <span class="fx-tok" data-role="new">Q(s,a)</span>
-            <span class="fx-op">]</span>
-          </div>
-          <div class="fx-result">
-            <span class="fx-card"><b id="fxq-old">0.00</b><i>旧值</i></span>
-            <span class="fx-card"><b id="fxq-r">-0.04</b><i>这一步得分 r</i></span>
-            <span class="fx-card"><b id="fxq-t">-0.04</b><i>目标 = r + γ·max</i></span>
-            <span class="fx-card hot"><b id="fxq-new">-0.01</b><i>新值 · 挪一点点</i></span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：先看旧值 → 用「这一步得分 + 折扣 × 下一格最好」拼出目标 → 朝目标挪 α 那么多 → 得到新值。棋盘上每个格子的四个小数就是 Q 的四个值。</div>
-          <div><button class="fx-play" type="button" data-play="qlearn">▶ 播放</button></div>
-        </div>
-      </details>
+    <p class="sec-sub">每个实验都在浏览器里跑、都能点能拖能回看。<b>先选一条路线进去</b>，或者直接挑一个最想看的。</p>
+
+    <div class="route-cards">
+      <a class="route-card" href="/rl/">
+        <span class="rc-kicker">路线 A · 六个实验</span>
+        <h3>强化学习：走一步、改一个数</h3>
+        <p>从 Q-learning 网格世界，到老虎机、定价、空调、风扇，再到 2026 前沿的 GRPO。每一步都能看见表格怎么长出来。</p>
+        <span class="rc-go">进入强化学习实验 →</span>
+      </a>
+      <a class="route-card" href="/ga/">
+        <span class="rc-kicker">路线 B · 一个实验</span>
+        <h3>遗传算法：一群候选，好的留下</h3>
+        <p>没有梯度、没有 Q 表。只有选择、交叉、变异——看一群 01 串怎么一代代靠近答案。</p>
+        <span class="rc-go">进入遗传算法实验 →</span>
+      </a>
     </div>
 
-    <div class="phasebar" id="gPhaseBar" role="tablist" aria-label="演示分成两幕">
-      <button class="ph on" id="gTabTrain" role="tab" aria-selected="true" type="button">
-        <b>① 训练</b><span>从一张空表开始，边试边记</span>
-      </button>
-      <button class="ph" id="gTabRun" role="tab" aria-selected="false" type="button" disabled title="先训练出一张表，再回来回放">
-        <b>② 回放</b><span>用学好的表干跑一遍，一个数都不改</span>
-      </button>
-    </div>
-
-    <div class="stepper" id="gStep">
-      <canvas id="gBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，两个陷阱格"></canvas>
-      <div class="stepper-side">
-        <div class="what" id="gWhat" aria-live="polite"></div>
-        <div class="statrow">
-          <div class="stat"><span class="k">走了几步</span><span class="v" id="gMoves">0</span></div>
-          <div class="stat"><span class="k">这一趟总分</span><span class="v" id="gTot">0.0</span></div>
-          <div class="stat"><span class="k">走到终点了吗</span><span class="v" id="gEnd">—</span></div>
-        </div>
-        <div class="trace" id="gTrace"></div>
-        <div class="stepctl">
-          <button class="btn primary" id="gNext">下一步</button>
-          <button class="btn" id="gAuto">自动走</button>
-          <button class="btn" id="gNew">开始新一趟</button>
-          <span class="kbd">或按 → 键</span>
-        </div>
-        <div class="steplist" id="gSteps" aria-label="每一步的记录，点一下回看"></div>
-        <div class="walklog" id="gWalkLog" aria-live="polite"></div>
-        <details class="next" id="gNextTip">
-          <summary>单步做完，然后呢？</summary>
-          <div class="nextbody">
-            <p>你刚一步步看完了公式怎么改一个格子。现在是空的表、从零开始——其实只有一件事没看过：<b>当它不再只走一个方向、而是每一格都试过之后，整张表会变成一张地图。</b>下面把上面的表直接拿去做「整轮训练」，看 100 趟之内它能不能绕开陷阱走到终点。</p>
-            <div class="btns" style="margin-top:8px"><button class="btn" id="gGoBulk">展开「快速训练」↓</button></div>
-          </div>
-        </details>
-      </div>
-    </div>
-
-    <details class="more" id="gMore">
-      <summary>看完单步，再试「快速训练」</summary>
-      <p class="sec-sub" style="margin-top:10px">单步走明白了，想知道「一整张表是怎么变完整的」，就让它一口气跑很多回合。下面还挂着三个旋钮（学习率 / 折扣 / 探索），拖完再点「跑 100 回合」。</p>
-    <div class="lab">
-      <div class="lab-stage">
-        <canvas id="gridBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，三个陷阱格"></canvas>
-        <div class="cap"><span class="live"></span><span id="gLive">准备就绪 — 点「跑 100 回合」看它学</span></div>
-      </div>
-      <div class="lab-side">
-        <div class="statrow">
-          <div class="stat"><span class="k">已跑回合</span><span class="v" id="gEp">0</span></div>
-          <div class="stat"><span class="k">最近 20 回合平均分</span><span class="v" id="gAvg">–</span></div>
-          <div class="stat"><span class="k">走到终点了吗</span><span class="v" id="gWin">还没</span></div>
-        </div>
-        <canvas id="gChart" class="chart" width="560" height="140" role="img" aria-label="每回合得分随训练的变化曲线"></canvas>
-
-        <div class="ctl">
-          <div class="row"><label for="gAlpha">学习率<span class="sym"> α</span></label><input id="gAlpha" type="range" min="0.02" max="1" step="0.02" value="0.2"><output id="gAlphaO">0.20</output></div>
-          <div class="row"><label for="gGam">折扣<span class="sym"> γ</span></label><input id="gGam" type="range" min="0.5" max="1" step="0.01" value="0.95"><output id="gGamO">0.95</output></div>
-          <div class="row"><label for="gEps">探索<span class="sym"> ε</span></label><input id="gEps" type="range" min="0.01" max="1" step="0.01" value="0.2"><output id="gEpsO">0.20</output></div>
-          <p class="lab-note">这三个数就是 Q-learning 的全部旋钮。其余全是表格。</p>
-          <div class="btns">
-            <button class="btn primary" id="gRun">跑 100 回合</button>
-            <button class="btn" id="gReset">清空重来</button>
-          </div>
-          <details class="fix" id="gDetail">
-            <summary>为什么我的代码跑不出结果？</summary>
-            <div class="fixbody">
-              <p>最常见的三个原因，都在你能改的这三个数里：</p>
-              <p><b>学习率太大</b>（接近 1）→ 每步都推翻上一次，表永远在抖。<b>太小</b>（接近 0.02）→ 要跑几万回合才动。</p>
-              <p><b>探索设成 0</b> → 它只会沿老路走，永远发现不了新路。设成 1 → 永远在瞎走。</p>
-              <p><b>折扣太小</b> → 它只看眼前一步，不会为了 10 步后的终点绕路。试着把折扣拖到 0.5，看路径怎么变短。</p>
-              <p>还有一类不是超参问题：免费教材里的 <code>gym 0.18.3</code> 在 2025 年的 Python 上装不上，<code>reset()/step()</code> 的返回值也变了（新库叫 <code>gymnasium</code>）。那不是你笨。</p>
-            </div>
-          </details>
-        </div>
-      </div>
-    </div>
-    </details>
-  </section>
-
-  <section class="sec" id="banditlab">
-    <div class="sec-h">
-      <span class="sec-n">实验 02</span>
-      <h2>探索与利用：三个老虎机，你只有 100 次机会</h2>
-    </div>
-    <p class="sec-sub">这里没有"下一步"可走——每次选择都不可逆。看懂下面三条，你就知道为什么"多试"和"死磕"是对立的。</p>
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="pic">
-        <div class="p">
-          <div class="cap2">它面对的选择，一眼看</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="三台机器，每台不同中奖率，只有拉过才知道">
-            <rect x="12" y="20" width="88" height="46" rx="7" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
-            <text x="56" y="40" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">机器 A</text>
-            <text x="56" y="56" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">? 不知道</text>
-            <rect x="116" y="20" width="88" height="46" rx="7" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
-            <text x="160" y="40" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">机器 B</text>
-            <text x="160" y="56" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">? 不知道</text>
-            <rect x="220" y="20" width="88" height="46" rx="7" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
-            <text x="264" y="40" text-anchor="middle" font-size="11" fill="#eef1f6" font-family="ui-monospace,Menlo,monospace">机器 C</text>
-            <text x="264" y="56" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">? 不知道</text>
-            <text x="160" y="80" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">你只能选一台 · 只有拉过才知道</text>
-          </svg>
-          <div class="txt">三台机器，中奖率不同——但<b>没人告诉你</b>。拉一次才知道这把赢没赢。</div>
-        </div>
-      </div>
-      <div class="grid2">
-      <p><b>① 它在学什么？</b>每台机器值多少分——不是猜的，是拉过之后用平均分估计出来的（拉的次数越多，估计越准）。</p>
-      <p><b>② 怎么学？</b>哪台看起来好，就多拉几把；但也得留一点机会试别的，否则可能永远错过更好的那台。</p>
-      <p><b>③ 这就是「探索与利用」。</b>两种做法：<b>ε-greedy</b>（以固定概率随便试一臂，否则挑当前平均分最高的）；<b>UCB</b>（给"没怎么拉过的机器"额外加分，靠不确定性来选）。</p>
-      </div>
-      <details class="math" id="m2">
-        <summary class="mx"><b>数学版</b>：两种策略各一行（点右侧「播放」看它一步步长出来）</summary>
-        <div class="fx-panel" data-fx="bandit">
-          <div class="fx-row">
-            <span class="fx-tok">以概率 ε</span><span class="fx-op">→</span><span class="fx-tok">随机试一臂</span>
-            <span class="fx-op">否则</span><span class="fx-tok">拉平均分最高的</span>
-          </div>
-          <div class="fx-row">
-            <span class="fx-tok">平均分</span><span class="fx-op">+</span>
-            <span class="fx-tok">c</span><span class="fx-op">·</span>
-            <span class="fx-tok">√( ln 总次数 ÷ 该臂次数 )</span>
-            <span class="fx-note">← 拉得少 → 这一项大 → 会被优先试</span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：第一行是 ε-greedy（随机试 / 挑最好的）；第二行是 UCB（给"没怎么拉过的臂"加分）。</div>
-          <div><button class="fx-play" type="button" data-play="bandit">▶ 播放</button></div>
-        </div>
-      </details>
-    </div>
-
-    <div class="lab stack">
-      <div class="lab-stage">
-        <canvas id="banditBoard" class="board wide" width="720" height="240" role="img" aria-label="三台老虎机的手臂，每台显示当前平均收益和拉动次数"></canvas>
-        <div class="cap">条形 = 该臂当前平均收益（越长越好）· 灰色 = 真实均值（算法看不见）</div>
-      </div>
-      <div class="lab-side">
-        <div class="statrow">
-          <div class="stat"><span class="k">已拉次数</span><span class="v" id="bN">0</span></div>
-          <div class="stat"><span class="k">累计收益</span><span class="v" id="bRew">0.0</span></div>
-          <div class="stat"><span class="k">最优臂</span><span class="v" id="bBest">?</span></div>
-        </div>
-        <canvas id="bChart" class="chart" width="560" height="140" role="img" aria-label="三臂拉动次数随时间的分布"></canvas>
-
-        <div class="seg" id="bAlgo">
-          <button data-algo="eps" class="on">ε-greedy</button>
-          <button data-algo="ucb">UCB</button>
-        </div>
-        <div class="ctl">
-          <div class="row"><label for="bEps">随机试的概率<span class="sym"> ε</span></label><input id="bEps" type="range" min="0" max="1" step="0.01" value="0.1"><output id="bEpsO">0.10</output></div>
-          <div class="row"><label for="bC">c（UCB 用）</label><input id="bC" type="range" min="0.1" max="3" step="0.1" value="1.0"><output id="bCO">1.0</output></div>
-          <p class="lab-note">把「随机试的概率」拉到 0，它会死磕第一个赢过的臂——这就是"利用"过头。</p>
-          <div class="btns">
-            <button class="btn primary" id="bRun">拉 100 次</button>
-            <button class="btn" id="bReset">换一副新机器</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="verdict">
-      <h3>算法在解的那道题</h3>
-      <p>没有哪一格有"正确答案"。奖励是一步一步给的、还会迟到。你只能改一个东西：<b>看到奖励之后，怎么改自己的选择概率。</b>这就是强化学习跟监督学习唯一的、也是根本的区别。</p>
-    </div>
-  </section>
-
-
-  <section class="sec" id="pricelab">
-    <div class="sec-h">
-      <span class="sec-n">实验 03 · 应用</span>
-      <h2>定价：奖励写错，它就"正确地"学歪</h2>
-    </div>
-    <p class="sec-sub">一个水果摊，每天定价、决定要不要补货。同一套 Q-learning，只换奖励——你会亲眼看到：<b>奖励怎么定义，它就怎么学</b>。</p>
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="grid2">
-      <p><b>① 它在学什么？</b>一张"什么时候定什么价、要不要补货"的表。地盘小，所以能穷举：价格 1–10 元 × 库存 6 档 × 补货与否。</p>
-      <p><b>② 怎么学？</b>跟实验 01 完全同一个公式，只是奖励换成当天的利润：卖得多就加分，货压着就扣分。</p>
-      <p><b>③ 为什么要看两种奖励？</b>因为"什么叫利润"有两种写法：一种只管卖，一种连"货压着"也算钱。<b>奖励写错，它会学出一个「越卖越干净」的假聪明策略。</b></p>
-      </div>
-      <details class="math" id="m3">
-        <summary class="mx"><b>数学版</b>：奖励怎么写（两条式子只差一项，结果差很多）</summary>
-        <div class="fx-panel" data-fx="pricing">
-          <div class="fx-row">
-            <span class="fx-tok">奖励</span><span class="fx-op">=</span>
-            <span class="fx-tok">当天卖货收入</span><span class="fx-op">−</span>
-            <span class="fx-tok">货压着的成本</span>
-            <span class="fx-note">← 正常写法</span>
-          </div>
-          <div class="fx-row">
-            <span class="fx-tok">奖励</span><span class="fx-op">=</span>
-            <span class="fx-tok">当天卖货收入</span>
-            <span class="fx-note">← 写漏了成本（负项被删掉）</span>
-          </div>
-          <div class="fx-result">
-            <span class="fx-card"><b>498</b><i>正常写法：真实利润</i></span>
-            <span class="fx-card"><b>101</b><i>写漏成本：真实利润</i></span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：上面两行少了一个减项，学出来的定价策略就完全相反——这正是「奖励写错，算法会给你一个正确的错误答案」。</div>
-          <div><button class="fx-play" type="button" data-play="pricing">▶ 播放</button></div>
-        </div>
-      </details>
-    </div>
-
-    <div class="seg" id="pReward">
-      <button data-r="full" class="on">奖励：算全部成本（正常）</button>
-      <button data-r="short">奖励：只管卖货收入（写漏了成本）</button>
-    </div>
-
-    <div class="lab stack">
-      <div class="lab-stage">
-        <canvas id="priceBoard" class="board wide" width="720" height="240" role="img" aria-label="每天定价与当日利润的柱状图"></canvas>
-        <div class="cap"><span class="live"></span><span id="pLive">准备就绪 — 点「跑 200 轮」看它学定价</span></div>
-      </div>
-      <div class="lab-side">
-        <div class="statrow">
-          <div class="stat"><span class="k">累计利润</span><span class="v" id="pSum">0.0</span></div>
-          <div class="stat"><span class="k">这一轮学得怎么样</span><span class="v" id="pLast">—</span></div>
-          <div class="stat"><span class="k">它今天选的价</span><span class="v" id="pDay">—</span></div>
-          <div class="stat"><span class="k">真实利润（不管它怎么想）</span><span class="v" id="pReal">—</span></div>
-        </div>
-        <canvas id="pChart" class="chart" width="560" height="160" role="img" aria-label="每轮总利润随训练的变化"></canvas>
-        <div class="ctl">
-          <div class="row"><label for="pEps">探索<span class="sym"> ε</span></label><input id="pEps" type="range" min="0.02" max="1" step="0.01" value="0.2"><output id="pEpsO">0.20</output></div>
-          <div class="row"><label for="pAlpha">学习率<span class="sym"> α</span></label><input id="pAlpha" type="range" min="0.05" max="1" step="0.05" value="0.25"><output id="pAlphaO">0.25</output></div>
-          <div class="btns">
-            <button class="btn primary" id="pRun">跑 200 轮（6000 天）</button>
-            <button class="btn" id="pReset">清空重来</button>
-          </div>
-          <p class="lab-note">先试左边「正常」跑完，再切「写漏了成本」跑同一套算法 —— 看它学到的价格和真实利润差多少。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec" id="fanlab">
-    <div class="sec-h">
-      <span class="sec-n">实验 04 · 应用 · ESP32</span>
-      <h2>风扇：它学会"该有多大推多大"</h2>
-    </div>
-    <p class="sec-sub">一个从 22° 慢慢升到 30° 的房间，一台风扇。它只做一件事：让你"体感"舒服，同时别太费电。<b>笨规则是"热了就开最大"</b>——你看它怎么把电费白白烧掉。</p>
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="pic">
-        <div class="p">
-          <div class="cap2">两个「温度」，别搞混</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="室温是房间的热度，体感是你感觉到的热度，风扇改变的是体感">
-            <text x="8" y="22" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">室温</text>
-            <rect x="52" y="12" width="200" height="12" rx="6" fill="#1b2027"/>
-            <rect x="52" y="12" width="150" height="12" rx="6" fill="rgba(255,176,46,.55)"/>
-            <text x="262" y="22" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">28°</text>
-            <text x="8" y="52" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">体感</text>
-            <rect x="52" y="42" width="200" height="12" rx="6" fill="#1b2027"/>
-            <rect x="52" y="42" width="120" height="12" rx="6" fill="rgba(53,208,127,.55)" class="bl"/>
-            <text x="262" y="52" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">24°</text>
-            <text x="52" y="74" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">风扇改不了室温，改的是体感 —— 而这要花钱</text>
-          </svg>
-        </div>
-      </div>
-      <div class="grid2">
-      <p><b>① 它在学什么？</b>一张"看到多少度、开几档"的表。ESP32 能测到的就两个数：室温、体感温度（室温减去风扇带来的降温）。动作四档：关、低、中、高。</p>
-      <p><b>② 奖励是什么？</b>体感温度越偏离 24° 扣分越多，再按当前档位扣电费。所以它要在"别热"和"别贵"之间找平衡。</p>
-      <p><b>③ 笨的规则为什么不行？</b>阈值控制只有开/关——一到 27° 就开最大，体感一下掉到 20°，过冷又关掉，来回拉锯。学到的策略是<b>分档微调</b>：从没动过到低档，再到中档、高档，一步一步来。</p>
-      </div>
-      <details class="math" id="m4">
-        <summary class="mx"><b>数学版</b>：奖励与状态（点右侧「播放」看它一步步长出来）</summary>
-        <div class="fx-panel" data-fx="fan">
-          <div class="fx-row">
-            <span class="fx-tok">奖励</span><span class="fx-op">=</span>
-            <span class="fx-tok">−偏差</span><span class="fx-op">−</span>
-            <span class="fx-tok">电费</span>
-            <span class="fx-note">偏差 = 体感离 24° 的距离，超出舒适区才算</span>
-          </div>
-          <div class="fx-row">
-            <span class="fx-tok">状态</span><span class="fx-op">=</span>
-            <span class="fx-tok">室温档</span><span class="fx-op">×</span>
-            <span class="fx-tok">体感档</span>
-            <span class="fx-note">两个数都来自传感器，各 9 档</span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：第一行是它每一时刻拿到的分数；第二行是它"看到"的东西——两个传感器读数。</div>
-          <div><button class="fx-play" type="button" data-play="fan">▶ 播放</button></div>
-        </div>
-      </details>
-    </div>
-
-    <div class="lab stack">
-      <div class="lab-stage">
-        <canvas id="fanBoard" class="board wide" width="720" height="240" role="img" aria-label="室温、体感温度与风扇档位随时间变化"></canvas>
-        <div class="cap"><span class="live"></span><span id="fLive">往下滚到这里时，它自己会先学一遍</span></div>
-      </div>
-      <div class="lab-side">
-        <div class="statrow">
-          <div class="stat"><span class="k">当前室温</span><span class="v" id="fTemp">—</span></div>
-          <div class="stat"><span class="k">体感温度</span><span class="v" id="fFeel">—</span></div>
-          <div class="stat"><span class="k">风扇档位</span><span class="v" id="fLevel">—</span></div>
-          <div class="stat"><span class="k">这一回合得分</span><span class="v" id="fRet">—</span></div>
-        </div>
-        <canvas id="fChart" class="chart" width="560" height="160" role="img" aria-label="每回合得分随训练的变化"></canvas>
-        <div class="ctl">
-          <div class="row"><label for="fEps">探索<span class="sym"> ε</span></label><input id="fEps" type="range" min="0.02" max="1" step="0.01" value="0.05"><output id="fEpsO">0.05</output></div>
-          <div class="row"><label for="fReal">仿真真实度</label><input id="fReal" type="range" min="0" max="1" step="0.1" value="0"><output id="fRealO">0.0</output></div>
-          <p class="lab-note">把「仿真真实度」往右拖：<b>0</b> = 教科书里的完美世界；<b>1</b> = 传感器抖动 ±2°、风扇要 3 步才反应、偶尔有太阳晒进来。再跑一遍，看同一个策略变成什么样。</p>
-          <div class="btns">
-            <button class="btn primary" id="fRun">跑 300 回合</button>
-            <button class="btn" id="fDumb">看「笨规则」怎么做</button>
-            <button class="btn" id="fReset">清空重来</button>
-          </div>
-          <p class="lab-note">先跑完看学到的曲线，再按「看笨规则」——同一台风扇、同一段升温，两个得分放一起比。</p>
-        </div>
-      </div>
-    </div>
-    <details class="fix" id="fHw">
-      <summary>这个实验在 ESP32 上长什么样</summary>
-      <div class="fixbody">
-        <p><b>硬件</b>：ESP32 开发板 + DHT22 温湿度（或 DS18B20）+ 5V 小风扇 + MOS 管模块 + 12V 电源。想做调档就用电调 PWM，否则只要继电器开/关。</p>
-        <p><b>跑法</b>：模拟逻辑（4 档动作、体感奖励、Q 表）原样搬到固件里——状态用温度读数分 9 档，动作写 4 档 PWM。<b>训练在电脑上先跑好，只把学到的 Q 表烧进去</b>；板子平时只做查表。</p>
-
-        <p><b>为什么先软件、再硬件？</b>训练要试错上千次，真机上每次试错都要等一个回合（30 秒），还费电、有损耗。电脑上 3 秒能跑完 300 个回合。</p>
-
-        <p style="margin-top:12px"><b>② 学完的表长什么样（这才是要烧进板子的东西）</b></p>
-        <pre class="code" id="fCode">// Q 表：81 个状态 × 4 个动作（float，单位：分）
-const float Q[81][4] = {
-  { -2.41f, -2.93f, -3.10f, -3.55f },  // 状态 0 = 室温 0-4°C
-  { -2.10f, -2.44f, -2.77f, -3.02f },  // 状态 1
-  ...
-};
-// 固件运行时只做三件事：读传感器 → 查这张表 → 输出 PWM
-uint8_t pick_action(float temp, float feel) {
-  int st = bucket(temp) * 9 + bucket(feel);
-  int best = 0;
-  for (int a = 1; a < 4; a++) if (Q[st][a] > Q[st][best]) best = a;
-  return best;   // 0=关 1=低 2=中 3=高
-}</pre>
-        <p><b>大小</b>：81 × 4 × 4 字节 = 1.3 KB，ESP32 的 flash 随便放。导出的就是一串小数，不是模型文件。</p>
-
-        <p><b>③ 烧录 = 写固件，和 Q 表一起</b>：把上面这张表嵌进固件（C 数组）→ <code>idf.py flash</code> / Arduino 上传。表变了就重新编译烧一次，不用动其他代码。</p>
-
-        <p><b>④ 要一直学下去吗？——三种做法，按场景选</b></p>
-        <p style="margin:0 0 4px"><b>a) 一次性训练（推荐入门）</b>：电脑上训到收敛 → 导出 Q 表 → 烧进板子 → 之后永远只查表。简单、稳定、离线。</p>
-        <p style="margin:0 0 4px"><b>b) 增量学习（板子上继续学）</b>：固件里保留 Q 表，每次用真实反馈更新一小步（哪怕只是 <code>Q += 0.05 × 误差</code>）。适合环境会变（换个季节、换了灯），但<b>必须限制动作范围做安全边界</b>，否则它会为了试错去动不安全的动作。</p>
-        <p style="margin:0 0 4px"><b>c) 定期重训（全量替换）</b>：攒一批真实数据 → 回电脑上重训 → 覆盖旧表重新烧。适合有运维能力的场景（数据能传回来），好处是能发现"增量慢慢漂坏了"。</p>
-
-        <p style="margin-top:12px"><b>⑤ 增量 vs 全量，什么时候用哪个</b></p>
-        <p style="margin:0 0 4px"><b>增量（在板子上学）</b>：只适合环境变化慢、动作安全、且你敢让它自己试的场景。坑：数据少会学歪、越学越偏（漂移）、没有"回滚"按钮。</p>
-        <p style="margin:0 0 4px"><b>全量（重训替换）</b>：每次拿全量数据重新训，结果可复现、可回滚（保留上一版表）。代价是要把数据传回服务器、训练要时间。</p>
-        <p>手机 App / OTA 推送新 Q 表 = 全量更新的轻量做法：表只有 1 KB，OTA 一个 JSON 就行。</p>
-
-        <p style="margin-top:12px"><b>⑥ 真机上最容易翻车的三件事（就是你刚拖过的那个滑块）</b><br>
-        传感器 ±2° 抖动 → 状态必须分档；风扇 3 步后才见效 → 仿真里要加延迟；太阳晒进来 → 仿真里要有扰动。<b>先把「仿真真实度」拖到 1 再训练，再烧板子</b>，比在真机上试错便宜一万倍。</p>
-      </div>
-    </details>
-    <style>
-      .fixbody pre.code{font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--text-2);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0;white-space:pre}
-      .fixbody pre.code b{color:var(--text)}
-    </style>
-  </section>
-
-  <section class="sec" id="coollab">
-    <div class="sec-h">
-      <span class="sec-n">实验 05 · 概念</span>
-      <h2>空调：状态是连续的，表就装不下了</h2>
-    </div>
-    <p class="sec-sub">还是一个"表"的问题，但状态从格子变成了温度——连续量。<b>这一关是表格法的天花板：</b>再往前一步，就是 DQN 用神经网络代替这张表。</p>
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="pic">
-        <div class="p">
-          <div class="cap2">连续的量，按格子存就「漏」了</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="温度是连续的，把 23.2 和 23.8 都装进同一个格子会看不出差别">
-            <rect x="10" y="30" width="70" height="24" rx="4" fill="rgba(255,90,60,.18)" stroke="#3a4353"/>
-            <rect x="86" y="30" width="70" height="24" rx="4" fill="rgba(255,90,60,.10)" stroke="#3a4353"/>
-            <rect x="162" y="30" width="70" height="24" rx="4" fill="rgba(255,90,60,.06)" stroke="#262d3a"/>
-            <text x="45" y="46" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">23.2°</text>
-            <text x="121" y="46" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">23.8°</text>
-            <text x="197" y="46" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">24.1°</text>
-            <text x="160" y="74" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">表里只有 9 个格子 —— 它们会被当成同一个温度</text>
-          </svg>
-          <div class="txt">温度是连续的：<b>23.2 和 23.8 差别很大，但表只能存 9 档</b>。想更准，就得把表换成函数——这就是 DQN 的由来。</div>
-        </div>
-      </div>
-      <div class="grid2">
-      <p><b>① 它在学什么？</b>一张"看到多少度、该按哪个键"的表。动作只有三个：制冷、不动、制热。</p>
-      <p><b>② 奖励是什么？</b>室温离目标 22° 越远扣分越多（<code>-|室温 − 22°|</code>，再加一点每步的固定成本）。所以它既要快，又不能过冲——过冲回来又得扣分。</p>
-      <p><b>③ 跟前面有什么不同？</b>这里温度是连续的（不是格子），表只能按"温度档"来存，一档里所有温度被当成同一个状态。想再准，就得把表换成函数——这就是 DQN 的理由。</p>
-      </div>
-      <details class="math" id="m5">
-        <summary class="mx"><b>数学版</b>：这一关的式子（点右侧「播放」看它一步步长出来）</summary>
-        <div class="fx-panel" data-fx="cool">
-          <div class="fx-row">
-            <span class="fx-tok">Q(温度档, 动作)</span><span class="fx-op">←</span>
-            <span class="fx-tok">Q</span><span class="fx-op">+</span>
-            <span class="fx-tok">α</span><span class="fx-op">·</span>
-            <span class="fx-op">[</span>
-            <span class="fx-tok">−|室温 − 22°|</span><span class="fx-op">−</span>
-            <span class="fx-tok">0.05</span><span class="fx-op">+</span>
-            <span class="fx-tok">γ · max Q(下一档)</span>
-            <span class="fx-op">−</span>
-            <span class="fx-tok">Q</span><span class="fx-op">]</span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：中间那两项（−|室温−22°| − 0.05）就是"离目标多远扣多少"——所以它既要快，又不能过冲。括号里最后再减去旧值，是"朝目标挪一点"。</div>
-          <div><button class="fx-play" type="button" data-play="cool">▶ 播放</button></div>
-        </div>
-      </details>
-    </div>
-
-    <div class="lab stack">
-      <div class="lab-stage">
-        <canvas id="coolBoard" class="board wide" width="720" height="240" role="img" aria-label="室温随时间的曲线与目标线"></canvas>
-        <div class="cap"><span class="live"></span><span id="cLive">准备就绪 — 点「跑 300 回合」</span></div>
-      </div>
-      <div class="lab-side">
-        <div class="statrow">
-          <div class="stat"><span class="k">当前室温</span><span class="v" id="cTemp">—</span></div>
-          <div class="stat"><span class="k">距离目标</span><span class="v" id="cDev">—</span></div>
-          <div class="stat"><span class="k">用了多少步</span><span class="v" id="cStep">0</span></div>
-        </div>
-        <canvas id="cChart" class="chart" width="560" height="160" role="img" aria-label="每回合耗步数随训练的变化"></canvas>
-        <div class="ctl">
-          <div class="row"><label for="cEps">探索<span class="sym"> ε</span></label><input id="cEps" type="range" min="0.02" max="1" step="0.01" value="0.15"><output id="cEpsO">0.15</output></div>
-          <div class="btns">
-            <button class="btn primary" id="cRun">跑 300 回合</button>
-            <button class="btn" id="cReset">清空重来</button>
-          </div>
-          <p class="lab-note">跑完看左边：曲线从乱抖变成一条平滑的下坡，然后贴着目标线停住。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-
-
-  <section class="sec" id="grpolab">
-    <div class="sec-h">
-      <span class="sec-n">实验 06 · 前沿</span>
-      <h2>GRPO：同一道题采一组，谁也学不到</h2>
-    </div>
-    <p class="sec-sub">大模型后训练（R1 那一路）用的就是它。它没有价值网络，<b>靠「一组答案里谁比平均好」来打分</b>。这带来一个经典的坑：一组全对或全错，优势全是 0。</p>
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="pic">
-        <div class="p">
-          <div class="cap2">一组答案，内部的"比高低"</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="一组五个答案有对有错，好的得正优势，坏的得负优势；如果全对或全错，全部归零">
-            <text x="8" y="18" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">一半对一半错</text>
-            <rect x="10" y="26" width="16" height="30" fill="rgba(53,208,127,.7)"/>
-            <rect x="30" y="26" width="16" height="30" fill="rgba(53,208,127,.7)"/>
-            <rect x="50" y="26" width="16" height="30" fill="rgba(255,90,60,.7)"/>
-            <rect x="70" y="26" width="16" height="30" fill="rgba(255,90,60,.7)"/>
-            <text x="98" y="42" font-size="9" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">好的 +，坏的 −</text>
-            <text x="8" y="66" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">全对 / 全错</text>
-            <rect x="10" y="72" width="16" height="4" fill="#3a4353"/>
-            <rect x="30" y="72" width="16" height="4" fill="#3a4353"/>
-            <rect x="50" y="72" width="16" height="4" fill="#3a4353"/>
-            <rect x="70" y="72" width="16" height="4" fill="#3a4353"/>
-            <text x="98" y="80" font-size="9" fill="#ff5a3c" font-family="ui-monospace,Menlo,monospace">全 0 —— 白采</text>
-          </svg>
-          <div class="txt">这组答案<b>互相比较</b>定输赢；全部一样就没人能学。</div>
-        </div>
-      </div>
-      <div class="grid2">
-      <p><b>① 它在算什么？</b>一道题采 G 条回答，各自打分（0 或 1）。<b>优势 = (该条得分 − 组均值) ÷ 组标准差</b>。比平均好就加分，差就减分。</p>
-      <p><b>② 为什么不用 critic？</b>PPO 要维护一个价值网络来当"基准"；GRPO 改用同题的一组答案互相比较，省掉一个模型、省显存。</p>
-      <p><b>③ 坑在哪？</b>一组全对或全错 → 组标准差是 0 → 优势全是 0 → <b>这批样本不产生任何梯度</b>。你花的采样钱白花了。DAPO 的动态采样就是来补这个的。</p>
-      </div>
-      <details class="math" id="m6">
-        <summary class="mx"><b>数学版</b>：为什么全对全错就归零（点右侧「播放」看它一步步长出来）</summary>
-        <div class="fx-panel" data-fx="grpo">
-          <div class="fx-row" aria-label="GRPO 优势公式">
-            <span class="fx-tok" data-role="grpo-A">A</span><span class="fx-op">=</span>
-            <span class="fx-tok" data-role="grpo-r">( r</span><span class="fx-op">−</span>
-            <span class="fx-tok" data-role="grpo-mean">组均值 )</span><span class="fx-op">÷</span>
-            <span class="fx-tok" data-role="grpo-std">组标准差</span>
-          </div>
-          <div class="fx-row">
-            <span class="fx-tok" data-role="grpo-zero">组内全 0 或全 1</span><span class="fx-op">→</span>
-            <span class="fx-tok" data-role="grpo-std0">标准差 = 0</span><span class="fx-op">→</span>
-            <span class="fx-tok" data-role="grpo-A0">A 全为 0</span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：优势 = 比组里平均好多少（除以离散程度）。所有答案一样时，"比平均好"就不存在了，A 全为 0，这批样本白采。</div>
-          <div><button class="fx-play" type="button" data-play="grpo">▶ 播放</button></div>
-        </div>
-      </details>
-    </div>
-
-    <div class="lab stack">
-      <div class="lab-stage">
-        <canvas id="grpoBoard" class="board wide" width="720" height="240" role="img" aria-label="一组回答的原始得分与归一化后的优势"></canvas>
-        <div class="cap"><span class="live"></span><span id="grLive">拖下面的开关，看这一组答案的优势怎么变</span></div>
-      </div>
-      <div class="lab-side">
-        <div class="statrow">
-          <div class="stat"><span class="k">组内均值</span><span class="v" id="grMean">—</span></div>
-          <div class="stat"><span class="k">组内标准差</span><span class="v" id="grStd">—</span></div>
-          <div class="stat"><span class="k">有效的优势条数</span><span class="v" id="grEff">—</span></div>
-        </div>
-        <div class="ctl">
-          <div class="seg" id="grMode">
-            <button data-m="mix" class="on">一半对一半错</button>
-            <button data-m="all1">全都对</button>
-            <button data-m="all0">全都错</button>
-          </div>
-          <div class="row"><label for="grG">组大小 G</label><input id="grG" type="range" min="2" max="16" step="1" value="8"><output id="grGO">8</output></div>
-          <p class="lab-note">点「全都对」或「全都错」：<b>所有柱子瞬间归零</b>——这一组什么都没学到。这就是 RLVR 训练里最贵的那种浪费。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec" id="galab">
-    <div class="sec-h">
-      <span class="sec-n">实验 07 · 另一条路</span>
-      <h2>遗传算法：不会"学"，只会"传"</h2>
-    </div>
-    <p class="sec-sub">Q-learning 是「走一步、改一个数」；遗传算法完全不改数——它只有一群候选答案，<b>让好的留下、坏的淘汰，再让好的互相配对、偶尔出错</b>。你会看到一群 01 串是怎么一代代靠近答案的。</p>
-
-    <div class="explain">
-      <h3>先看明白这三件事，再动手</h3>
-      <div class="pic">
-        <div class="p">
-          <div class="cap2">它在做的事，一眼看</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="一群候选答案：适应度高的被选中，两个父代交叉、变异，产生下一代">
-            <rect x="8" y="10" width="52" height="20" rx="4" fill="rgba(255,90,60,.14)" stroke="#ff5a3c"/>
-            <text x="34" y="24" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">011010</text>
-            <rect x="68" y="10" width="52" height="20" rx="4" fill="rgba(90,162,255,.14)" stroke="#5aa2ff"/>
-            <text x="94" y="24" text-anchor="middle" font-size="10" fill="#5aa2ff" font-family="ui-monospace,Menlo,monospace">101100</text>
-            <rect x="128" y="10" width="52" height="20" rx="4" fill="rgba(100,109,125,.2)" stroke="#3a4353"/>
-            <text x="154" y="24" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">000111</text>
-            <path d="M34 32 V46 H94" stroke="#ffb02e" stroke-width="1.4" fill="none"/>
-            <path d="M94 32 V46" stroke="#5aa2ff" stroke-width="1.4"/>
-            <text x="64" y="62" text-anchor="middle" font-size="9" fill="#ffb02e" font-family="ui-monospace,Menlo,monospace">交叉</text>
-            <rect x="140" y="50" width="52" height="20" rx="4" fill="rgba(53,208,127,.14)" stroke="#35d07f"/>
-            <text x="166" y="64" text-anchor="middle" font-size="10" fill="#35d07f" font-family="ui-monospace,Menlo,monospace">011100</text>
-            <text x="236" y="18" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">选中 →</text>
-            <text x="236" y="36" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">配对 →</text>
-            <text x="236" y="54" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">变异 →</text>
-            <text x="236" y="72" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">下一代</text>
-          </svg>
-          <div class="txt">它不"改"答案——每代重新<b>挑好的、配对、出错</b>，把好的部分拼到下一群。</div>
-        </div>
-        <div class="p">
-          <div class="cap2">它记住的东西，长这样</div>
-          <svg viewBox="0 0 320 84" role="img" aria-label="每个候选是一条 01 串，适应度是它和答案对上的位数">
-            <text x="8" y="18" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">答案(藏着)</text>
-            <text x="104" y="18" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">0101 1010 0011 1101</text>
-            <text x="8" y="40" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">候选A</text>
-            <text x="104" y="40" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">0101 1000 0011 0101</text>
-            <text x="104" y="58" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">↑ 对上的位 = 适应度</text>
-            <text x="8" y="76" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">候选B</text>
-            <text x="104" y="76" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">1111 0000 1111 0000</text>
-          </svg>
-          <div class="txt">每个候选是<b>一条 01 串</b>；适应度 = 它和答案对上的位数，<b>越高越可能留下后代</b>。</div>
-        </div>
-      </div>
-      <div class="grid2">
-      <p><b>① 它在"学"什么？</b>不懂。它不记表、不记路——只维持<b>一群候选答案</b>，让"好"的个体多得后代。</p>
-      <p><b>② 怎么推进？</b>四步循环：<b>选择</b>（好的优先留）→ <b>交叉</b>（两个孩子各拿一半基因）→ <b>变异</b>（偶尔翻一位）→ 得到下一代。</p>
-      <p><b>③ 跟 RL 的区别？</b>RL 是「走一步、改一点、再走」；GA 是「一群一起试、好的互相配对」。<b>没有梯度、没有 Q 表，只有选择与遗传。</b></p>
-      </div>
-      <details class="math" id="m7">
-        <summary class="mx"><b>数学版</b>：选择概率与适应度（点右侧「播放」看它一步步长出来）</summary>
-        <div class="fx-panel" data-fx="ga">
-          <div class="fx-row" aria-label="遗传算法循环">
-            <span class="fx-tok">适应度 f = 对上的位数</span><span class="fx-op">→</span>
-            <span class="fx-tok">选择（好的优先）</span><span class="fx-op">→</span>
-            <span class="fx-tok">交叉（各拿一半）</span><span class="fx-op">→</span>
-            <span class="fx-tok">变异（翻一位）</span><span class="fx-op">→</span>
-            <span class="fx-tok">下一代</span>
-          </div>
-          <div class="fx-row">
-            <span class="fx-tok" data-role="ga-fit">被选中概率 ∝ f</span><span class="fx-op">，</span>
-            <span class="fx-tok" data-role="ga-cross">交叉点</span><span class="fx-op">，</span>
-            <span class="fx-tok" data-role="ga-mut">变异率</span>
-          </div>
-          <div class="fx-note"><b>怎么读</b>：适应度越高（对上的位越多），越容易被选去做父母；两个父母在随机位置切开、互换个尾巴；子代每个位以固定概率翻转一下。重复很多代，答案就"长"出来了。</div>
-          <div><button class="fx-play" type="button" data-play="ga">▶ 播放</button></div>
-        </div>
-      </details>
-    </div>
-
-    <div class="phasebar" id="gaBar">
-      <button class="ph on" id="gaTabStep" role="tab" aria-selected="true" type="button">
-        <b>① 一代一代看</b><span>往下推一代，四步都慢放给你</span>
-      </button>
-      <button class="ph" id="gaTabAuto" role="tab" aria-selected="false" type="button">
-        <b>② 连跑多代</b><span>一口气演化，看适应度往上爬</span>
-      </button>
-    </div>
-
-    <div class="stepper" id="gaStep">
-      <canvas id="gaBoard" class="board" width="360" height="360" role="img" aria-label="种群：12 条 01 串，每条下方显示适应度"></canvas>
-      <div class="stepper-side">
-        <div class="what" id="gaWhat" aria-live="polite"></div>
-        <div class="statrow">
-          <div class="stat"><span class="k">当前代数</span><span class="v" id="gaGen">0</span></div>
-          <div class="stat"><span class="k">最好适应度</span><span class="v" id="gaBest">—</span></div>
-          <div class="stat"><span class="k">平均适应度</span><span class="v" id="gaMean">—</span></div>
-        </div>
-        <div class="stepctl">
-          <button class="btn primary" id="gaNext">下一代</button>
-          <button class="btn" id="gaReset">重新开始</button>
-          <span class="kbd">或按 → 键</span>
-        </div>
-        <div class="steplist" id="gaGens" aria-label="每一代的记录，点一下回看"></div>
-        <div class="ctl">
-          <div class="row"><label for="gaPop">种群大小</label><input id="gaPop" type="range" min="6" max="16" step="2" value="12"><output id="gaPopO">12</output></div>
-          <div class="row"><label for="gaMut">变异率</label><input id="gaMut" type="range" min="0" max="0.3" step="0.01" value="0.06"><output id="gaMutO">0.06</output></div>
-          <div class="row"><label for="gaCr">交叉率</label><input id="gaCr" type="range" min="0" max="1" step="0.05" value="0.8"><output id="gaCrO">0.80</output></div>
-          <p class="lab-note">这三个数就是遗传算法的全部旋钮。<b>变异率拉到 0</b> → 永远卡在初始那几种基因；<b>交叉率拉到 0</b> → 只能靠变异慢慢挪。</p>
-        </div>
-      </div>
+    <div class="lab-index">
+      <a class="li" href="/rl/#gridlab"><span class="ln">01</span><b>Q-learning</b><span class="ld">网格世界 · 自己学会绕开陷阱</span></a>
+      <a class="li" href="/rl/#banditlab"><span class="ln">02</span><b>探索与利用</b><span class="ld">三个老虎机，100 次机会</span></a>
+      <a class="li" href="/rl/#pricelab"><span class="ln">03</span><b>定价</b><span class="ld">奖励写错，它就学歪</span></a>
+      <a class="li" href="/rl/#fanlab"><span class="ln">04</span><b>风扇</b><span class="ld">ESP32 控制 · 该多大推多大</span></a>
+      <a class="li" href="/rl/#coollab"><span class="ln">05</span><b>空调</b><span class="ld">把室温拉回舒适区</span></a>
+      <a class="li" href="/rl/#grpolab"><span class="ln">06</span><b>GRPO</b><span class="ld">同一道题采一组，全对全错就白采</span></a>
+      <a class="li" href="/ga/#galab"><span class="ln">07</span><b>遗传算法</b><span class="ld">选择 · 交叉 · 变异，一代代靠近答案</span></a>
     </div>
   </section>
 
@@ -1081,7 +440,7 @@ uint8_t pick_action(float temp, float feel) {
       <h2>这七个实验通关，才算进了门</h2>
     </div>
     <div class="cards">
-      <a class="card" href="#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
+      <a class="card" href="/rl/#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
       <a class="card" href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="n">02</span><h4>换一个环境</h4><p>把 5×5 改成 10×10、换地形，看看同样的超参还灵不灵。真正的坑从这里开始（Gymnasium 是现在的新库）。</p><span class="cgo">GitHub · Gymnasium →</span></a>
       <a class="card" href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="n">03</span><h4>从表到函数</h4><p>网格小所以能存表；CartPole 状态是连续的，表存不下 → 这才是 DQN 要解决的问题。</p><span class="cgo">GitHub · Stable-Baselines3 →</span></a>
       <a class="card" href="https://github.com/OpenAI/spinningup" target="_blank" rel="noopener"><span class="n">04</span><h4>再看 PPO / RLHF</h4><p>上面搞定后，LLM 对齐（PPO→DPO→GRPO）才是当下真正热的一段。</p><span class="cgo">GitHub · Spinning Up →</span></a>
@@ -1099,6 +458,6 @@ uint8_t pick_action(float temp, float feel) {
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"四个浏览器内可运行的强化学习实验：Q-learning 网格世界、多臂老虎机、动态定价、空调控制。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
 </script>
-<script type="module" src="/assets/rl.js"></script>
+<script type="module" src="/assets/rl-core.js"></script>
 </body>
 </html>

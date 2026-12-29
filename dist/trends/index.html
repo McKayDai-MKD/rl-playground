@@ -95,10 +95,11 @@ body.show-math .sym{display:inline}
     <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
+      <a href="/rl/">RL 实验</a>
+      <a href="/ga/">遗传算法</a>
       <a href="/wiki/">知识库</a>
       <a href="/path/">学习路径</a>
       <a href="/trends/" class="on">前沿</a>
-      <a href="/about/">关于</a>
     </nav>
   </header>
 
@@ -138,7 +139,7 @@ body.show-math .sym{display:inline}
         <tr><td><b>RLVR</b></td><td>奖励来自验证器（数学答案 / 单元测试 / 编译器），不是人；今天推理模型的主流</td></tr>
       </table>
       <div class="formula">GRPO 的优势：A = (该条得分 − 组均值) ÷ 组标准差　— 不需要价值网络</div>
-      <p style="font-size:12.5px;color:var(--text-3);margin:0">代价：一组里全对或全错时，优势全为 0，这一批样本白采。<b>DAPO 的动态采样就是来修这个。</b>　<a href="/#grpolab">亲手拖一下组内归一化 →</a></p>
+      <p style="font-size:12.5px;color:var(--text-3);margin:0">代价：一组里全对或全错时，优势全为 0，这一批样本白采。<b>DAPO 的动态采样就是来修这个。</b>　<a href="/rl/#grpolab">亲手拖一下组内归一化 →</a></p>
       <div class="links">
         <a href="https://github.com/huggingface/trl">huggingface/trl</a>
         <a href="https://github.com/huggingface/trl/tree/main/examples">示例：grpo_* / dpo / rloo</a>
@@ -180,7 +181,7 @@ body.show-math .sym{display:inline}
 
   <section class="sec" id="robotics">
     <div class="sec-h"><span class="sec-n">03</span><h2>具身与 sim2real：这条线的钱最实在</h2></div>
-    <p class="sec-sub">机器人、四足、机械臂——这条现在叫「具身智能」。它和你在实验 04 里拖过的那个滑块（<a href="/#fanlab">仿真真实度</a>）是同一个问题：<b>仿真里学到的策略，到真机上还能不能用？</b></p>
+    <p class="sec-sub">机器人、四足、机械臂——这条现在叫「具身智能」。它和你在实验 04 里拖过的那个滑块（<a href="/rl/#fanlab">仿真真实度</a>）是同一个问题：<b>仿真里学到的策略，到真机上还能不能用？</b></p>
     <div class="card">
       <h3>三个真问题 <span class="tag">真机 </span></h3>
       <p><b>执行器延迟</b>：电机有延迟、反馈有噪声，这是 sim2real 最大的坎。2026 的做法是把延迟显式建模，或让网络「感知时间」。</p>

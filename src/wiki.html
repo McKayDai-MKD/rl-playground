@@ -95,6 +95,8 @@ body.show-math .sym{display:inline}
     <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
+      <a href="/rl/">RL 实验</a>
+      <a href="/ga/">遗传算法</a>
       <a href="/wiki/" class="on">知识库</a>
       <a href="/path/">学习路径</a>
       <a href="/trends/">前沿</a>
@@ -155,14 +157,14 @@ body.show-math .sym{display:inline}
       <div class="nh"><span class="no">01</span><h3>状态、动作、奖励：问题的三件套</h3><span class="tag">问题</span></div>
       <p>监督学习给你「题目 → 标准答案」；强化学习只给你<b>题目</b>，答案对不对要等做了才知道。它把问题写成三件套：<b>状态</b>（现在看到什么）、<b>动作</b>（能做什么）、<b>奖励</b>（做完这一下得了多少分）。</p>
       <p>以网格为例：状态是这个格子的位置，动作是上下左右，奖励是踩到终点 +1、踩陷阱 −1、每走一步 −0.04。</p>
-      <p><a class="lablink" href="/#gridlab">看实验 01 的棋盘</a></p>
+      <p><a class="lablink" href="/rl/#gridlab">看实验 01 的棋盘</a></p>
     </article>
 
     <article class="node" id="s2">
       <div class="nh"><span class="no">02</span><h3>策略：它在选什么</h3><span class="tag">核心</span></div>
       <p>策略就是「看到局面 → 选哪个动作」的规则。它可以是一张写死的表，也可以是一个神经网络。<b>强化学习要学的，就是这张规则表——不是某个动作，而是所有局面下该选什么。</b></p>
       <p>实验 01 里那些箭头，就是学出来的策略：每个格子里箭头指的方向，就是它此时此刻认为"该往哪走"。</p>
-      <p><a class="lablink" href="/#gridlab">看策略长什么样</a></p>
+      <p><a class="lablink" href="/rl/#gridlab">看策略长什么样</a></p>
     </article>
 
     <article class="node" id="s3">
@@ -170,7 +172,7 @@ body.show-math .sym{display:inline}
       <p>光知道"这一步得了多少分"不够，因为奖励会迟到。于是定义价值：<b>V(s)</b> 是从这个局面往后总共能拿多少分；<b>Q(s,a)</b> 是把"动作"也算进来的版本——在这个局面做这个动作，往后总共值多少。</p>
       <p>实验 01 里每个格子印着四个小数，那就是 Q：往四个方向各值多少。你每走一步，就是往这张表里写一个数。</p>
       <span class="fml">V(s) = 从这个局面往后能拿的总分　　Q(s,a) = 做动作 a 之后再走能拿的总分</span>
-      <p><a class="lablink" href="/#gridlab">看格子里的四个数</a></p>
+      <p><a class="lablink" href="/rl/#gridlab">看格子里的四个数</a></p>
     </article>
 
     <article class="node" id="s4">
@@ -178,7 +180,7 @@ body.show-math .sym{display:inline}
       <p>它解决的是一个很朴素的递推：<b>当下的价值 = 这一步的奖励 + 下一步价值的折扣</b>。也就是说，"以后所有的分"可以被折成"现在的一个数"，然后反复套用。整套 RL 的数学骨架就是这个递推。</p>
       <span class="fml">V(s) = r + γ · max V(s′)　　γ 是折扣：越远的回报越不值钱</span>
       <p>实验 01 右上角那句"目标值 = 得分 r + γ × 下一格最好值"就是它，只是写成了能直接算的样子。</p>
-      <p><a class="lablink" href="/#gridlab">看这一步怎么算的</a></p>
+      <p><a class="lablink" href="/rl/#gridlab">看这一步怎么算的</a></p>
     </article>
 
     <article class="node" id="s5">
@@ -186,42 +188,42 @@ body.show-math .sym{display:inline}
       <p>它是把贝尔曼方程变成"可执行的一行"：拿每一步的真实奖励，去修正表里的旧估计。<b>不是「算」出来的，是「改」出来的</b>——先给它一个乱猜的初始值，然后一次次往对的方向揉。</p>
       <span class="fml">Q(s,a) ← Q(s,a) + α · [ r + γ · max Q(s′,·) − Q(s,a) ]</span>
       <p>你在实验 01 里点「下一步」看到的，就是这行公式每执行一次的结果：旧值 0.00，目标 −0.04，挪一点变成 −0.01。</p>
-      <p><a class="lablink" href="/#gridlab">进去点「下一步」</a></p>
+      <p><a class="lablink" href="/rl/#gridlab">进去点「下一步」</a></p>
     </article>
 
     <article class="node" id="s6">
       <div class="nh"><span class="no">06</span><h3>探索与利用：ε-greedy 与 UCB</h3><span class="tag">核心</span></div>
       <p>如果永远挑「当前看起来最好的」，就永远不知道别的动作是不是更好——<b>这是 RL 和所有优化问题都要面对的矛盾</b>。ε-greedy：以 ε 的概率随便试，否则挑目前最好的。UCB：给"拉得少"的动作额外加分，靠不确定性来选。</p>
       <p>实验 02 把它单独拎出来：三台机器中奖率未知，你只有 100 次。ε 拉到 0，它就会一直拉第一个赢过的，然后错过更好的。</p>
-      <p><a class="lablink" href="/#banditlab">去拉老虎机</a></p>
+      <p><a class="lablink" href="/rl/#banditlab">去拉老虎机</a></p>
     </article>
 
     <article class="node" id="s7">
       <div class="nh"><span class="no">07</span><h3>三个超参：α、γ、ε</h3><span class="tag">工程</span></div>
       <p>α 学习率：新信息占多大比重。太大→每步推翻上一次，表永远在抖；太小→要跑几万轮才动。<br>γ 折扣：太小时它只看眼前，不会为 10 步后的终点绕路；等于 0 时它就完全短视。<br>ε 探索：0 就沿着老路走，永远发现不了新路。</p>
       <p>这三个数是你调 RL 时最常被卡的三个旋钮。实验 01 的训练区里可以直接拖着看差别。</p>
-      <p><a class="lablink" href="/#gridlab">拖这三个旋钮</a></p>
+      <p><a class="lablink" href="/rl/#gridlab">拖这三个旋钮</a></p>
     </article>
 
     <article class="node" id="s8">
       <div class="nh"><span class="no">08</span><h3>回合与回合制：为什么"30 天"要打包</h3><span class="tag">概念</span></div>
       <p>RL 通常不按"一步"结算，而是按<b>回合</b>：从开局到结束，把所有分加起来算一趟。因为一步的好坏由后面几十步决定——只看这一步是看不出来的。</p>
       <p>实验 03 的"30 天"就是一个回合：一个季节从满货卖到空货，它要学的是整个季节的总账，而不是某一单赚没赚。</p>
-      <p><a class="lablink" href="/#pricelab">看一个回合 30 天</a></p>
+      <p><a class="lablink" href="/rl/#pricelab">看一个回合 30 天</a></p>
     </article>
 
     <article class="node" id="s9">
       <div class="nh"><span class="no">09</span><h3>奖励设计：最容易被钻的空子</h3><span class="tag">陷阱</span></div>
       <p>你写下什么奖励，它就学会什么。<b>写得不对，它会找到"拿高分但没做对事"的捷径</b>——这叫 reward hacking。比如你奖励"步数少"，它就可能宁可撞墙原地不动，因为那样步数也不多。</p>
       <p>实验 03 里"货压在手里要倒贴钱"就是一个奖励设计：如果没有这笔持有成本，它就会把价定到最低一口气卖光——那也是一种"学术上正确、生意上错误"。</p>
-      <p><a class="lablink" href="/#pricelab">去看它怎么学定价</a></p>
+      <p><a class="lablink" href="/rl/#pricelab">去看它怎么学定价</a></p>
     </article>
 
     <article class="node" id="s10">
       <div class="nh"><span class="no">10</span><h3>从表格到神经网络：为什么要 DQN</h3><span class="tag">进阶</span></div>
       <p>表格法有个硬前提：<b>状态得能被数出来</b>。网格只有 25 格，五个方向四个动作也才一百格。但真实世界的状态是连续量——室温可以是 22.3°，CartPole 的角度是任意小数，你没法给每一"种"状态都建一行。</p>
       <p>实验 04 已经暴露了这个矛盾：它只能把温度按 5° 分档，一档里所有温度被当成同一个状态。想再准，就得把"表"换成"函数"——这就是 DQN 用神经网络近似 Q 的原因。</p>
-      <p><a class="lablink" href="/#coollab">看档位带来的误差</a></p>
+      <p><a class="lablink" href="/rl/#coollab">看档位带来的误差</a></p>
       <p>风扇那个实验（实验 04）先让你看到一个真问题：状态维度一多，表就变大了。</p>
     </article>
 
@@ -251,7 +253,7 @@ body.show-math .sym{display:inline}
       <span class="fml">优势 A = (该条得分 − 组均值) ÷ 组标准差　　→ 组全对或全错时，优势全为 0，这批样本白采</span>
       <p>后面 DAPO（动态采样、clip-higher）就是来补这些洞的。DeepSeek-R1、Qwen 等开源推理模型基本都是这条线。</p>
       <details class="math"><summary class="mx"><b>数学版</b>：优势的两种算法</summary><div class="mx"><span>GRPO：A_i = (r_i − mean(r)) / std(r)</span><span>PPO：A = Q(s,a) − V(s)　（要一个会「打分」的批评家）</span></div></details>
-      <p><a class="lablink" href="/#grpolab">去实验 06 亲手拖一下</a>　<a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（GRPOTrainer）</a></p>
+      <p><a class="lablink" href="/rl/#grpolab">去实验 06 亲手拖一下</a>　<a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（GRPOTrainer）</a></p>
     </article>
 
     <article class="node" id="s15">
@@ -273,10 +275,10 @@ body.show-math .sym{display:inline}
   <section class="sec" id="next">
     <div class="sec-h"><span class="sec-n">03</span><h2>读完该去哪</h2></div>
     <div class="entries">
-      <a class="entry" href="/"><span class="en">→</span><span class="et">回实验台，五个实验挨个点一遍<span class="sub">看一遍不如自己拖一遍</span></span><span class="ed">5 个实验</span></a>
+      <a class="entry" href="/rl/"><span class="en">→</span><span class="et">回实验台，六个强化学习实验挨个点一遍<span class="sub">看一遍不如自己拖一遍</span></span><span class="ed">6 个实验</span></a>
       <a class="entry" href="/path/"><span class="en">→</span><span class="et">看学习路径：从零到能跑 PPO<span class="sub">按阶段给路线，不按章节给书单</span></span><span class="ed">路径</span></a>
       <a class="entry" href="/trends/"><span class="en">→</span><span class="et">看「前沿」：2026 年 RL 的完整地图<span class="sub">RLHF→DPO→GRPO→RLVR→Agentic RL，每个方向给 GitHub 仓库</span></span><span class="ed">前沿</span></a>
-      <a class="entry" href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="en">↗</span><span class="et">本站源码（GitHub）：McKayDai-MKD / rl-playground<span class="sub">五个实验的模拟引擎与页面，欢迎开 issue</span></span><span class="ed">GitHub</span></a>
+      <a class="entry" href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="en">↗</span><span class="et">本站源码（GitHub）：McKayDai-MKD / rl-playground<span class="sub">七个实验的模拟引擎与页面，欢迎开 issue</span></span><span class="ed">GitHub</span></a>
     </div>
   </section>
 

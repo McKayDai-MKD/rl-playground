@@ -82,8 +82,11 @@ body.show-math .sym{display:inline}
     <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
+      <a href="/rl/">RL 实验</a>
+      <a href="/ga/">遗传算法</a>
       <a href="/wiki/">知识库</a>
       <a href="/path/" class="on">学习路径</a>
+      <a href="/trends/">前沿</a>
     </nav>
   </header>
 
@@ -112,7 +115,7 @@ body.show-math .sym{display:inline}
       <p class="q">做到就算过</p>
       <p class="a">在实验 01 里，能用一句话说清：每个格子里的四个小数是什么；为什么点一次「下一步」数字会变；为什么 γ 拖小了它不再绕路。</p>
       <p class="pass"><b>✓ 过关标准</b>：不看笔记，能把这三点说出来。</p>
-      <p><a href="/#gridlab">去实验 01</a>　<a href="/wiki/#s5">读知识库 §05</a></p>
+      <p><a href="/rl/#gridlab">去实验 01</a>　<a href="/wiki/#s5">读知识库 §05</a></p>
     </div>
   </section>
 
@@ -129,7 +132,7 @@ body.show-math .sym{display:inline}
     <div class="card">
       <p class="q">做到就算过的第二件事</p>
       <p class="a">把实验 02 的 ε-greedy 和 UCB 比较一次：同一组机器、同样次数，看哪个总分高。用自己的话说出差别。</p>
-      <p><a href="/#banditlab">去实验 02</a></p>
+      <p><a href="/rl/#banditlab">去实验 02</a></p>
     </div>
   </section>
 
@@ -141,7 +144,7 @@ body.show-math .sym{display:inline}
       <p class="q">为什么必须过这一步</p>
       <p class="a">实验 04 里你已经碰到过：温度只能分档，因为表存不下"无限多种温度"。DQN 就是把这张表换成一个神经网络——输入温度，输出四个方向的值。</p>
       <p class="pass"><b>✓ 过关标准</b>：CartPole 训练后能稳定撑到 200 步（满分），连续跑 10 局有 8 局以上达标。</p>
-      <p><a href="/#coollab">先看实验 04 的档位问题</a></p>
+      <p><a href="/rl/#coollab">先看实验 04 的档位问题</a></p>
     </div>
     <div class="card">
       <p class="q">再往后：PPO</p>
@@ -165,7 +168,7 @@ body.show-math .sym{display:inline}
       <p class="q">再加两个词：RLVR 与推理模型</p>
       <p class="a">RLVR（可验证奖励）：奖励不用人打分，改用「程序能判对错」的东西——数学答案、单元测试。DeepSeek-R1 的配方就是 <b>结果奖励 + GRPO</b>，模型自己学出了长链推理。</p>
       <p class="pass"><b>✓ 过关标准</b>：能说出 RLHF 和 RLVR 的奖励分别从哪来；能解释 GRPO 为什么能省掉 critic。</p>
-      <p><a href="/wiki/#s15">读知识库 §15</a>　<a href="/#grpolab">实验 06：亲手拖一下组内归一化</a></p>
+      <p><a href="/wiki/#s15">读知识库 §15</a>　<a href="/rl/#grpolab">实验 06：亲手拖一下组内归一化</a></p>
     </div>
   </section>
 
@@ -203,7 +206,7 @@ body.show-math .sym{display:inline}
     <span class="num">下一步</span>
     <h2>现在就去</h2>
     <p class="goal">不用一口气读完。按顺序做，做一关算一关。</p>
-    <p><a href="/#gridlab">① 实验 01：先走三步 →</a>　<a href="/wiki/">② 知识库 →</a>　<a href="/trends/">③ 前沿 →</a>　<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">④ 本站源码（GitHub）→</a></p>
+    <p><a href="/rl/#gridlab">① 实验 01：先走三步 →</a>　<a href="/wiki/">② 知识库 →</a>　<a href="/trends/">③ 前沿 →</a>　<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">④ 本站源码（GitHub）→</a></p>
   </section>
 
   <footer class="foot">
