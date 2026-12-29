@@ -377,3 +377,101 @@ export function makeFan(overrides) {
 export function dumbFanController(temp, outside = 30) {
   return temp > 27 ? 2 : 0;
 }
+
+/* ====================================================== 07 genetic algo ==
+   Genetic algorithm (遗传算法): a population of candidate solutions,
+   each a bit-string (0/1). Every generation:
+     1) 适应度 fitness — how good each individual is on the task
+     2) 选择 selection — keep the better ones (tournament / roulette)
+     3) 交叉 crossover — two parents exchange bit chunks → two children
+     4) 变异 mutation  — flip a few bits at random
+   The task here is a simple one: a bit string's fitness = number of bits
+   that match the hidden target (target is a random pattern).
+--------------------------------------------------------------------------- */
+
+export const GA_DEFAULT = {
+  pop: 12,            // population size
+  genes: 16,          // bit-string length
+  target: 0x5a3d,     // the hidden answer (16 bits) — 0101 1010 0011 1101
+  elite: 2,           // best individuals carried over unchanged
+  crossRate: 0.8,     // chance a pair is picked for crossover
+  mutRate: 0.06,      // per-bit flip chance
+  tournament: 2,      // tournament size
+};
+
+export function makeGa(overrides) {
+  const cfg = Object.assign({}, GA_DEFAULT, overrides || {});
+  const G = cfg.genes;
+  const mask = (1 << G) - 1;
+  const rnd = rng(23);
+
+  const randBits = () => {
+    let v = 0;
+    for (let i = 0; i < G; i++) if (rnd() < 0.5) v |= (1 << i);
+    return v;
+  };
+  const bitsOf = (v) => {
+    const out = [];
+    for (let i = 0; i < G; i++) out.push((v >> i) & 1);
+    return out;
+  };
+  // fitness = how many bits match the target (0..G)
+  const fitness = (v) => {
+    let same = 0;
+    for (let i = 0; i < G; i++) if (((v >> i) & 1) === ((cfg.target >> i) & 1)) same++;
+    return same;
+  };
+  const fNorm = (v) => fitness(v) / G;
+
+  function randomPopulation() {
+    const pop = [];
+    for (let i = 0; i < cfg.pop; i++) pop.push(randBits());
+    return pop;
+  }
+
+  return { cfg, G, mask, bitsOf, fitness, fNorm, randomPopulation, randBits, rnd };
+}
+
+/* one generation: returns {next, stats}
+   - 选择: tournament of size k
+   - 交叉: single-point crossover on a pair with prob crossRate
+   - 变异: flip each bit with prob mutRate
+   - 精英: top `elite` carried unchanged */
+export function gaNextGen(pop, ga, rnd) {
+  const { cfg, G, fitness } = ga;
+  const r = rnd || ga.rnd;
+  const scored = pop.map((v, i) => ({ v, f: fitness(v), i })).sort((a, b) => b.f - a.f);
+  const next = [];
+  // 精英直接过
+  for (let i = 0; i < cfg.elite && i < scored.length; i++) next.push(scored[i].v);
+  const pickOne = () => {
+    // 锦标赛：抽 k 个（可能重复），取最好的那个
+    let best = null, bestF = -1;
+    for (let t = 0; t < cfg.tournament; t++) {
+      const c = scored[Math.floor(r() * scored.length)];
+      if (c.f > bestF) { bestF = c.f; best = c; }
+    }
+    return best.v;
+  };
+  while (next.length < cfg.pop) {
+    let p1 = pickOne(), p2 = pickOne();
+    const crMax = Math.min(G - 1, G);
+    const point = Math.floor(r() * crMax);
+    let c1 = p1, c2 = p2;
+    if (r() < cfg.crossRate) {
+      const lowMask = (1 << point) - 1;
+      c1 = (p1 & lowMask) | (p2 & ~lowMask & ga.mask);
+      c2 = (p2 & lowMask) | (p1 & ~lowMask & ga.mask);
+    }
+    // 变异
+    let m1 = c1, m2 = c2;
+    if (r() < cfg.mutRate) m1 ^= (1 << Math.floor(r() * G));
+    if (r() < cfg.mutRate) m2 ^= (1 << Math.floor(r() * G));
+    if (next.length < cfg.pop) next.push(m1);
+    if (next.length < cfg.pop) next.push(m2);
+  }
+  const fitNext = next.map((v) => fitness(v));
+  const best = Math.max.apply(null, fitNext);
+  const mean = fitNext.reduce((a, b) => a + b, 0) / fitNext.length;
+  return { next, stats: { best, mean, bestIdx: fitNext.indexOf(best), fit: fitNext } };
+}

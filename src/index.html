@@ -328,6 +328,7 @@ a.card:hover .cgo{opacity:1}
     <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/" class="on">实验台</a>
+      <a href="#galab">遗传算法</a>
       <a href="/wiki/">知识库</a>
       <a href="/path/">学习路径</a>
       <a href="/trends/">前沿</a>
@@ -337,8 +338,8 @@ a.card:hover .cgo{opacity:1}
   <section class="hero">
     <span class="kicker">强化学习实验台 · 中文</span>
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
-    <p>因为中间少了一步：跑起来，看它学。六个实验，打开就能玩。</p>
-    <p class="tri">六个实验直接在浏览器里跑：两个基础机制、两个日常应用、一个"表格法走到头"、一个 2026 前沿算法。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p>因为中间少了一步：跑起来，看它学。六个强化学习实验 + 一个遗传算法，打开就能玩。</p>
+    <p class="tri">六个强化学习实验 + 一个遗传算法，全在浏览器里跑：基础机制、日常应用、"表格法走到头"、2026 前沿、还有一条完全不同的进化路线。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>想看点符号，右上角有个「数学符号」开关，随时开——公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="#gridlab" style="text-decoration:none">从第一个实验开始 <span class="arr">↓</span></a>
@@ -349,6 +350,7 @@ a.card:hover .cgo{opacity:1}
         <a href="#fanlab"><i>04</i>风扇</a>
         <a href="#coollab"><i>05</i>空调</a>
         <a href="#grpolab"><i>06</i>GRPO</a>
+        <a href="#galab"><i>07</i>遗传算法</a>
         <a href="/wiki/"><i>·</i>12 个概念</a>
         <a href="/path/"><i>·</i>学习路径</a>
         <a href="/trends/"><i>·</i>2026 前沿</a>
@@ -937,6 +939,111 @@ uint8_t pick_action(float temp, float feel) {
     </div>
   </section>
 
+  <section class="sec" id="galab">
+    <div class="sec-h">
+      <span class="sec-n">实验 07 · 另一条路</span>
+      <h2>遗传算法：不会"学"，只会"传"</h2>
+    </div>
+    <p class="sec-sub">Q-learning 是「走一步、改一个数」；遗传算法完全不改数——它只有一群候选答案，<b>让好的留下、坏的淘汰，再让好的互相配对、偶尔出错</b>。你会看到一群 01 串是怎么一代代靠近答案的。</p>
+
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="pic">
+        <div class="p">
+          <div class="cap2">它在做的事，一眼看</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="一群候选答案：适应度高的被选中，两个父代交叉、变异，产生下一代">
+            <rect x="8" y="10" width="52" height="20" rx="4" fill="rgba(255,90,60,.14)" stroke="#ff5a3c"/>
+            <text x="34" y="24" text-anchor="middle" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">011010</text>
+            <rect x="68" y="10" width="52" height="20" rx="4" fill="rgba(90,162,255,.14)" stroke="#5aa2ff"/>
+            <text x="94" y="24" text-anchor="middle" font-size="10" fill="#5aa2ff" font-family="ui-monospace,Menlo,monospace">101100</text>
+            <rect x="128" y="10" width="52" height="20" rx="4" fill="rgba(100,109,125,.2)" stroke="#3a4353"/>
+            <text x="154" y="24" text-anchor="middle" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">000111</text>
+            <path d="M34 32 V46 H94" stroke="#ffb02e" stroke-width="1.4" fill="none"/>
+            <path d="M94 32 V46" stroke="#5aa2ff" stroke-width="1.4"/>
+            <text x="64" y="62" text-anchor="middle" font-size="9" fill="#ffb02e" font-family="ui-monospace,Menlo,monospace">交叉</text>
+            <rect x="140" y="50" width="52" height="20" rx="4" fill="rgba(53,208,127,.14)" stroke="#35d07f"/>
+            <text x="166" y="64" text-anchor="middle" font-size="10" fill="#35d07f" font-family="ui-monospace,Menlo,monospace">011100</text>
+            <text x="236" y="18" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">选中 →</text>
+            <text x="236" y="36" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">配对 →</text>
+            <text x="236" y="54" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">变异 →</text>
+            <text x="236" y="72" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">下一代</text>
+          </svg>
+          <div class="txt">它不"改"答案——每代重新<b>挑好的、配对、出错</b>，把好的部分拼到下一群。</div>
+        </div>
+        <div class="p">
+          <div class="cap2">它记住的东西，长这样</div>
+          <svg viewBox="0 0 320 84" role="img" aria-label="每个候选是一条 01 串，适应度是它和答案对上的位数">
+            <text x="8" y="18" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">答案(藏着)</text>
+            <text x="104" y="18" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">0101 1010 0011 1101</text>
+            <text x="8" y="40" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">候选A</text>
+            <text x="104" y="40" font-size="10" fill="#ff8368" font-family="ui-monospace,Menlo,monospace">0101 1000 0011 0101</text>
+            <text x="104" y="58" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">↑ 对上的位 = 适应度</text>
+            <text x="8" y="76" font-size="10" fill="#9aa4b4" font-family="ui-monospace,Menlo,monospace">候选B</text>
+            <text x="104" y="76" font-size="10" fill="#646d7d" font-family="ui-monospace,Menlo,monospace">1111 0000 1111 0000</text>
+          </svg>
+          <div class="txt">每个候选是<b>一条 01 串</b>；适应度 = 它和答案对上的位数，<b>越高越可能留下后代</b>。</div>
+        </div>
+      </div>
+      <div class="grid2">
+      <p><b>① 它在"学"什么？</b>不懂。它不记表、不记路——只维持<b>一群候选答案</b>，让"好"的个体多得后代。</p>
+      <p><b>② 怎么推进？</b>四步循环：<b>选择</b>（好的优先留）→ <b>交叉</b>（两个孩子各拿一半基因）→ <b>变异</b>（偶尔翻一位）→ 得到下一代。</p>
+      <p><b>③ 跟 RL 的区别？</b>RL 是「走一步、改一点、再走」；GA 是「一群一起试、好的互相配对」。<b>没有梯度、没有 Q 表，只有选择与遗传。</b></p>
+      </div>
+      <details class="math" id="m7">
+        <summary class="mx"><b>数学版</b>：选择概率与适应度（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="ga">
+          <div class="fx-row" aria-label="遗传算法循环">
+            <span class="fx-tok">适应度 f = 对上的位数</span><span class="fx-op">→</span>
+            <span class="fx-tok">选择（好的优先）</span><span class="fx-op">→</span>
+            <span class="fx-tok">交叉（各拿一半）</span><span class="fx-op">→</span>
+            <span class="fx-tok">变异（翻一位）</span><span class="fx-op">→</span>
+            <span class="fx-tok">下一代</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok" data-role="ga-fit">被选中概率 ∝ f</span><span class="fx-op">，</span>
+            <span class="fx-tok" data-role="ga-cross">交叉点</span><span class="fx-op">，</span>
+            <span class="fx-tok" data-role="ga-mut">变异率</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：适应度越高（对上的位越多），越容易被选去做父母；两个父母在随机位置切开、互换个尾巴；子代每个位以固定概率翻转一下。重复很多代，答案就"长"出来了。</div>
+          <div><button class="fx-play" type="button" data-play="ga">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="phasebar" id="gaBar">
+      <button class="ph on" id="gaTabStep" role="tab" aria-selected="true" type="button">
+        <b>① 一代一代看</b><span>往下推一代，四步都慢放给你</span>
+      </button>
+      <button class="ph" id="gaTabAuto" role="tab" aria-selected="false" type="button">
+        <b>② 连跑多代</b><span>一口气演化，看适应度往上爬</span>
+      </button>
+    </div>
+
+    <div class="stepper" id="gaStep">
+      <canvas id="gaBoard" class="board" width="360" height="360" role="img" aria-label="种群：12 条 01 串，每条下方显示适应度"></canvas>
+      <div class="stepper-side">
+        <div class="what" id="gaWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前代数</span><span class="v" id="gaGen">0</span></div>
+          <div class="stat"><span class="k">最好适应度</span><span class="v" id="gaBest">—</span></div>
+          <div class="stat"><span class="k">平均适应度</span><span class="v" id="gaMean">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="gaNext">下一代</button>
+          <button class="btn" id="gaReset">重新开始</button>
+          <span class="kbd">或按 → 键</span>
+        </div>
+        <div class="steplist" id="gaGens" aria-label="每一代的记录，点一下回看"></div>
+        <div class="ctl">
+          <div class="row"><label for="gaPop">种群大小</label><input id="gaPop" type="range" min="6" max="16" step="2" value="12"><output id="gaPopO">12</output></div>
+          <div class="row"><label for="gaMut">变异率</label><input id="gaMut" type="range" min="0" max="0.3" step="0.01" value="0.06"><output id="gaMutO">0.06</output></div>
+          <div class="row"><label for="gaCr">交叉率</label><input id="gaCr" type="range" min="0" max="1" step="0.05" value="0.8"><output id="gaCrO">0.80</output></div>
+          <p class="lab-note">这三个数就是遗传算法的全部旋钮。<b>变异率拉到 0</b> → 永远卡在初始那几种基因；<b>交叉率拉到 0</b> → 只能靠变异慢慢挪。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="refs">
     <div class="sec-h">
       <span class="sec-n">延伸阅读</span>
@@ -958,7 +1065,7 @@ uint8_t pick_action(float temp, float feel) {
   <section class="sec" id="more">
     <div class="sec-h">
       <span class="sec-n">继续读</span>
-      <h2>这只是六个实验。词和路线都单独成页。</h2>
+      <h2>这只是七个实验。词和路线都单独成页。</h2>
     </div>
     <div class="cards">
       <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：12 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……12 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
@@ -971,7 +1078,7 @@ uint8_t pick_action(float temp, float feel) {
   <section class="sec" id="path">
     <div class="sec-h">
       <span class="sec-n">下一步</span>
-      <h2>这六个实验通关，才算进了门</h2>
+      <h2>这七个实验通关，才算进了门</h2>
     </div>
     <div class="cards">
       <a class="card" href="#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
