@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>物流应用 · 强化学习实验台</title>
+<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。五个浏览器内可跑的物流实验。零依赖、纯本地、不上传。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="物流应用 · 两个算法，同一个业务战场">
+<meta property="og:description" content="五个物流实验：车厢配板（GA）、路线与配载（GA）、装车序贯决策（RL）、AGV 调度（RL）、分拣格口（RL）。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/logistics/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368; --acc-dim:rgba(255,90,60,.10); --acc-line:rgba(255,90,60,.30);
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.mono{font-family:var(--mono);font-size:.78em;letter-spacing:.06em;text-transform:uppercase}
+
+/* header */
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:26px 0 20px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr .meta{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap;margin-left:18px}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.hdr .tag{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-left:auto}
+@media(max-width:900px){.hdr .tag{display:none}}
+/* mode switch: "everyday words" (default) vs "math on" */
+.mode{font:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  background:transparent;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.mode:hover{border-color:var(--acc);color:var(--acc-2)}
+.mode.on{border-color:var(--acc);color:var(--acc)}
+body:not(.show-math) .math{display:none}
+body.show-math .math{display:block;margin:10px 0 4px;border-left:2px solid var(--line-2);padding-left:12px}
+.math summary{cursor:pointer;list-style:none}
+.math summary::-webkit-details-marker{display:none}
+.math summary::before{content:"▸ ";color:var(--acc);font-family:var(--mono);font-size:10px}
+.math[open] summary::before{content:"▾ "}
+.math .mx{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--text-2);margin-top:6px}
+.math .mx span{display:block}
+.math .mx b{color:var(--text)}
+.sym{display:none}
+body.show-math .sym{display:inline}
+
+/* hero */
+.hero{padding:64px 0 40px}
+.hero .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:20px}
+.hero h1{font-size:clamp(34px,6vw,58px);line-height:1.06;letter-spacing:-.035em;margin:0 0 22px;max-width:16em;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero p{color:var(--text-2);font-size:19px;max-width:38em;margin:0 0 14px}
+.hero .tri{color:var(--text-3);font-size:14px;max-width:34em}
+.hero .tri b{color:var(--text-2);font-weight:600}
+.hero .nomath{margin-top:14px;font-size:14px;color:var(--text-2);border-left:2px solid var(--acc);padding-left:12px;max-width:44em}
+.hero .nomath b{color:var(--text)}
+
+.hero-cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+.hero-cta .btn{font-size:14px;padding:10px 18px}
+.hero-cta .arr{display:inline-block;margin-left:4px;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.chips{display:flex;gap:14px;flex-wrap:wrap}
+.chips a{font-size:12px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em;border-bottom:1px dotted var(--line-2);padding-bottom:1px}
+.chips a i{font-style:normal;color:var(--acc);margin-right:4px}
+.chips a:hover{color:var(--text-2);text-decoration:none;border-bottom-color:var(--acc)}
+
+/* section */
+.sec{padding:44px 0;border-top:1px solid var(--line)}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;flex-wrap:wrap}
+.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap;margin-right:2px}
+.sec-h h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.025em;margin:0;font-weight:700;line-height:1.2}
+.sec-sub{color:var(--text-2);font-size:15px;margin:0 0 24px;max-width:42em}
+
+/* lab shell */
+.lab{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:start}
+.lab.stack{grid-template-columns:1fr}
+.lab.stack .board.wide{max-width:660px}
+.lab.stack .lab-side{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px;align-items:start}
+.lab.stack .lab-side .statrow,.lab.stack .lab-side .seg,.lab.stack .lab-side .ctl{grid-column:1/-1}
+@media(max-width:820px){.lab.stack .lab-side{grid-template-columns:1fr}}
+@media(max-width:820px){.lab{grid-template-columns:1fr}}
+.lab-stage{display:flex;flex-direction:column;gap:12px}
+.board{display:block;width:100%;max-width:360px;height:auto;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.board.wide{max-width:100%;aspect-ratio:3/1}
+.cap{color:var(--text-3);font-size:12px;font-family:var(--mono);letter-spacing:.02em}
+.lab-side{min-width:0;display:flex;flex-direction:column;gap:14px}
+.statrow{display:flex;gap:22px;flex-wrap:wrap}
+.stat{min-width:96px}
+.stat .k{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:4px}
+.stat .v{font-family:var(--mono);font-size:22px;letter-spacing:-.01em;color:var(--text);font-variant-numeric:tabular-nums}
+.stat .v.ok{color:var(--ok)}
+
+/* controls */
+.ctl{border-top:1px solid var(--line);padding-top:14px}
+.ctl .row{display:grid;grid-template-columns:104px 1fr 62px;gap:12px;align-items:center;margin-bottom:12px}
+.ctl label{font-size:13px;color:var(--text-2)}
+.ctl output{font-family:var(--mono);font-size:12px;color:var(--text);text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line-2);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc);margin-top:-6px;border:none}
+input[type=range]::-moz-range-track{height:2px;background:var(--line-2)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:var(--acc)}
+.ctl .lab-note{font-size:12px;color:var(--text-3);margin:2px 0 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{font:inherit;font-size:13px;padding:8px 14px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer;transition:.12s}
+.btn:hover{border-color:var(--acc);color:var(--acc-2)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#160b07;font-weight:600}
+.btn.primary:hover{background:var(--acc-2);color:#160b07}
+.btn:active{transform:translateY(1px)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.seg button{font:inherit;font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer}
+.seg button.on{border-color:var(--acc);color:var(--acc)}
+button:focus-visible, input:focus-visible, a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+details.fix{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+details.fix summary{cursor:pointer;color:var(--text-2);font-size:13px;list-style:none}
+details.fix summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.fix[open] summary::before{content:"- "}
+details.fix .fixbody{padding-top:10px;font-size:13px;color:var(--text-2)}
+details.fix .fixbody p{margin:0 0 8px}
+details.fix .fixbody code{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+
+
+/* demo1 分幕开关：① 训练（边试边记） ② 回放（只用表，不改表） */
+.phasebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.phasebar .ph{font:inherit;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--text-2);cursor:pointer;display:flex;flex-direction:column;gap:2px;line-height:1.35;transition:border-color .15s,background .15s}
+.phasebar .ph b{font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:var(--text)}
+.phasebar .ph span{font-size:12px;color:var(--text-3)}
+.phasebar .ph:hover:not(:disabled){border-color:var(--line-2)}
+.phasebar .ph.on{border-color:var(--acc);background:rgba(255,90,60,.07)}
+.phasebar .ph.on b{color:var(--acc-2)}
+.phasebar .ph.on span{color:var(--text-2)}
+.phasebar .ph:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:560px){.phasebar{grid-template-columns:1fr}}
+
+/* explain block + stepper: the "read me first" panel every lab needs */
+.explain{border-left:2px solid var(--acc);padding:2px 0 2px 18px;margin:0 0 18px}
+.explain h3{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}
+.explain p{margin:0 0 6px;color:var(--text-2);font-size:14px;max-width:46em}
+.explain p:last-child{margin-bottom:0}
+.explain b{color:var(--text)}
+.explain .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 30px}
+@media(max-width:640px){.explain .grid2{grid-template-columns:1fr}}
+.fml{display:block;font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:10px 0 4px;overflow-x:auto;white-space:nowrap}
+.fml i{color:var(--acc);font-style:normal}
+
+.stepper{display:flex;gap:20px;align-items:flex-start;margin:8px 0 18px}
+.stepper .board{max-width:340px}
+details.next{margin-top:2px;border-top:1px dashed var(--line);padding-top:8px}
+details.next summary{cursor:pointer;color:var(--text-2);font-size:12px;list-style:none}
+details.next summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.next[open] summary::before{content:"− "}
+details.next .nextbody{padding-top:8px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+details.next .nextbody b{color:var(--text)}
+.stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
+.ga-left{flex:0 0 auto;max-width:420px}
+.ga-left .board{max-width:420px;width:100%}
+@media(max-width:720px){.ga-left{max-width:100%}}
+
+/* 步骤时间线：每走一步留一个可点的小方块，点回去重看那一拍 */
+.steplist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:0}
+.steplist:empty{display:none}
+.steplist .st{font:inherit;font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:5px;
+  border:1px solid var(--line);background:transparent;color:var(--text-3);cursor:pointer;line-height:1.2}
+.steplist .st:hover{border-color:var(--line-2);color:var(--text-2)}
+.steplist .st.on{border-color:var(--acc);color:var(--acc-2);background:rgba(255,90,60,.10)}
+.steplist .st b{font-weight:600}
+.steplist .st .bad{color:var(--acc-2)}
+.steplist .st .good{color:var(--ok)}
+.steplist .sep{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+
+/* 每趟的记录：第1趟踩陷阱 / 第2趟绕开 / 第3趟到终点 */
+.walklog{display:flex;flex-direction:column;gap:6px}
+.walklog:empty{display:none}
+.walklog .wl{display:flex;align-items:baseline;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--surface)}
+.walklog .wl .wn{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--acc)}
+.walklog .wl .wpath{font-family:var(--mono);font-size:11px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.walklog .wl .wret{font-family:var(--mono);font-size:12px;color:var(--text)}
+.walklog .wl.ok{border-color:rgba(53,208,127,.5)}
+.walklog .wl.ok .wret{color:var(--ok)}
+.walklog .wl .wtag{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:1px 6px;border-radius:4px;background:rgba(255,90,60,.12);color:var(--acc-2)}
+.walklog .wl.ok .wtag{background:rgba(53,208,127,.12);color:var(--ok)}
+.walklog .wl .wbest{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+.what{font-size:14px;color:var(--text-2);min-height:42px;line-height:1.55}
+.what b{color:var(--text)}
+.what .fx{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.what .fx-i{display:inline-flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:6px;padding:5px 9px;background:var(--surface)}
+.what .fx-i b{font-family:var(--mono);font-size:15px;letter-spacing:-.01em;color:var(--text)}
+.what .fx-i i{font-style:normal;font-size:10px;color:var(--text-3);font-family:var(--mono)}
+.what .fx-i.hot{border-color:var(--acc);background:rgba(255,90,60,.07)}
+.what .fx-i.hot b{color:var(--acc-2)}
+.what .fx-a{font-family:var(--mono);font-size:13px;color:var(--text-3)}
+.what .rw{color:var(--acc-2);font-weight:600}
+.what .beats{display:block;font-family:var(--mono);font-size:12px;color:var(--acc-2);letter-spacing:.02em;margin-top:6px}
+.what .mini{color:var(--text-3);font-size:12px}
+.what .hint{display:block;margin-top:6px;color:var(--text-3);font-size:12px;border-top:1px dashed var(--line);padding-top:6px}
+.what code{font-family:var(--mono);font-size:12.5px;color:var(--text);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+.what .big{font-family:var(--mono);font-size:17px;letter-spacing:-.01em;display:block;margin-bottom:4px}
+.trace{font-family:var(--mono);font-size:12px;color:var(--text-3);line-height:1.8;max-height:108px;overflow:auto;border:1px dashed var(--line);border-radius:6px;padding:8px 10px}
+.trace .ln b{color:var(--acc-2)}
+.stepctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stepctl .btn{padding:7px 12px;font-size:12px}
+.stepctl .kbd{font-family:var(--mono);font-size:11px;color:var(--text-3);margin-left:6px}
+details.more summary{cursor:pointer;color:var(--text-2);font-size:13px;list-style:none;margin-top:10px}
+details.more summary::before{content:"补充实验 ";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--text-3)}
+@media(max-width:720px){.stepper{flex-direction:column}.stepper .board{max-width:100%}}
+
+
+/* references: every external link is a GitHub repo */
+.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 26px;margin-top:6px}
+.refs a{display:block;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.refs a:hover{text-decoration:none}
+.refs .rr{font-family:var(--mono);font-size:12.5px;color:var(--text);letter-spacing:-.01em;display:block}
+.refs a:hover .rr{color:var(--acc-2)}
+.refs .rd{font-size:12px;color:var(--text-3);display:block;margin-top:2px}
+
+
+/* "一眼看懂" 小图：每张图只回答一个问题，用形状说话 */
+.pic{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 2px}
+.pic .p{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);min-width:150px;flex:1}
+@media(max-width:520px){.pic .p{min-width:0;flex:1 1 100%}}
+.pic .p .cap2{font-size:11px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em;margin-bottom:6px}
+.pic svg{display:block;width:100%;height:auto}
+.pic .txt{font-size:12px;color:var(--text-2);line-height:1.5}
+.pic .txt b{color:var(--text)}
+/* 动效：小图里的元素按需呼吸 */
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:1}}
+.pic .bl{animation:breathe 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.pic .bl{animation:none}}
+
+
+/* 动态公式面板：公式里的每一项是一个"令牌"，按顺序亮起；
+   结果会以"飞入卡片"的方式出现——让公式看起来是"在动"的，不是一堆死字。 */
+.fx-panel{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.fx-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-family:var(--mono);font-size:15px;letter-spacing:-.01em;line-height:1.5}
+.fx-tok{display:inline-flex;align-items:center;padding:3px 7px;border-radius:6px;border:1px solid var(--line);
+  color:var(--text);background:var(--surface);opacity:0;transform:translateY(4px);
+  transition:opacity .28s ease,transform .28s ease,border-color .28s ease,background .28s ease,color .28s ease}
+.fx-tok.on{opacity:1;transform:none;border-color:var(--acc-line);background:var(--acc-dim);color:var(--acc-2)}
+.fx-op{color:var(--text-3);font-family:var(--mono);font-size:15px;opacity:0;transition:opacity .28s ease}
+.fx-op.on{opacity:1}
+.fx-note{font-size:12px;color:var(--text-3);line-height:1.6;font-family:var(--sans)}
+.fx-note b{color:var(--text-2)}
+.fx-result{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.fx-card{border:1px solid var(--line-2);border-radius:8px;padding:7px 10px;background:var(--surface);min-width:92px;
+  opacity:0;transform:translateY(8px) scale(.98);transition:opacity .35s ease,transform .35s cubic-bezier(.2,.7,.2,1),border-color .35s}
+.fx-card.on{opacity:1;transform:none;border-color:var(--acc)}
+.fx-card b{display:block;font-family:var(--mono);font-size:16px;color:var(--text);letter-spacing:-.01em}
+.fx-card i{display:block;font-style:normal;font-size:10px;color:var(--text-3);font-family:var(--mono);margin-top:2px}
+.fx-card.hot{border-color:var(--acc);background:rgba(255,90,60,.08)}
+.fx-card.hot b{color:var(--acc-2)}
+.fx-play{font:inherit;font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer}
+.fx-play:hover{border-color:var(--acc);color:var(--acc-2)}
+@media(prefers-reduced-motion:reduce){
+  .fx-tok,.fx-op,.fx-card{opacity:1!important;transform:none!important;transition:none!important}
+}
+
+/* chart */
+.chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.tbl th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);font-weight:500;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);color:var(--text-2);vertical-align:top}
+.tbl td:first-child{color:var(--text)}
+.tbl b{color:var(--text)}
+
+/* verdict + cards */
+.verdict{border:1px solid var(--acc-line);background:linear-gradient(180deg,rgba(255,90,60,.06),transparent);border-radius:12px;padding:20px 22px;margin-top:8px}
+.verdict h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
+.verdict p{margin:0;color:var(--text-2);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--surface)}
+.card .n{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--acc);display:block;margin-bottom:8px}
+.card h4{margin:0 0 6px;font-size:15px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--text-2);font-size:13px}
+a.card{display:block;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+a.card:hover{border-color:var(--acc);color:inherit;text-decoration:none;transform:translateY(-2px)}
+a.card:hover h4{color:var(--acc-2)}
+.card .cgo{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc);opacity:.85}
+a.card:hover .cgo{opacity:1}
+
+/* footer */
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+.footnav{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+
+/* motion: page enter + reveal */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.hero .kicker,.hero h1,.hero p,.hero .tri{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+.hero .kicker{animation-delay:.02s}.hero h1{animation-delay:.08s}.hero p:nth-of-type(1){animation-delay:.16s}.hero .tri{animation-delay:.24s}
+.sec-h,.sec-sub{animation:rise .5s both}
+.board,.chart{transition:border-color .3s}
+.live{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);animation:pulse 1.2s infinite;margin-right:8px;vertical-align:middle}
+.btn .sp{display:inline-block;margin-left:6px}
+.btn.primary:not(:disabled) .sp{animation:pulse 2.4s infinite}
+.btn:disabled{opacity:.55;cursor:default}
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important;transition:none!important}.hero .kicker,.hero h1,.hero p,.hero .tri,.sec-h,.sec-sub{animation:none!important}}
+
+/* 路线卡（另一条路线 / 回首页 跨页引导用） */
+.route-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 6px}
+@media(max-width:640px){.route-cards{grid-template-columns:1fr}}
+.route-card{display:block;border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.route-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.route-card .rc-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:8px}
+.route-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;color:var(--text)}
+.route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
+.route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <span class="tag">不用装环境 · 不联网 · 不上传</span>
+    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
+    <nav>
+      <a href="/">实验台</a>
+      <a href="/rl/">RL 实验</a>
+      <a href="/ga/">遗传算法</a>
+      <a href="/logistics/" class="on">物流应用</a>
+      <a href="/wiki/">知识库</a>
+      <a href="/path/">学习路径</a>
+      <a href="/trends/">前沿</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <span class="kicker">实验台 · 物流应用</span>
+    <h1>装一车货，<br>是一道<em>出了真事</em>的题。</h1>
+    <p>重的不压轻的、先卸的不能被堵在最里面、左右不能一边重……每一车货都在同时满足十几个约束。</p>
+    <p class="tri">这一条路线里，<b>遗传算法</b>管「一群方案一起试」，<b>强化学习</b>管「放一步、看后果、改一次表」。同一个业务问题，两种算法各出一招。</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="#packlab" style="text-decoration:none">从车厢配板开始 <span class="arr">↓</span></a>
+      <span class="chips"><a href="/ga/"><i>→</i>先看遗传算法</a><a href="/rl/"><i>→</i>先看强化学习</a></span>
+    </div>
+  </section>
+
+  <section class="sec" id="packlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 09 · 应用 · GA</span>
+      <h2>车厢配板：8 个托盘位，怎么摆才不压货又不挡门</h2>
+    </div>
+    <p class="sec-sub">一辆厢式货车，车厢地板划成 <b>8 个托盘位</b>（也叫「8 位板」；选 7 位板就是少一块板）。<b>8 张托盘</b>要各就各位，同时满足：<b>重的在下、先卸的靠车门、左右不偏重</b>。你只能改一件事：<b>第几个位子放几号托盘</b>。</p>
+
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 基因是什么？</b>一个排列——8 个位子各放几号托盘。第 i 位写「第 i 个位子放第几号托盘」，一共 8! = 40320 种摆法。</p>
+      <p><b>② 适应度怎么算？</b>从 100 分开始，<b>每有一处违规就扣分</b>：重货放了高层（压）、后卸的货堵了门（序）、左右偏载每 100kg 扣 1 分。</p>
+      <p><b>③ 怎么推进？</b>和实验 07 一样：<b>选适应度高的当父母 → 交叉（互换几个位子的托盘）→ 变异（对调两个位子）→ 下一代</b>。</p>
+      </div>
+      <details class="math" id="m9">
+        <summary class="mx"><b>数学版</b>：适应度 = 100 − 偏载 − 违规惩罚（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="pack">
+          <div class="fx-row" aria-label="配板适应度公式">
+            <span class="fx-tok">适应度</span><span class="fx-op">=</span>
+            <span class="fx-tok" data-role="pack-base">100</span><span class="fx-op">−</span>
+            <span class="fx-tok" data-role="pack-side">左右偏载</span><span class="fx-op">−</span>
+            <span class="fx-tok" data-role="pack-bad">违规惩罚</span>
+            <span class="fx-note">（重货压轻货 / 后送先装）</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok" data-role="pack-heavy">重不压轻</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="pack-order">后送先装</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="pack-balance">左右平衡</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：每个位子放一个托盘，逐个检查是否违规；违规越少、左右越平衡，适应度越高（越接近 100）。</div>
+          <div><button class="fx-play" type="button" data-play="pack">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="seg" id="packN" role="tablist" aria-label="位板数">
+      <button type="button" class="on" data-n="8">8 位板</button>
+      <button type="button" data-n="7">7 位板</button>
+    </div>
+
+    <div class="stepper" id="packStep">
+      <div class="ga-left">
+        <canvas id="packBoard" class="board" width="420" height="420" role="img" aria-label="车厢俯视图：8 个托盘位，每个位子上一个托盘，标出重量和卸货点"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="packWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前代数</span><span class="v" id="packGen">0</span></div>
+          <div class="stat"><span class="k">最高适应度</span><span class="v" id="packBest">—</span></div>
+          <div class="stat"><span class="k">平均适应度</span><span class="v" id="packMean">—</span></div>
+        </div>
+        <canvas id="packChart" class="chart" width="560" height="120" role="img" aria-label="每代适应度变化曲线：最好与平均"></canvas>
+        <div class="stepctl">
+          <button class="btn primary" id="packNext">下一代</button>
+          <button class="btn" id="packAuto">连跑多代</button>
+          <button class="btn" id="packReset">重新开始</button>
+        </div>
+        <div class="steplist" id="packGens" aria-label="每一代的记录，点一下回看"></div>
+        <div class="ctl">
+          <div class="row"><label for="packMut">变异率</label><input id="packMut" type="range" min="0" max="0.4" step="0.01" value="0.12"><output id="packMutO">0.12</output></div>
+          <p class="lab-note"><b>位板数</b>只是车厢能摆几块板：7 位板和 8 位板用同一套算法，只是解的位数少一位、要排的托盘也少一张。<b>托盘上的数字是托盘号，颜色是卸货点（红最先卸 → 灰最后卸）。</b></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="routelab">
+    <div class="sec-h">
+      <span class="sec-n">实验 10 · 应用 · GA</span>
+      <h2>路线与配载：先跑哪条路，这趟车装什么</h2>
+    </div>
+    <p class="sec-sub">送 <b>6 个客户</b>的一车货：先去哪、后去哪，决定了谁堵在门口、谁的车厢放得下。路线和装载是<b>绑在一起</b>的——先排顺序才知道这趟车装什么。这里把两件事一起交给遗传算法。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 基因是什么？</b>一条 6 位的排列——第 i 位是「第 i 个去的客户」。一共 6! = 720 种路线。</p>
+      <p><b>② 适应度怎么算？</b>路线越短越好，但 <b>车装不下、卸货顺序反了</b>都要扣分。</p>
+      <p><b>③ 这跟实验 09 的区别？</b>09 只管「怎么摆」，10 先管「怎么跑」——<b>改一次客户顺序，车厢里的货就跟着重排</b>。</p>
+      </div>
+    </div>
+    <div class="stepper" id="routeStep">
+      <div class="ga-left">
+        <canvas id="routeBoard" class="board" width="420" height="420" role="img" aria-label="路线配载：地图上的 6 个客户与连线路线，右侧显示这趟车的装载"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="routeWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前代数</span><span class="v" id="routeGen">0</span></div>
+          <div class="stat"><span class="k">总里程</span><span class="v" id="routeKm">—</span></div>
+          <div class="stat"><span class="k">装载得分</span><span class="v" id="routeFit">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="routeNext">下一代</button>
+          <button class="btn" id="routeAuto">连跑多代</button>
+          <button class="btn" id="routeReset">重新开始</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="loadlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 11 · 应用 · RL</span>
+      <h2>装车序贯决策：每放一个托盘，就看后果、改一次表</h2>
+    </div>
+    <p class="sec-sub">还是那辆车、那些托盘。这回<b>不是一群方案一起试</b>，而是<b>一个托盘一个托盘地放</b>：放得下、不压货、不挡门，就给正分；放砸了就给负分，然后<b>把刚才那个决定的印象改一改</b>。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 状态是什么？</b>「现在车厢摆到哪一步了」——哪几个位子空了、手里还剩哪些托盘。</p>
+      <p><b>② 动作是什么？</b>「把手上这个托盘放到哪个空位」。</p>
+      <p><b>③ 奖励是什么？</b>放得合规 +1，放砸了 −1；一车放完算总账。<b>每一步的奖励，就是这一步的配载是否合法。</b></p>
+      </div>
+    </div>
+    <div class="stepper" id="loadStep">
+      <div class="ga-left">
+        <canvas id="loadBoard" class="board" width="420" height="420" role="img" aria-label="装车序贯决策：车厢逐位被填满，每一步给一个奖励"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="loadWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">已放</span><span class="v" id="loadDone">0 / 8</span></div>
+          <div class="stat"><span class="k">累计奖励</span><span class="v" id="loadReward">—</span></div>
+          <div class="stat"><span class="k">违规</span><span class="v" id="loadBad">0</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="loadStepBtn">走一步</button>
+          <button class="btn" id="loadAuto">连放一车</button>
+          <button class="btn" id="loadReset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="agvlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 12 · 应用 · RL</span>
+      <h2>AGV 调度：两台小车，互相别挡道</h2>
+    </div>
+    <p class="sec-sub">仓库里两台 AGV 要把货送到两个格口。单台小车很简单，难在<b>互相避让</b>——所以状态里必须包含「别人在哪」。每一格都是一步，堵路会扣分。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 状态是什么？</b>两台车的位置 + 各自要去的格口（6×6 的格子）。</p>
+      <p><b>② 动作是什么？</b>每台车选「上/下/左/右/等」，两台同时动。</p>
+      <p><b>③ 奖励是什么？</b>送到 +1，堵路 / 撞车 −0.5，绕路 −0.01，逼它抄近路又不撞。</p>
+      </div>
+    </div>
+    <div class="stepper" id="agvStep">
+      <div class="ga-left">
+        <canvas id="agvBoard" class="board" width="420" height="420" role="img" aria-label="AGV 调度：6×6 仓库格子上两台小车各自去两个格口"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="agvWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">步数</span><span class="v" id="agvSteps">0</span></div>
+          <div class="stat"><span class="k">送达</span><span class="v" id="agvDone">0</span></div>
+          <div class="stat"><span class="k">累计奖励</span><span class="v" id="agvReward">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="agvStepBtn">走一步</button>
+          <button class="btn" id="agvAuto">连放</button>
+          <button class="btn" id="agvReset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="sortlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 13 · 应用 · RL</span>
+      <h2>分拣格口：包裹该进哪个口，边分边学</h2>
+    </div>
+    <p class="sec-sub">包裹一条条流过来，每单要<b>立刻</b>选一个格口。每个口有容量、高峰期还会变——<b>奖励不是固定的</b>。这就是老虎机在物流里的样子。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 状态是什么？</b>每个格口现在装了多满、今天大概是什么流量（高峰 / 平峰）。</p>
+      <p><b>② 动作是什么？</b>这个包裹塞进 1/2/3 号格口里的哪一个。</p>
+      <p><b>③ 奖励是什么？</b>没满 +1，满了硬塞 −1；<b>流量变了奖励也跟着变</b>，所以它得一直重新试探。</p>
+      </div>
+    </div>
+    <div class="stepper" id="sortStep">
+      <div class="ga-left">
+        <canvas id="sortBoard" class="board" width="420" height="420" role="img" aria-label="分拣格口：三个格子的装载条，每个包裹选一个格子"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="sortWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">已分拣</span><span class="v" id="sortCount">0</span></div>
+          <div class="stat"><span class="k">塞满次数</span><span class="v" id="sortBad">0</span></div>
+          <div class="stat"><span class="k">累计奖励</span><span class="v" id="sortReward">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="sortStepBtn">分一个</button>
+          <button class="btn" id="sortAuto">连分</button>
+          <button class="btn" id="sortReset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="cross">
+    <div class="sec-h">
+      <span class="sec-n">看完去哪</span>
+      <h2>一条路走完了？去看看另一条</h2>
+    </div>
+    <div class="route-cards">
+      <a class="route-card" href="/ga/">
+        <span class="rc-kicker">另一条路线</span>
+        <h3>遗传算法：一群候选，好的留下</h3>
+        <p>选择、交叉、变异，看一群 01 串怎么一代代靠近答案——配板就是它的一个应用。</p>
+        <span class="rc-go">进入遗传算法实验 →</span>
+      </a>
+      <a class="route-card" href="/rl/">
+        <span class="rc-kicker">另一条路线</span>
+        <h3>强化学习：走一步、改一个数</h3>
+        <p>从 Q-learning 网格世界到 GRPO，六个实验，每一步都能看见表格怎么长出来。</p>
+        <span class="rc-go">进入强化学习实验 →</span>
+      </a>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
+    <span class="footnav">
+      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </footer>
+</div>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/logistics/","name":"物流应用实验","description":"物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+</script>
+<script type="module" src="/assets/rl-core.js"></script>
+<script type="module" src="/assets/pack-lab.js"></script>
+<script type="module" src="/assets/route-lab.js"></script>
+<script type="module" src="/assets/load-lab.js"></script>
+<script type="module" src="/assets/agv-lab.js"></script>
+<script type="module" src="/assets/sort-lab.js"></script>
+</body>
+</html>

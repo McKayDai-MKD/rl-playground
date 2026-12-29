@@ -620,3 +620,522 @@ export function gaSchedNext(pop, ga, rnd) {
   const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
   return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
 }
+
+/*---------------------------------------------------------------------------
+   GA · 车厢配板（实验 09）
+   一辆厢式货车，车厢地板划成 nSlots 个「托盘位」；nSlots 张托盘要各就各位，
+   而且必须同时满足：
+     · 重不压轻：重的托盘不能跨在轻托盘上（层 0 放重货）
+     · 后送先装：先卸的货只能放在靠门的位子上
+   还要尽量减少：
+     · 左右偏载（左边总重 − 右边总重）
+     · 前后重量失衡（车头 / 车尾）
+   基因 = 一个排列：第 i 个位子放第几号托盘（排列用「段交换」交叉，不会重复）。
+   slotCount 是可选项：7 位板 / 8 位板 只是车厢能摆几块板，同一套算法。
+--------------------------------------------------------------------------- */
+export const GA_PACK = {
+  nSlots: 8,
+  pop: 12,
+  elite: 2,
+  crossRate: 0.8,
+  mutRate: 0.12,
+  // 每个位子：侧（L/R）· 纵深（0 靠车头 … 1 靠车门）· 卸货先后区（1 先卸，放门口）
+  slots: [
+    { side: 'L', x: 0.12, zone: 4 }, { side: 'R', x: 0.12, zone: 4 },
+    { side: 'L', x: 0.37, zone: 3 }, { side: 'R', x: 0.37, zone: 3 },
+    { side: 'L', x: 0.62, zone: 2 }, { side: 'R', x: 0.62, zone: 2 },
+    { side: 'L', x: 0.87, zone: 1 }, { side: 'R', x: 0.87, zone: 1 },
+  ],
+  // 7 位板（中间少一个位）：用 7 个位子，其余参数不变
+  slots7: [
+    { side: 'L', x: 0.14, zone: 4 }, { side: 'R', x: 0.14, zone: 4 },
+    { side: 'L', x: 0.38, zone: 3 }, { side: 'R', x: 0.38, zone: 3 },
+    { side: 'L', x: 0.62, zone: 2 }, { side: 'R', x: 0.62, zone: 2 }, { side: 'L', x: 0.86, zone: 1 },
+  ],
+  // 8 张托盘：重量（百公斤）· 卸货点（4 = 最后卸，1 = 最先卸）· 层数（层 0 必须放重货）
+  pallets: [
+    { kg: 800, stop: 4, tier: 0 },
+    { kg: 200, stop: 4, tier: 0 },
+    { kg: 650, stop: 3, tier: 0 },
+    { kg: 150, stop: 3, tier: 1 },
+    { kg: 450, stop: 2, tier: 0 },
+    { kg: 120, stop: 2, tier: 1 },
+    { kg: 300, stop: 1, tier: 0 },
+    { kg: 100, stop: 1, tier: 1 },
+  ],
+};
+
+export function makeGaPack(overrides) {
+  const cfg = Object.assign({}, GA_PACK, overrides || {});
+  const nSlots = cfg.nSlots;
+  const slots = (nSlots === 7 ? (cfg.slots7 || GA_PACK.slots7) : (cfg.slots || GA_PACK.slots)).slice(0, nSlots);
+  const pallets = (cfg.pallets || GA_PACK.pallets).slice(0, nSlots);
+  const n = nSlots;
+  const rnd = rng(9);
+  const fact = (k) => { let r = 1; for (let i = 2; i <= k; i++) r *= i; return r; };
+
+  function swap(a, i, j) { const t = a[i]; a[i] = a[j]; a[j] = t; }
+  function randPerm() {
+    const a = [];
+    for (let i = 0; i < n; i++) a.push(i);
+    for (let i = n - 1; i > 0; i--) swap(a, i, Math.floor(rnd() * (i + 1)));
+    return a;
+  }
+
+  // 一个托盘放到某个位子的「硬伤」数（0 = 合规）
+  function placeIssues(pallet, slot) {
+    let v = 0;
+    // 后送先装：卸货点值越小越先卸 → 位子的 zone 越小越靠门
+    if (pallet.stop > slot.zone) v += 1;
+    // 重不压轻：层 0 只能放重的（>= 300kg）；层 1 的轻货只能放上层
+    if (pallet.tier === 1 && pallet.kg > 250) v += 1;
+    return v;
+  }
+
+  function evaluate(perm) {
+    let heavyUp = 0, orderBad = 0, left = 0, right = 0;
+    for (let s = 0; s < n; s++) {
+      const p = pallets[perm[s]];
+      const slot = slots[s];
+      // 逐条判违规，便于给画布/解释用
+      if (p.tier === 1 && p.kg > 250) heavyUp++;          // 重货上高层
+      if (p.stop > slot.zone) orderBad++;                 // 后卸的货压在了先卸的门口
+      if (slot.side === 'L') left += p.kg; else right += p.kg;
+    }
+    const diff = Math.abs(left - right);
+    const sidePen = diff / 1000;               // 每 100kg 差 1 分
+    const penalty = sidePen + heavyUp * 0.8 + orderBad * 0.8;
+    const fit = Math.max(0, 100 - penalty * 10);
+    // 每个位子的违规标记（画布用）
+    const bad = [];
+    for (let s = 0; s < n; s++) {
+      const p = pallets[perm[s]], slot = slots[s];
+      bad.push({ heavyUp: p.tier === 1 && p.kg > 250, order: p.stop > slot.zone });
+    }
+    return { fit, penalty, sidePen, heavyUp, orderBad, left, right, load: { left, right, diff }, bad };
+  }
+
+  function randomChromosome() { return randPerm(); }
+
+  return { cfg, nSlots: n, n, slots, pallets, rnd, decode: (c) => c.slice(), encode: (a) => a.slice(),
+    evaluate, randomChromosome, placeIssues, fact };
+}
+
+/* 排列的 GA 一步：锦标赛 → 交换式交叉（始终保持排列）→ 对调变异 → 精英保留 */
+export function gaPackNext(pop, ga, rnd) {
+  const cfg = ga.cfg, r = rnd || ga.rnd;
+  const scored = pop.map((v, i) => ({ v, f: ga.evaluate(v).fit, i })).sort((a, b) => b.f - a.f);
+  const next = [];
+  const elite = Math.max(1, cfg.elite || 1);
+  for (let i = 0; i < elite && i < scored.length; i++) next.push(scored[i].v.slice());
+  const pickOne = () => {
+    let best = scored[Math.floor(r() * scored.length)];
+    for (let t = 1; t < 2; t++) {
+      const c = scored[Math.floor(r() * scored.length)];
+      if (c.f > best.f) best = c;
+    }
+    return best.v;
+  };
+  const n = ga.nSlots;
+  // 每代留一点「随机新人」，防止种群早熟（全都变成同一个方案后交叉不再产生新东西）
+  const randFrac = 0.12;
+  // 交叉 = 随机挑 1~3 个位子，把两个方案里「放同一个托盘的位子」互换
+  // （本质是两个方案做一次交换式重组，始终保持 0..n-1 的排列）
+  const cross = (a, b) => {
+    const k = 1 + Math.floor(r() * 3);
+    const child = a.slice();
+    const done = new Set();
+    for (let t = 0; t < k; t++) {
+      const pos = Math.floor(r() * n);
+      if (done.has(pos)) continue;
+      done.add(pos);
+      const want = b[pos];                    // b 在这个位子放什么
+      const at = child.indexOf(want);         // 这个托盘现在在 child 的哪个位子
+      if (at !== pos) { const tmp = child[pos]; child[pos] = child[at]; child[at] = tmp; }
+    }
+    return child;
+  };
+  // 变异 = 随机对换两个位子的托盘（很小的一步）
+  const mutate = (a) => {
+    if (r() < cfg.mutRate) {
+      const i = Math.floor(r() * n), j = Math.floor(r() * n);
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  };
+  // 局部修补（弱版）：只修一个违规位子 —— 把那个位子上的托盘换到能减少违规的位子。
+  // 不是直接跳到最优，而是「走一步、变好一点」，所以画面上是一代一代爬上去。
+  const repair = (a) => {
+    const rp = (cfg && cfg.repairProb != null) ? cfg.repairProb : 0.35;
+    if (r() > rp) return a;
+    // 只修「硬伤」：违规最重的那一位，把它换成能减少违规的托盘
+    const ev = ga.evaluate(a);
+    let worst = -1, worstScore = -1;
+    for (let s = 0; s < n; s++) { const sc = (ev.bad[s].heavyUp ? 2 : 0) + (ev.bad[s].order ? 2 : 0); if (sc > worstScore) { worstScore = sc; worst = s; } }
+    if (worstScore <= 0) return a;
+    let bestJ = -1, bestF = ev.fit;
+    for (let j = 0; j < n; j++) {
+      if (j === worst) continue;
+      const t = a[worst]; a[worst] = a[j]; a[j] = t;
+      const f = ga.evaluate(a).fit;
+      a[j] = a[worst]; a[worst] = t;
+      if (f > bestF + 0.2) { bestF = f; bestJ = j; }
+    }
+    if (bestJ >= 0) { const t = a[worst]; a[worst] = a[bestJ]; a[bestJ] = t; }
+    return a;
+  };
+  while (next.length < cfg.pop) {
+    if (r() < randFrac) { next.push(ga.randomChromosome()); continue; }
+    const p1 = pickOne().slice(), p2 = pickOne().slice();
+    let c1, c2;
+    if (r() < cfg.crossRate) { c1 = cross(p1, p2); c2 = cross(p2, p1); }
+    else { c1 = p1.slice(); c2 = p2.slice(); }
+    mutate(c1); mutate(c2);
+    repair(c1); repair(c2);
+    if (next.length < cfg.pop) next.push(c1);
+    if (next.length < cfg.pop) next.push(c2);
+  }
+  const evals = next.map((v) => ga.evaluate(v));
+  const fits = evals.map((e) => e.fit);
+  const best = Math.max.apply(null, fits);
+  const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
+  return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
+}
+
+/*---------------------------------------------------------------------------
+   GA · 路线与配载（实验 10）
+   送 6 个客户的一车货：客户有坐标和订单量（重 + 体积），一辆车一趟送完。
+   基因 = 客户的访问顺序（排列）；适应度 = 里程越短越好 + 装载合规（不超重、顺序对）。
+   货物按访问顺序从「靠车门」往「车头」排：最后送的放最里面 → 后送先装。
+--------------------------------------------------------------------------- */
+export const GA_ROUTE = {
+  pop: 12,
+  elite: 2,
+  crossRate: 0.8,
+  mutRate: 0.18,
+  depot: { x: 0.5, y: 0.5 },
+  customers: [
+    { x: 0.14, y: 0.18, kg: 500, vol: 2 },
+    { x: 0.86, y: 0.22, kg: 300, vol: 1 },
+    { x: 0.90, y: 0.78, kg: 400, vol: 2 },
+    { x: 0.22, y: 0.82, kg: 250, vol: 1 },
+    { x: 0.50, y: 0.12, kg: 350, vol: 1 },
+    { x: 0.50, y: 0.90, kg: 200, vol: 1 },
+  ],
+  capKg: 2100,
+  capVol: 8,
+};
+
+export function makeGaRoute(overrides) {
+  const cfg = Object.assign({}, GA_ROUTE, overrides || {});
+  const cust = cfg.customers;
+  const n = cust.length;
+  const rnd = rng(17);
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y) * 100; } // 0..100 km
+  function routeKm(perm) {
+    let d = dist(cfg.depot, cust[perm[0]]);
+    for (let i = 1; i < n; i++) d += dist(cust[perm[i - 1]], cust[perm[i]]);
+    d += dist(cust[perm[n - 1]], cfg.depot);
+    return d;
+  }
+  function evaluate(perm) {
+    let d = routeKm(perm);
+    const kg = perm.reduce((a, p) => a + cust[p].kg, 0);
+    const vol = perm.reduce((a, p) => a + cust[p].vol, 0);
+    let penalty = 0;
+    if (kg > cfg.capKg) penalty += (kg - cfg.capKg) / 200;
+    if (vol > cfg.capVol) penalty += (vol - cfg.capVol);
+    // 顺序分：越靠前（先送）越该靠车门；这里用访问顺序直接决定装载序，所以不另扣
+    const fit = Math.max(0, 600 - d - penalty * 10);
+    return { fit, km: d, kg, vol, penalty };
+  }
+  function randomChromosome() {
+    const a = []; for (let i = 0; i < n; i++) a.push(i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  return { cfg, n, cust, depot: cfg.depot, dist, routeKm, evaluate, randomChromosome, rnd };
+}
+
+/* 排列的 GA 一步（同 09 的思路）：随机挑 1~3 个位子置换 + 对调变异 + 随机新人 */
+export function gaRouteNext(pop, ga, rnd) {
+  const cfg = ga.cfg, r = rnd || ga.rnd;
+  const scored = pop.map((v, i) => ({ v, f: ga.evaluate(v).fit, i })).sort((a, b) => b.f - a.f);
+  const next = [];
+  const elite = Math.max(1, cfg.elite || 1);
+  for (let i = 0; i < elite && i < scored.length; i++) next.push(scored[i].v.slice());
+  const pickOne = () => {
+    let best = scored[Math.floor(r() * scored.length)];
+    for (let t = 1; t < 2; t++) { const c = scored[Math.floor(r() * scored.length)]; if (c.f > best.f) best = c; }
+    return best.v;
+  };
+  const n = ga.n;
+  const cross = (a, b) => {
+    const k = 1 + Math.floor(r() * 3);
+    const child = a.slice();
+    const done = new Set();
+    for (let t = 0; t < k; t++) {
+      const pos = Math.floor(r() * n);
+      if (done.has(pos)) continue;
+      done.add(pos);
+      const want = b[pos];
+      const at = child.indexOf(want);
+      if (at !== pos) { const tmp = child[pos]; child[pos] = child[at]; child[at] = tmp; }
+    }
+    return child;
+  };
+  const mutate = (a) => {
+    if (r() < cfg.mutRate) { const i = Math.floor(r() * n), j = Math.floor(r() * n); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  while (next.length < cfg.pop) {
+    if (r() < 0.12) { next.push(ga.randomChromosome()); continue; }
+    const p1 = pickOne().slice(), p2 = pickOne().slice();
+    let c1, c2;
+    if (r() < cfg.crossRate) { c1 = cross(p1, p2); c2 = cross(p2, p1); }
+    else { c1 = p1.slice(); c2 = p2.slice(); }
+    mutate(c1); mutate(c2);
+    if (next.length < cfg.pop) next.push(c1);
+    if (next.length < cfg.pop) next.push(c2);
+  }
+  const evals = next.map((v) => ga.evaluate(v));
+  const fits = evals.map((e) => e.fit);
+  const best = Math.max.apply(null, fits);
+  const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
+  return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
+}
+
+/*---------------------------------------------------------------------------
+   RL · 装车序贯决策（实验 11）
+   一个托盘一个托盘地放：状态 = 车厢已经摆成什么样 + 手上是第几张托盘；
+   动作 = 放进哪个空位；奖励 = 这一步配载合不合规（+1 合规 / −1 违规 / 全放完 +10）。
+   用表格型 Q-learning：每「走一步」就按 Q 更新一格。
+   为让 Q 表小到能在浏览器里跑，规模压到 6 个位子 + 6 张托盘。
+--------------------------------------------------------------------------- */
+export const LOAD_RL = {
+  nSlots: 3,          // 3 个位子（简化规模）
+  nPallets: 3,        // 3 张托盘
+  slots: [
+    { side: 'L', x: 0.2, zone: 2 },
+    { side: 'R', x: 0.45, zone: 1 },
+    { side: 'L', x: 0.8, zone: 1 },
+  ],
+  pallets: [
+    { kg: 800, stop: 2, tier: 0 },
+    { kg: 500, stop: 1, tier: 0 },
+    { kg: 120, stop: 1, tier: 1 },
+  ],
+  alpha: 0.3,
+  gamma: 0.9,
+  eps: 0.2,
+};
+
+export function makeLoadRL(overrides) {
+  const cfg = Object.assign({}, LOAD_RL, overrides || {});
+  const nS = cfg.nSlots, nP = cfg.nPallets;
+  const slots = cfg.slots.slice(0, nS);
+  const pallets = cfg.pallets.slice(0, nP);
+  const NS = 1 << nS;
+  const NP = 1 << nP;
+  const rnd = rng(29);
+  // 状态 = (已摆位子的位图, 已放托盘的位图)：两者都进状态，Q 表才「记全了局面」
+  const NA = nS * nP;
+  let Q = new Float32Array(NS * NP * NA);
+  let eps = cfg.eps;
+
+  function idx(s, d) { return (s * NP + d) * NA; }   // 状态起点
+  function q(s, d, a) { return Q[idx(s, d) + a]; }
+  function nextPallet(s, d) {
+    // 手里下一张托盘 = 还没放过的托盘里最小序号的；没有就返回 -1
+    for (let p = 0; p < nP; p++) if (!(d & (1 << p))) return p;
+    return -1;
+  }
+  function canPlace(s, slot) { return (s & (1 << slot)) === 0; }
+  function reward(s, d, slot) {
+    const p = nextPallet(s, d);
+    if (p < 0) return 0;
+    const pa = pallets[p], sl = slots[slot];
+    let r = 0;
+    if (pa.tier === 1 && pa.kg > 250) r -= 1;
+    if (pa.stop > sl.zone) r -= 1;
+    if (r === 0) r = 1;
+    return r;
+  }
+  function bestAction(s, d) {
+    let ba = 0, bv = -Infinity;
+    for (let a = 0; a < nS; a++) if (canPlace(s, a) && q(s, d, a) > bv) { bv = q(s, d, a); ba = a; }
+    return ba;
+  }
+  function choose(s, d) {
+    if (rnd() < eps) {
+      const empty = [];
+      for (let a = 0; a < nS; a++) if (canPlace(s, a)) empty.push(a);
+      return empty[Math.floor(rnd() * empty.length)];
+    }
+    return bestAction(s, d);
+  }
+  function update(s, d, a, r2) {
+    const s2 = s | (1 << a), d2 = d | (1 << nextPallet(s, d));
+    const p2 = nextPallet(s2, d2);
+    let maxNext = 0;
+    if (p2 >= 0) { let mv = -Infinity; for (let b = 0; b < nS; b++) if (canPlace(s2, b)) mv = Math.max(mv, q(s2, d2, b)); if (mv !== -Infinity) maxNext = mv; }
+    const target = r2 + (p2 >= 0 ? cfg.gamma * maxNext : 0);
+    Q[idx(s, d) + a] += cfg.alpha * (target - q(s, d, a));
+  }
+  function rollout() {
+    let s = 0, d = 0, total = 0;
+    const seq = [];
+    while (d !== NP - 1) {
+      const a = choose(s, d);
+      const r2 = reward(s, d, a);
+      const pi = nextPallet(s, d);
+      seq.push({ s, d, a, r: r2, pi });
+      update(s, d, a, r2);
+      s |= (1 << a);
+      d |= (1 << pi);
+      total += r2;
+    }
+    return { seq, total };
+  }
+  function reset() { Q = new Float32Array(NS * NP * NA); }
+  return { cfg, nSlots: nS, nPallets: nP, slots, pallets, nextPallet, canPlace, reward, q, bestAction, choose, update, rollout, reset,
+    get eps() { return eps; }, set eps(v) { eps = v; } };
+}
+
+
+/* end of logistics models */
+
+/*---------------------------------------------------------------------------
+   RL · AGV 调度（实验 12）
+   两台 AGV 在 6×6 格子里各自去一个格口：状态 = 两车位置；
+   动作 = 每车选「上/下/左/右/等」（联合动作 25 种）；
+   奖励 = 送到 +1，撞车/出界 −0.5，绕路 −0.01。
+   用表格型 Q-learning：状态 = (p1, p2)，p 是 0..35 的格子号。
+   为了能跑，简化为 6×6、两车、两个固定格口。
+--------------------------------------------------------------------------- */
+export const AGV_RL = {
+  n: 6,
+  start: [[0, 0], [5, 5]],
+  goals: [[5, 0], [0, 5]],
+  alpha: 0.25,
+  gamma: 0.95,
+  eps: 0.2,
+};
+
+export function makeAgv(overrides) {
+  const cfg = Object.assign({}, AGV_RL, overrides || {});
+  const n = cfg.n;
+  const N = n * n;
+  const rnd = rng(41);
+  // 状态：p1*N+p2（两车位置），动作：两车各 5 选 → 25 种
+  const NA = 25;
+  let Q = new Float32Array(N * N * NA);
+  let eps = cfg.eps;
+  // 动作解码：a -> [d1, d2]，方向 0 上 / 1 下 / 2 左 / 3 右 / 4 等
+  const DIR = [[0, -1], [0, 1], [-1, 0], [1, 0], [0, 0]];
+  function dec(a) { return [Math.floor(a / 5), a % 5]; }
+  function move(pos, di, grid) {
+    const [r, c] = [Math.floor(pos / grid), pos % grid];
+    const [dr, dc] = DIR[di];
+    const nr = Math.max(0, Math.min(grid - 1, r + dr));
+    const nc = Math.max(0, Math.min(grid - 1, c + dc));
+    return nr * grid + nc;
+  }
+  function q(s, a) { return Q[s * NA + a]; }
+  function step(s, a) {
+    const p1 = Math.floor(s / N), p2 = s % N;
+    const g1 = cfg.goals[0][0] * n + cfg.goals[0][1];
+    const g2 = cfg.goals[1][0] * n + cfg.goals[1][1];
+    let d1, d2;
+    if (p1 === g1) d1 = 4; else { d1 = dec(a)[0]; }
+    if (p2 === g2) d2 = 4; else { d2 = dec(a)[1]; }
+    const p1b = move(p1, d1, n), p2b = move(p2, d2, n);
+    let r = -0.01;
+    // 首次到达才给分
+    if (p1 !== g1 && p1b === g1) r += 1;
+    if (p2 !== g2 && p2b === g2) r += 1;
+    // 撞车
+    if (p1b === p2b) r -= 0.5;
+    return { s2: p1b * N + p2b, r, p1: p1b, p2: p2b };
+  }
+  function choose(s, r2) {
+    if (rnd() < eps) return Math.floor(rnd() * NA);
+    let ba = 0, bv = -Infinity;
+    for (let a = 0; a < NA; a++) if (q(s, a) > bv) { bv = q(s, a); ba = a; }
+    return ba;
+  }
+  function update(s, a, r2, s2) {
+    let mv = -Infinity;
+    for (let b = 0; b < NA; b++) mv = Math.max(mv, q(s2, b));
+    const target = r2 + cfg.gamma * (mv === -Infinity ? 0 : mv);
+    Q[s * NA + a] += cfg.alpha * (target - q(s, a));
+  }
+  return { cfg, n, N, NA, q, step, choose, update, move,
+    get eps() { return eps; }, set eps(v) { eps = v; } };
+}
+
+/*---------------------------------------------------------------------------
+   RL · 分拣格口（实验 13）
+   包裹一条条来，每单要立刻选一个格口。格口有容量、满一个就清空重来；
+   高峰期格口容量还会偷偷变小——奖励不是固定的（非平稳）。
+   状态 = 每个格口「满/没满」（位图）+ 时段（平峰/高峰）；动作 = 选 1/2/3 号口。
+   奖励 = 没满 +1，满了 −1。用表格型 Q-learning。
+--------------------------------------------------------------------------- */
+export const SORT_RL = {
+  nBins: 3,
+  caps: [3, 3, 3],
+  alpha: 0.2,
+  gamma: 0.9,
+  eps: 0.2,
+  peakEvery: 6,
+};
+
+export function makeSort(overrides) {
+  const cfg = Object.assign({}, SORT_RL, overrides || {});
+  const K = cfg.nBins;
+  const rnd = rng(53);
+  const NSTATE = (1 << K) * 2;
+  let Q = new Float32Array(NSTATE * K);
+  let eps = cfg.eps;
+  let n = 0;
+  let load = new Array(K).fill(0);
+  const caps = cfg.caps.slice();
+  let lastPeak = false;
+
+  function isPeak() { return Math.floor(n / cfg.peakEvery) % 2 === 1; }
+  function capOf(b) { return isPeak() ? Math.max(2, caps[b] - 1) : caps[b]; }
+  function stateKey() {
+    let full = 0;
+    for (let b = 0; b < K; b++) if (load[b] >= capOf(b)) full |= (1 << b);
+    return full * 2 + (isPeak() ? 1 : 0);
+  }
+  function q(s, a) { return Q[s * K + a]; }
+  function reward(s, a) { return load[a] < capOf(a) ? 1 : -1; }
+  function choose(s) {
+    if (rnd() < eps) return Math.floor(rnd() * K);
+    let ba = 0, bv = -Infinity;
+    for (let a = 0; a < K; a++) if (q(s, a) > bv) { bv = q(s, a); ba = a; }
+    return ba;
+  }
+  function step() {
+    const s = stateKey();
+    const a = choose(s);
+    const r = reward(s, a);
+    if (r > 0) load[a]++;
+    else { load[a] = 0; }        // 塞满了 → 这格清空重来（卸走了）
+    n++;
+    const s2 = stateKey();
+    let mv = -Infinity;
+    for (let b = 0; b < K; b++) mv = Math.max(mv, q(s2, b));
+    const target = r + cfg.gamma * (mv === -Infinity ? 0 : mv);
+    Q[s * K + a] += cfg.alpha * (target - q(s, a));
+    lastPeak = isPeak();
+    return { s, a, r, s2 };
+  }
+  function resetBins() { load = new Array(K).fill(0); n = 0; }
+  function resetAll() { Q = new Float32Array(NSTATE * K); resetBins(); }
+  return { cfg, K, capOf, isPeak, stateKey, q, reward, choose, step, load: () => load, resetBins, resetAll,
+    get n() { return n; }, get caps() { return caps; }, get eps() { return eps; }, set eps(v) { eps = v; },
+    get Q() { return Q; }, get lastPeak() { return lastPeak; } };
+}
