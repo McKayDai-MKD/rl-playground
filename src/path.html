@@ -148,7 +148,25 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <p class="q">三个词一句话</p>
       <p class="a">RLHF：用人的偏好排序训一个奖励模型，再用 PPO 调策略。<br>DPO：跳过奖励模型，直接优化"好答案概率 &gt; 差答案概率"。<br>GRPO：用"一组之间比高低"来代替价值函数，最近在大模型上很流行。</p>
       <p class="pass"><b>✓ 过关标准</b>：能说出"为什么 RLHF 要排序而不是打分"。</p>
-      <p><a href="/wiki/#s12">读知识库 §12</a></p>
+      <p><a href="/wiki/#s12">读知识库 §12–14</a>　<a href="/trends/#llm">看前沿：LLM 后训练链路</a></p>
+    </div>
+    <div class="card">
+      <p class="q">再加两个词：RLVR 与推理模型</p>
+      <p class="a">RLVR（可验证奖励）：奖励不用人打分，改用「程序能判对错」的东西——数学答案、单元测试。DeepSeek-R1 的配方就是 <b>结果奖励 + GRPO</b>，模型自己学出了长链推理。</p>
+      <p class="pass"><b>✓ 过关标准</b>：能说出 RLHF 和 RLVR 的奖励分别从哪来；能解释 GRPO 为什么能省掉 critic。</p>
+      <p><a href="/wiki/#s15">读知识库 §15</a></p>
+    </div>
+  </section>
+
+  <section class="stage" id="s4b">
+    <span class="num">阶段 4b · 前沿</span>
+    <h2>Agentic RL：让模型在环境里做决定</h2>
+    <p class="goal">目标：<b>知道「智能体强化学习」难在哪、为什么它成了 2025–2026 最热的缺口。</b>不用先训一个大模型，先能讲清问题。</p>
+    <div class="card">
+      <p class="q">两个硬问题</p>
+      <p class="a"><b>信用分配</b>：几十步里只有最后一步给分，前 20 步都对、第 25 步错，整条轨迹挨罚——怎么知道该罚哪一步？<br><b>零方差组</b>：一组 rollout 全失败，组内标准差为 0，优势全 0，这批样本白采——最需要学习的地方信号最少。</p>
+      <p class="pass"><b>✓ 过关标准</b>：能举一个「信用分配」的真实例子（比如网页购物、家居操作）。</p>
+      <p><a href="/wiki/#s16">读知识库 §16</a>　<a href="/trends/#agent">看前沿：Agentic RL</a></p>
     </div>
   </section>
 
@@ -174,7 +192,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
     <span class="num">下一步</span>
     <h2>现在就去</h2>
     <p class="goal">不用一口气读完。按顺序做，做一关算一关。</p>
-    <p><a href="/#gridlab">① 实验 01：先走三步 →</a>　<a href="/wiki/">② 知识库 →</a>　<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">③ 本站源码（GitHub）→</a></p>
+    <p><a href="/#gridlab">① 实验 01：先走三步 →</a>　<a href="/wiki/">② 知识库 →</a>　<a href="/trends/">③ 前沿 →</a>　<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">④ 本站源码（GitHub）→</a></p>
   </section>
 
   <footer class="foot">

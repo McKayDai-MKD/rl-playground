@@ -86,13 +86,14 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <a href="/">实验台</a>
       <a href="/wiki/" class="on">知识库</a>
       <a href="/path/">学习路径</a>
+      <a href="/trends/">前沿</a>
     </nav>
   </header>
 
   <section class="pagehead">
-    <span class="kicker">知识库 · 12 个概念</span>
+    <span class="kicker">知识库 · 16 个概念</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
-    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 12 个最常卡人的概念逐个说清，每个都指到一个你能亲手拖的实验。</p>
+    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 16 个最常卡人的概念逐个说清——12 个经典、4 个 2023 年以后的新词——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
   </section>
 
   <section class="sec" id="toplevel">
@@ -114,7 +115,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
   </section>
 
   <section class="sec" id="map">
-    <div class="sec-h"><span class="sec-n">01</span><h2>十二个概念，按顺序读</h2></div>
+    <div class="sec-h"><span class="sec-n">01</span><h2>十六个概念，按顺序读</h2></div>
     <div class="entries" id="entries">
       <a class="entry" href="#s1"><span class="en">01</span><span class="et">状态、动作、奖励：问题的三件套<span class="sub">RL 的问题长什么样，和"有标准答案"的题有什么区别</span></span><span class="ed">实验 01</span></a>
       <a class="entry" href="#s2"><span class="en">02</span><span class="et">策略：它在选什么<span class="sub">"看到局面→选动作"的规则，也就是你要学的东西</span></span><span class="ed">实验 01</span></a>
@@ -128,6 +129,10 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <a class="entry" href="#s10"><span class="en">10</span><span class="et">从表格到神经网络：为什么要 DQN<span class="sub">状态是连续量时，表存不下——实验 05 的门槛</span></span><span class="ed">实验 05</span></a>
       <a class="entry" href="#s11"><span class="en">11</span><span class="et">策略梯度与 PPO：直接改"选动作的概率"<span class="sub">大模型对齐那一路，和 Q-learning 是两条路</span></span><span class="ed">延伸</span></a>
       <a class="entry" href="#s12"><span class="en">12</span><span class="et">RLHF：为什么大模型要用 RL 训<span class="sub">"有用的回答"没有标准答案，只有"哪个更好"</span></span><span class="ed">延伸</span></a>
+      <a class="entry" href="#s13"><span class="en">13</span><span class="et">DPO：把 RLHF 压成一步监督学习<span class="sub">删掉奖励模型和在线采样，代价是学不到数据之外的东西</span></span><span class="ed">前沿</span></a>
+      <a class="entry" href="#s14"><span class="en">14</span><span class="et">GRPO：把 critic 也删了<span class="sub">同题采样一组答案，用组内相对打分当优势</span></span><span class="ed">前沿</span></a>
+      <a class="entry" href="#s15"><span class="en">15</span><span class="et">RLVR：奖励从"人打分"变成"程序判对错"<span class="sub">数学答案、单元测试都能当奖励——推理模型是这么练出来的</span></span><span class="ed">前沿</span></a>
+      <a class="entry" href="#s16"><span class="en">16</span><span class="et">Agentic RL：几十步做完一件事，奖励最后才到<span class="sub">最热也最难：哪一步该得赏（信用分配）</span></span><span class="ed">前沿</span></a>
     </div>
   </section>
 
@@ -219,6 +224,36 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <p>因为"有用的回答"没有唯一标准答案，只有"哪个更好"。RLHF 的做法是：先让人对多个回答排序，训一个奖励模型来模仿人的偏好，再用 PPO 优化策略——<b>让模型学会"人更喜欢的那种答法"</b>。</p>
       <p>这也是今天 RL 最热的落点：不是机器人、不是游戏，是把"会说话"变成"有用"。</p>
     </article>
+
+    <article class="node" id="s13">
+      <div class="nh"><span class="no">13</span><h3>DPO：把 RLHF 压成一步监督学习</h3><span class="tag">2023</span></div>
+      <p>RLHF 要训奖励模型、要做在线采样、要跑 PPO——太重。DPO 的洞察：<b>偏好对（好回答 / 差回答）本身就带着「怎么改」的信息</b>，可以直接写进损失函数，一步监督学习搞定。</p>
+      <p>代价也清楚：它只能在已有数据的分布内调整，<b>不会自己探索</b>——正确答案从没出现在数据里，它就学不出来。所以需要「自己发现更好路径」的任务（数学、代码、智能体轨迹）最后都走回了在线 RL。</p>
+      <p><a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（DPOTrainer）</a></p>
+    </article>
+
+    <article class="node" id="s14">
+      <div class="nh"><span class="no">14</span><h3>GRPO：把 critic 也删了</h3><span class="tag">2024</span></div>
+      <p>PPO 要维护一个价值网络（critic）来当「基线」。GRPO 的替代方案很糙但很省：<b>同一道题采样一组答案，用组内相对得分当优势</b>——这组里比平均好就加分，差就减分，不需要 critic。</p>
+      <span class="fml">优势 A = (该条得分 − 组均值) ÷ 组标准差　　→ 组全对或全错时，优势全为 0，这批样本白采</span>
+      <p>后面 DAPO（动态采样、clip-higher）就是来补这些洞的。DeepSeek-R1、Qwen 等开源推理模型基本都是这条线。</p>
+      <p><a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（GRPOTrainer）</a></p>
+    </article>
+
+    <article class="node" id="s15">
+      <div class="nh"><span class="no">15</span><h3>RLVR：奖励从「人打分」变成「程序判对错」</h3><span class="tag">2024–2026</span></div>
+      <p>RLHF 的奖励来自人类偏好模型，既贵又容易被钻空子。RLVR 把奖励换成<b>可验证</b>的东西：数学答案对不对、单元测试过没过、代码编不编得过——程序能判的，就交给程序。</p>
+      <p>DeepSeek-R1 的配方更极端：不加过程标注、不加 PRM，只用<b>结果奖励 + GRPO</b>，模型就自己学出了「长链推理」和「自我反思」。这条让 RL 重新成了大模型竞赛的主战场。</p>
+      <p><a class="lablink" href="https://github.com/huggingface/open-r1" target="_blank" rel="noopener">GitHub · open-r1</a></p>
+    </article>
+
+    <article class="node" id="s16">
+      <div class="nh"><span class="no">16</span><h3>Agentic RL：几十步做完一件事，奖励最后才到</h3><span class="tag">2025–2026</span></div>
+      <p>单轮问答是「退化的一步 MDP」。真正的智能体要连续几十步做决策——搜网页、点按钮、调工具——<b>奖励只在最后出现</b>。这带来两个硬问题：</p>
+      <p><b>① 信用分配</b>：前 20 步全对、第 25 步错，整条轨迹被判负，前面正确的动作跟着挨罚。</p>
+      <p><b>② 零方差组</b>：一组 rollout 全失败（或全成功）时组内标准差为 0，这批样本不产生梯度——最需要学习的地方恰恰信号最少。</p>
+      <p><a class="lablink" href="https://github.com/RAGEN-AI/RAGEN" target="_blank" rel="noopener">GitHub · RAGEN</a></p>
+    </article>
   </section>
 
   <section class="sec" id="next">
@@ -226,6 +261,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
     <div class="entries">
       <a class="entry" href="/"><span class="en">→</span><span class="et">回实验台，五个实验挨个点一遍<span class="sub">看一遍不如自己拖一遍</span></span><span class="ed">5 个实验</span></a>
       <a class="entry" href="/path/"><span class="en">→</span><span class="et">看学习路径：从零到能跑 PPO<span class="sub">按阶段给路线，不按章节给书单</span></span><span class="ed">路径</span></a>
+      <a class="entry" href="/trends/"><span class="en">→</span><span class="et">看「前沿」：2026 年 RL 的完整地图<span class="sub">RLHF→DPO→GRPO→RLVR→Agentic RL，每个方向给 GitHub 仓库</span></span><span class="ed">前沿</span></a>
       <a class="entry" href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="en">↗</span><span class="et">本站源码（GitHub）：McKayDai-MKD / rl-playground<span class="sub">五个实验的模拟引擎与页面，欢迎开 issue</span></span><span class="ed">GitHub</span></a>
     </div>
   </section>

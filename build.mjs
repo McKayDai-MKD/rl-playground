@@ -25,6 +25,7 @@ const PAGES = [
   { file: 'index.html', out: 'index.html', url: '/', title: '强化学习实验台' },
   { file: 'wiki.html', out: 'wiki/index.html', url: '/wiki/', title: '知识库' },
   { file: 'path.html', out: 'path/index.html', url: '/path/', title: '学习路径' },
+  { file: 'trends.html', out: 'trends/index.html', url: '/trends/', title: '前沿' },
   { file: 'about.html', out: 'about/index.html', url: '/about/', title: '关于' },
 ];
 
@@ -72,6 +73,6 @@ writeFileSync(resolve(DIST, '404.html'), `<!DOCTYPE html>
 <body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">rl.kernellens.dev</a></p></div></body></html>`);
 
 console.log('built ->', DIST);
-for (const f of ['index.html', 'wiki/index.html', 'path/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
+for (const f of ['index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
   console.log(' ', f, statSync(resolve(DIST, f)).size, 'bytes');
 }

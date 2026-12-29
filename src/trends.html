@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>前沿 · 强化学习实验台</title>
+<meta name="description" content="2026 年的强化学习前沿：从 RLHF→DPO→GRPO→RLVR 的 LLM 后训练链路，到 Agentic RL、推理模型、世界模型、sim2real。每个方向配一个可点击的 GitHub 开源仓库。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="前沿 · 强化学习实验台">
+<meta property="og:description" content="2026 年的 RL 前沿：LLM 后训练链路、Agentic RL、推理模型、世界模型、sim2real。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/trends/">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368; --acc-dim:rgba(255,90,60,.10); --acc-line:rgba(255,90,60,.30);
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.hdr{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 20px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr nav{display:flex;gap:16px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.pagehead{padding:46px 0 24px}
+.pagehead .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
+.pagehead h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+.pagehead p{color:var(--text-2);font-size:16px;max-width:44em;margin:0 0 8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 0}
+.seg a{font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:5px 10px;border:1px solid var(--line);border-radius:6px;color:var(--text-2)}
+.seg a:hover{border-color:var(--acc);color:var(--acc);text-decoration:none}
+.sec{padding:40px 0;border-top:1px solid var(--line)}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;flex-wrap:wrap}
+.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap}
+.sec-h h2{font-size:clamp(20px,2.6vw,26px);letter-spacing:-.025em;margin:0;font-weight:700;line-height:1.2}
+.sec-sub{color:var(--text-2);font-size:14px;margin:0 0 20px;max-width:46em}
+.ral{display:flex;flex-direction:column;border-left:2px solid var(--line);margin:0 0 18px;padding-left:18px}
+.ral .r{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.ral .r:last-child{border-bottom:none}
+.ral .y{font-family:var(--mono);font-size:12px;color:var(--acc);letter-spacing:.04em}
+.ral .t{font-size:14.5px;color:var(--text-2)}
+.ral .t b{color:var(--text)}
+.ral .t .why{display:block;font-size:12.5px;color:var(--text-3);margin-top:1px}
+.ral .t a{font-family:var(--mono);font-size:11px;letter-spacing:.03em}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--surface);margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:16px;letter-spacing:-.015em}
+.card p{color:var(--text-2);font-size:14px;margin:0 0 8px}
+.card p b{color:var(--text)}
+.card .tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text-3);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:8px;text-transform:uppercase}
+.card .links{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--mono);font-size:11.5px;margin-top:8px}
+.card .links a::after{content:" ↗";color:var(--text-3)}
+.card table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+.card td{padding:7px 8px 7px 0;border-top:1px solid var(--line);color:var(--text-2);vertical-align:top}
+.card td:first-child{color:var(--text);white-space:nowrap}
+.card td b{color:var(--text)}
+.card .formula{font-family:var(--mono);font-size:12.5px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:8px 0;overflow-x:auto;white-space:nowrap}
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+.footnav{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <nav>
+      <a href="/">实验台</a>
+      <a href="/wiki/">知识库</a>
+      <a href="/path/">学习路径</a>
+      <a href="/trends/" class="on">前沿</a>
+      <a href="/about/">关于</a>
+    </nav>
+  </header>
+
+  <section class="pagehead">
+    <span class="kicker">前沿 · 2026 年的强化学习</span>
+    <h1>经典 RL 还在，但<em style="font-style:normal;color:var(--acc)">战场</em>已经换了</h1>
+    <p>如果你只学过「网格世界、Q 表、CartPole」，你看到的是 2015 年的 RL。2026 年的 RL 重心在大模型后训练：<b>RLHF → DPO → GRPO → RLVR → Agentic RL</b>，外加世界模型与具身这条第二曲线。</p>
+    <p style="font-size:13px;color:var(--text-3)">下面每个条目都附 GitHub 上的开源仓库——没有学术站点、没有论文页，直接给能跑的东西。</p>
+    <div class="seg">
+      <a href="#llm">LLM 后训练</a>
+      <a href="#agent">Agentic RL</a>
+      <a href="#robotics">具身与 sim2real</a>
+      <a href="#world">世界模型</a>
+      <a href="#offline">离线 RL</a>
+      <a href="#staleness">工程现实</a>
+    </div>
+  </section>
+
+  <section class="sec" id="llm">
+    <div class="sec-h"><span class="sec-n">01</span><h2>大模型后训练：RL 的现在时</h2></div>
+    <p class="sec-sub">这一条链是过去三年重写最狠的部分：从「人类打分训练一个奖励模型」到「用程序判定对错」，中间每一步都在砍模型、砍显存、砍复杂度。</p>
+
+    <div class="ral">
+      <div class="r"><span class="y">2022</span><span class="t"><b>RLHF（PPO）</b> — InstructGPT 让「从人类偏好里学习」第一次稳定收敛<span class="why">代价：要同时维护 策略 / 价值 / 奖励 / 参考 四个模型</span></span></div>
+      <div class="r"><span class="y">2023</span><span class="t"><b>DPO</b> — 把 RLHF 压成一步监督学习，删掉奖励模型和在线采样<span class="why">代价：只能在已有偏好数据分布内调整，不能探索</span></span></div>
+      <div class="r"><span class="y">2024</span><span class="t"><b>GRPO</b> — 删掉价值模型（critic），用「组内归一化」估优势<span class="why">同一道题采样 G 条答案，优势 =（该条得分 − 组均值）÷ 组标准差</span></span></div>
+      <div class="r"><span class="y">2025</span><span class="t"><b>RLVR + DeepSeek-R1 配方</b> — 奖励从「人打分」变成「程序判对错」；规则奖励 + GRPO → 长链推理涌现<span class="why">R1-Zero 只用结果奖励就学出了「反思」；随后 DAPO / Dr.GRPO / GSPO 修熵坍塌与 token 级偏差</span></span></div>
+      <div class="r"><span class="y">2025→</span><span class="t"><b>RLBFF / LLM-as-judge / 量规奖励</b> — 在可验证与主观之间找第三种奖励</span><span class="why"></span></span></div>
+    </div>
+
+    <div class="card">
+      <h3>四个算法一句话 <span class="tag">背下来就够用</span></h3>
+      <table>
+        <tr><td><b>PPO</b></td><td>clip 限幅 + KL 惩罚，更新保守；要 critic，显存贵，但最稳</td></tr>
+        <tr><td><b>DPO</b></td><td>离线，直接用「哪条更好」的偏好对改写损失；不探索，是它的天花板</td></tr>
+        <tr><td><b>GRPO</b></td><td>不用 critic：同题采样一组，组内相对打分当优势</td></tr>
+        <tr><td><b>RLVR</b></td><td>奖励来自验证器（数学答案 / 单元测试 / 编译器），不是人；今天推理模型的主流</td></tr>
+      </table>
+      <div class="formula">GRPO 的优势：A = (该条得分 − 组均值) ÷ 组标准差　— 不需要价值网络</div>
+      <p style="font-size:12.5px;color:var(--text-3);margin:0">代价：一组里全对或全错时，优势全为 0，这一批样本白采。<b>DAPO 的动态采样就是来修这个。</b></p>
+      <div class="links">
+        <a href="https://github.com/huggingface/trl">huggingface/trl</a>
+        <a href="https://github.com/huggingface/trl/tree/main/examples">示例：grpo_* / dpo / rloo</a>
+        <a href="https://github.com/volcengine/verl">volcengine/verl</a>
+        <a href="https://github.com/opendilab/awesome-RLVR">Awesome RLVR</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>2026 年还在往前划的三件事 <span class="tag">最近 12 个月</span></h3>
+      <p><b>① 判分粒度</b>：终答式 vs 过程式（PRM）。R1 证明「只判最终答案、不标每一步」就够用；但长时程 Agent 上不够——于是出现里程碑切分、逐轮信用分配（BEACON、AgentOPSD 一类）。</p>
+      <p><b>② 样本效率</b>：GRPO 是 on-policy，一批数据更新一次就扔。把贝尔曼式 update 搬回 LLM 的 off-policy 尝试开始出现（ReVal 一类），目标是让旧轨迹能复用。</p>
+      <p><b>③ 工程吞吐</b>：采样与训练解耦、全异步 rollout、按完成事件分配算力（EDCA、RLinf 这类系统工作），卡的是 GPU 利用率而不是算法。</p>
+      <div class="links">
+        <a href="https://github.com/huggingface/open-r1">huggingface/open-r1</a>
+        <a href="https://github.com/PRIME-RL/PRIME">PRIME-RL/PRIME</a>
+        <a href="https://github.com/volcengine/verl">verl</a>
+        <a href="https://github.com/OpenRLHF/OpenRLHF">OpenRLHF</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="agent">
+    <div class="sec-h"><span class="sec-n">02</span><h2>Agentic RL：让模型在环境里做决定</h2></div>
+    <p class="sec-sub">单轮问答是退化的一步 MDP。真正的智能体要连续几十步做决策——搜网页、点按钮、调工具——奖励只在最后出现。这是 2025–2026 最热的缺口：<b>信用分配</b>（哪一步该得赏）和<b>样本效率</b>（一步错就全盘白搭）。</p>
+    <div class="card">
+      <h3>要解决的两个硬问题 <span class="tag">一句话</span></h3>
+      <p><b>信用错配</b>：前 20 步都走对了，第 25 步错，整条轨迹被判负，前面正确的动作跟着挨罚。解法方向：按环境可验证的里程碑切段、段内各自算优势。</p>
+      <p><b>零方差组</b>：一组 rollout 全失败（或全成功）时，组内标准差为 0 → 优势全 0 → 这批样本不产生梯度。解法方向：动态采样（DAPO）、里程碑奖励、更细的信用粒度。</p>
+      <div class="links">
+        <a href="https://github.com/microsoft/agent-lightning">microsoft/agent-lightning</a>
+        <a href="https://github.com/0russwest0/Agent-R1">Agent-R1</a>
+        <a href="https://github.com/RAGEN-AI/RAGEN">RAGEN-AI/RAGEN</a>
+        <a href="https://github.com/ZJU-REAL/BEACON">ZJU-REAL/BEACON</a>
+        <a href="https://github.com/vicfei/awesome-rl-roadmap">awesome-rl-roadmap</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="robotics">
+    <div class="sec-h"><span class="sec-n">03</span><h2>具身与 sim2real：这条线的钱最实在</h2></div>
+    <p class="sec-sub">机器人、四足、机械臂——这条现在叫「具身智能」。它和你在实验 04 里拖过的那个滑块（<a href="/#fanlab">仿真真实度</a>）是同一个问题：<b>仿真里学到的策略，到真机上还能不能用？</b></p>
+    <div class="card">
+      <h3>三个真问题 <span class="tag">真机 </span></h3>
+      <p><b>执行器延迟</b>：电机有延迟、反馈有噪声，这是 sim2real 最大的坎。2026 的做法是把延迟显式建模，或让网络「感知时间」。</p>
+      <p><b>接触与摩擦</b>：真机的接触模型仿真不准。这条线靠域随机化（domain randomization）与自适应策略，而不是精确建模。</p>
+      <p><b>数据从哪来</b>：示范 + 成功失败 rollout + 人工介入（human-in-the-loop），而不是从零试错。</p>
+      <div class="links">
+        <a href="https://github.com/isaac-sim/IsaacLab">isaac-sim/IsaacLab</a>
+        <a href="https://github.com/leggedrobotics/rsl_rl">leggedrobotics/rsl_rl</a>
+        <a href="https://github.com/google-deepmind/mujoco">google-deepmind/mujoco</a>
+        <a href="https://github.com/aravindr93/mjrl">aravindr93/mjrl</a>
+        <a href="https://github.com/Physical-Intelligence/openpi">VLA 开源实现</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="world">
+    <div class="sec-h"><span class="sec-n">04</span><h2>世界模型：把「环境」也学出来</h2></div>
+    <p class="sec-sub">如果仿真器本身能学，就不用为每个任务手写一个仿真。这条是 2025 年以后最让人兴奋的方向之一：<b>Dreamer 系列 + Genie 系列</b>——先学一个能预测世界的模型，再在这个模型里试错。</p>
+    <div class="card">
+      <p><b>Dreamer</b>（潜变量世界模型）：从像素里学一个压缩的世界，在「梦里」试错，省下真机采样。V3 已发在 Nature。</p>
+      <p><b>Genie</b>（可交互的生成世界）：直接生成能玩的世界。它的意义是「环境不再需要人写」。</p>
+      <div class="links">
+        <a href="https://github.com/danijar/dreamerv3">danijar/dreamerv3</a>
+        <a href="https://github.com/danijar/dreamer">danijar/dreamer</a>
+        <a href="https://github.com/google-deepmind">DeepMind 官方仓库</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="offline">
+    <div class="sec-h"><span class="sec-n">05</span><h2>离线 RL：不能试错的时候怎么办</h2></div>
+    <p class="sec-sub">真机上试错太贵、医疗上试错不允许——那就只能用历史数据学。这带来一个经典难题：<b>OOD action 的 Q 值会被高估</b>。解法是保守：CQL、IQL、TD3+BC。</p>
+    <div class="card">
+      <p>2025–2026 的新增量：<b>生成式策略</b>（flow matching / diffusion 做动作分布）与 <b>action chunking</b>——一次输出未来几十步的动作，而不是一步一步来。</p>
+      <div class="links">
+        <a href="https://github.com/rail-berkeley/d4rl">rail-berkeley/d4rl</a>
+        <a href="https://github.com/tinkoff-ai/CORL">rail-berkeley/flow-lbc</a>
+        <a href="https://github.com/Farama-Foundation/Minari">offline-rl 资源集</a>
+        <a href="https://github.com/takuseno/d3rlpy">offline-rl-toolkit</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="staleness">
+    <div class="sec-h"><span class="sec-n">06</span><h2>工程现实：书上没讲的那 90%</h2></div>
+    <div class="card">
+      <p><b>PPO 的 37 个实现细节</b>——论文里不写、但结果差一半的就是这些：loss 聚合方式、优势归一化、观测归一化、clip 系数、学习率退火……</p>
+      <p><b>熵坍塌</b>：策略越来越确定，输出趋同，多样性没了——DAPO 的 clip-higher 就是来救它的。</p>
+      <p><b>思维链不忠实</b>：模型嘴上说的推理过程，不一定是它实际算的——所以「监控 CoT」不能当审计手段。</p>
+      <p><b>奖励黑客</b>：这是 2016 年就有的老问题，但在 LLM 上更难防——你无法穷举所有「钻空子」。</p>
+      <div class="links">
+        <a href="https://github.com/vwxyzjn/cleanrl">vwxyzjn/cleanrl</a>
+        <a href="https://github.com/vwxyzjn/ppo-implementation-details">ppo-implementation-details</a>
+        <a href="https://github.com/DLR-RM/stable-baselines3">stable-baselines3</a>
+        <a href="https://github.com/weitianxin/Awesome-Agentic-Reasoning">awesome-agentic-reasoning</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="next">
+    <div class="sec-h"><span class="sec-n">07</span><h2>按你的位置往下走</h2></div>
+    <div class="card">
+      <p><b>如果你刚看完实验 01–05</b>：你已经有「Q 表 / 探索 / 奖励 / 状态」这四块地基。下一步就是读上面的 LLM 后训练链路——那里面的每一步都能翻译回你已经会的概念。</p>
+      <p><b>如果想动手</b>：先跑 <a href="https://github.com/vwxyzjn/cleanrl">CleanRL</a> 的 PPO（一个文件，几百行），再跑 <a href="https://github.com/huggingface/trl">TRL</a> 的 GRPO 示例（一张卡就能起）。</p>
+      <p><b>如果想读论文</b>：从 <a href="https://github.com/vicfei/awesome-rl-roadmap">awesome-rl-roadmap</a> 的 Stage 1–4 开始，它标了「读什么、跑什么、要几张卡」。</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>前沿 · 不收集数据、不写 cookie、不联网</span>
+    <span class="footnav">
+      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </footer>
+</div>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/trends/","name":"强化学习前沿","description":"2026 年强化学习前沿：LLM 后训练（RLHF/DPO/GRPO/RLVR）、Agentic RL、具身与 sim2real、世界模型、离线 RL。每个条目附 GitHub 开源仓库。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+</script>
+</body>
+</html>
