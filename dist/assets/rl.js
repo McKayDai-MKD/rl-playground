@@ -1071,6 +1071,103 @@ const F = (() => {
   return {};
 })();
 
+/* ================================================================= 06 GRPO == */
+
+const GR = (() => {
+  const board = $('grpoBoard'); const ctx = board.getContext('2d');
+  let mode = 'mix';            // 'mix' | 'all1' | 'all0'
+  let G = 8;
+  let rewards = [];
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width, h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+
+  function build() {
+    rewards = [];
+    for (let i = 0; i < G; i++) {
+      if (mode === 'all1') rewards.push(1);
+      else if (mode === 'all0') rewards.push(0);
+      else rewards.push(i % 2 === 0 ? 1 : 0);
+    }
+  }
+
+  function advantage() {
+    const mean = rewards.reduce((a, b) => a + b, 0) / rewards.length;
+    const variance = rewards.reduce((a, b) => a + (b - mean) ** 2, 0) / rewards.length;
+    const std = Math.sqrt(variance);
+    const adv = rewards.map((r) => (std > 1e-9 ? (r - mean) / std : 0));
+    return { mean, std, adv };
+  }
+
+  function draw() {
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+    const { mean, std, adv } = advantage();
+    const pad = 26;
+    const n = rewards.length;
+    const bw = Math.max(6, Math.min(34, (w - pad * 2) / n - 6));
+    const baseY = h / 2 + 10;
+    const maxAbs = Math.max(1, Math.max(...adv.map(Math.abs)));
+
+    // zero axis
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, baseY); ctx.lineTo(w - pad, baseY); ctx.stroke();
+
+    for (let i = 0; i < n; i++) {
+      const cx = pad + i * ((w - pad * 2) / n) + bw / 2;
+      // reward dot above (0 or 1) — small square
+      ctx.fillStyle = rewards[i] === 1 ? COL.ok : COL.trap;
+      ctx.fillRect(cx - bw / 2, 22, bw, 5);
+      // advantage bar
+      const hgt = (adv[i] / maxAbs) * (h / 2 - 46);
+      ctx.fillStyle = adv[i] > 0 ? 'rgba(53,208,127,.75)' : adv[i] < 0 ? 'rgba(255,90,60,.75)' : 'rgba(100,109,125,.5)';
+      if (adv[i] >= 0) ctx.fillRect(cx - bw / 2, baseY - hgt, bw, hgt);
+      else ctx.fillRect(cx - bw / 2, baseY, bw, -hgt);
+      // adv value
+      ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'center';
+      ctx.fillText(adv[i].toFixed(2), cx, adv[i] >= 0 ? baseY - hgt - 6 : baseY - hgt + 14);
+    }
+    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
+    ctx.fillText('上排小方块 = 原始得分（0 或 1）· 柱 = 归一化后的优势 A · 零轴居中', pad, 14);
+    ctx.textAlign = 'right';
+    ctx.fillText(n + ' 条回答', w - pad, 14);
+
+    $('grMean').textContent = mean.toFixed(2);
+    $('grStd').textContent = std.toFixed(2);
+    const eff = adv.filter((a) => Math.abs(a) > 1e-9).length;
+    $('grEff').textContent = eff + ' / ' + n;
+    $('grEff').className = 'v' + (eff === 0 ? '' : ' ok');
+    const live = $('grLive');
+    if (live) {
+      live.textContent = eff === 0
+        ? '组内全' + (rewards[0] === 1 ? '对' : '错') + '：标准差 = 0，优势全 0 —— 这一组白采了'
+        : '有好有坏：好的得正优势（被鼓励），坏的得负优势（被抑制）';
+    }
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('#grMode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+    build(); draw();
+  }
+
+  document.querySelectorAll('#grMode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.m)));
+  $('grG').addEventListener('input', (e) => {
+    G = +e.target.value; $('grGO').textContent = String(G); build(); draw();
+  });
+  window.addEventListener('resize', draw);
+  build(); draw();
+  return {};
+})();
+
 /* reveal on scroll */
 (() => {
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {

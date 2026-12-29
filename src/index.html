@@ -69,7 +69,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 /* section */
 .sec{padding:44px 0;border-top:1px solid var(--line)}
 .sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;flex-wrap:wrap}
-.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap}
+.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap;margin-right:2px}
 .sec-h h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.025em;margin:0;font-weight:700;line-height:1.2}
 .sec-sub{color:var(--text-2);font-size:15px;margin:0 0 24px;max-width:42em}
 
@@ -228,8 +228,8 @@ a.card:hover .cgo{opacity:1}
   <section class="hero">
     <span class="kicker">强化学习实验台 · 中文</span>
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
-    <p>因为中间少了一步：跑起来，看它学。五个实验，打开就能玩。</p>
-    <p class="tri">五个实验直接在浏览器里跑：两个基础机制、两个日常应用、一个"表格法走到头"的演示。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p>因为中间少了一步：跑起来，看它学。六个实验，打开就能玩。</p>
+    <p class="tri">六个实验直接在浏览器里跑：两个基础机制、两个日常应用、一个"表格法走到头"、一个 2026 前沿算法。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <div class="hero-cta">
       <a class="btn primary" href="#gridlab" style="text-decoration:none">从第一个实验开始 <span class="arr">↓</span></a>
       <span class="chips">
@@ -238,6 +238,7 @@ a.card:hover .cgo{opacity:1}
         <a href="#pricelab"><i>03</i>定价</a>
         <a href="#fanlab"><i>04</i>风扇</a>
         <a href="#coollab"><i>05</i>空调</a>
+        <a href="#grpolab"><i>06</i>GRPO</a>
         <a href="/wiki/"><i>·</i>12 个概念</a>
         <a href="/path/"><i>·</i>学习路径</a>
         <a href="/trends/"><i>·</i>2026 前沿</a>
@@ -556,6 +557,47 @@ uint8_t pick_action(float temp, float feel) {
   </section>
 
 
+
+  <section class="sec" id="grpolab">
+    <div class="sec-h">
+      <span class="sec-n">实验 06 · 前沿</span>
+      <h2>GRPO：同一道题采一组，谁也学不到</h2>
+    </div>
+    <p class="sec-sub">大模型后训练（R1 那一路）用的就是它。它没有价值网络，<b>靠「一组答案里谁比平均好」来打分</b>。这带来一个经典的坑：一组全对或全错，优势全是 0。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它在算什么？</b>一道题采 G 条回答，各自打分（0 或 1）。<b>优势 = (该条得分 − 组均值) ÷ 组标准差</b>。比平均好就加分，差就减分。</p>
+      <p><b>② 为什么不用 critic？</b>PPO 要维护一个价值网络来当"基准"；GRPO 改用同题的一组答案互相比较，省掉一个模型、省显存。</p>
+      <p><b>③ 坑在哪？</b>一组全对或全错 → 组标准差是 0 → 优势全是 0 → <b>这批样本不产生任何梯度</b>。你花的采样钱白花了。DAPO 的动态采样就是来补这个的。</p>
+      </div>
+      <span class="fml">A = (r − 组均值) ÷ 组标准差　　→ 组内全 0 或全 1 时，A 全为 0</span>
+    </div>
+
+    <div class="lab stack">
+      <div class="lab-stage">
+        <canvas id="grpoBoard" class="board wide" width="720" height="240" role="img" aria-label="一组回答的原始得分与归一化后的优势"></canvas>
+        <div class="cap"><span class="live"></span><span id="grLive">拖下面的开关，看这一组答案的优势怎么变</span></div>
+      </div>
+      <div class="lab-side">
+        <div class="statrow">
+          <div class="stat"><span class="k">组内均值</span><span class="v" id="grMean">—</span></div>
+          <div class="stat"><span class="k">组内标准差</span><span class="v" id="grStd">—</span></div>
+          <div class="stat"><span class="k">有效的优势条数</span><span class="v" id="grEff">—</span></div>
+        </div>
+        <div class="ctl">
+          <div class="seg" id="grMode">
+            <button data-m="mix" class="on">一半对一半错</button>
+            <button data-m="all1">全都对</button>
+            <button data-m="all0">全都错</button>
+          </div>
+          <div class="row"><label for="grG">组大小 G</label><input id="grG" type="range" min="2" max="16" step="1" value="8"><output id="grGO">8</output></div>
+          <p class="lab-note">点「全都对」或「全都错」：<b>所有柱子瞬间归零</b>——这一组什么都没学到。这就是 RLVR 训练里最贵的那种浪费。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="refs">
     <div class="sec-h">
       <span class="sec-n">延伸阅读</span>
@@ -577,7 +619,7 @@ uint8_t pick_action(float temp, float feel) {
   <section class="sec" id="more">
     <div class="sec-h">
       <span class="sec-n">继续读</span>
-      <h2>这只是五个实验。词和路线都单独成页。</h2>
+      <h2>这只是六个实验。词和路线都单独成页。</h2>
     </div>
     <div class="cards">
       <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：12 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……12 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
@@ -590,7 +632,7 @@ uint8_t pick_action(float temp, float feel) {
   <section class="sec" id="path">
     <div class="sec-h">
       <span class="sec-n">下一步</span>
-      <h2>这五个实验通关，才算进了门</h2>
+      <h2>这六个实验通关，才算进了门</h2>
     </div>
     <div class="cards">
       <a class="card" href="#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>

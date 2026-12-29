@@ -237,7 +237,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <p>PPO 要维护一个价值网络（critic）来当「基线」。GRPO 的替代方案很糙但很省：<b>同一道题采样一组答案，用组内相对得分当优势</b>——这组里比平均好就加分，差就减分，不需要 critic。</p>
       <span class="fml">优势 A = (该条得分 − 组均值) ÷ 组标准差　　→ 组全对或全错时，优势全为 0，这批样本白采</span>
       <p>后面 DAPO（动态采样、clip-higher）就是来补这些洞的。DeepSeek-R1、Qwen 等开源推理模型基本都是这条线。</p>
-      <p><a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（GRPOTrainer）</a></p>
+      <p><a class="lablink" href="/#grpolab">去实验 06 亲手拖一下</a>　<a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（GRPOTrainer）</a></p>
     </article>
 
     <article class="node" id="s15">

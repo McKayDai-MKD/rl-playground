@@ -127,7 +127,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
         <tr><td><b>RLVR</b></td><td>奖励来自验证器（数学答案 / 单元测试 / 编译器），不是人；今天推理模型的主流</td></tr>
       </table>
       <div class="formula">GRPO 的优势：A = (该条得分 − 组均值) ÷ 组标准差　— 不需要价值网络</div>
-      <p style="font-size:12.5px;color:var(--text-3);margin:0">代价：一组里全对或全错时，优势全为 0，这一批样本白采。<b>DAPO 的动态采样就是来修这个。</b></p>
+      <p style="font-size:12.5px;color:var(--text-3);margin:0">代价：一组里全对或全错时，优势全为 0，这一批样本白采。<b>DAPO 的动态采样就是来修这个。</b>　<a href="/#grpolab">亲手拖一下组内归一化 →</a></p>
       <div class="links">
         <a href="https://github.com/huggingface/trl">huggingface/trl</a>
         <a href="https://github.com/huggingface/trl/tree/main/examples">示例：grpo_* / dpo / rloo</a>
