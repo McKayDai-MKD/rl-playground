@@ -22,7 +22,11 @@ const FX = (() => {
   const panels = Array.from(document.querySelectorAll('.fx-panel'));
   const timers = new WeakMap();
 
-  function play(panel) {
+  // which piece of the grid does each formula token point to?
+  // (only the Q-learning panel has roles; the others just light up)
+  const ROLE_PULSE = { old: 'old', reward: 'reward', next: 'next', new: 'new', discount: 'discount' };
+
+  function play(panel, onToken) {
     const toks = Array.from(panel.querySelectorAll('.fx-tok, .fx-op'));
     const cards = Array.from(panel.querySelectorAll('.fx-card'));
     // reset
@@ -38,6 +42,15 @@ const FX = (() => {
         el.classList.add('on');
         const prev = el.previousElementSibling;
         if (prev && prev.classList.contains('fx-op')) prev.classList.add('on');
+        // tell the page which piece of the formula just lit — the grid uses
+        // this to flash the matching cell (same beat as the formula)
+        if (onToken) onToken(el, i, toks.length);
+        else if (el.classList.contains('fx-tok')) {
+          const role = el.getAttribute('data-role');
+          if (role && ROLE_PULSE[role]) {
+            document.dispatchEvent(new CustomEvent('rl-fx-token', { detail: role }));
+          }
+        }
       }, delay + i * 70));
     });
     const tail = delay + toks.length * 70 + 90;
@@ -117,7 +130,36 @@ const G = (() => {
     bestPath: null,            // last finished run: {cells:[...], won:bool}
     bump: null,                // {cell, at, dir} — one-shot value-change animation
     anim: 0,                   // requestAnimationFrame handle
+    pulse: null,               // {kind:'old'|'reward'|'next'|'new', at} — flashed by the formula player
   };
+
+  // what each formula token points at on the board (the formula and the grid
+  // light up on the same beat — that is the whole point of this feature)
+  const ROLE_PULSE = {
+    old:   { kind: 'old' },      // 旧值: 刚改过的那格
+    old2:  { kind: 'old' },
+    alpha: { kind: 'alpha' },    // 学习率: 没有格子 → 只闪公式
+    reward:{ kind: 'reward' },   // r: 刚踩到的那格（或撞墙）
+    discount:{ kind: 'discount' },// γ: 无格子
+    next:  { kind: 'next' },     // max Q(s′): 下一格
+    new:   { kind: 'new' },      // 新值: 刚改过的那格
+  };
+
+  document.addEventListener('rl-fx-token', (e) => {
+    const role = e.detail;
+    const p = ROLE_PULSE[role];
+    if (!p) return;
+    S.pulse = { kind: p.kind, at: performance.now(), role };
+    // a short-lived overlay; the stepper redraws at 60fps while it is alive
+    const tick = () => {
+      if (!S.pulse) return;
+      const t = (performance.now() - S.pulse.at) / 900;
+      drawStepperBase();
+      if (t < 1) requestAnimationFrame(tick);
+      else { S.pulse = null; drawStepperBase(); }
+    };
+    requestAnimationFrame(tick);
+  });
 
   // ---- bulk-train state (the old lab, now inside <details>) ----
   let episodes = 0, history = [], lastA2 = -1, trace = [];
@@ -281,6 +323,42 @@ const G = (() => {
     const [sr, sc] = grid.cell(S.state);
     sctx.beginPath(); sctx.arc(ox + sc * cell + cell / 2, ox + sr * cell + cell / 2, cell * 0.125, 0, Math.PI * 2);
     sctx.fillStyle = COL.blue; sctx.fill();
+
+    // formula-driven pulse: flash the cell the formula is talking about
+    if (S.pulse) {
+      const pu = S.pulse;
+      const ph = Math.min(1, (performance.now() - pu.at) / 900);
+      const ring = (cellIdx, color, label) => {
+        if (cellIdx == null || cellIdx < 0) return;
+        const [r, c] = grid.cell(cellIdx);
+        const px = ox + c * cell + cell / 2, py = ox + r * cell + cell / 2;
+        // filled ring: 扩一个大圈 + 一个亮边框
+        sctx.beginPath();
+        sctx.arc(px, py, cell * (0.30 + ph * 0.55), 0, Math.PI * 2);
+        sctx.strokeStyle = color.replace('ALPHA', String((1 - ph) * 0.9));
+        sctx.lineWidth = 2.4; sctx.stroke();
+        sctx.strokeStyle = color.replace('ALPHA', String((1 - ph) * 0.5));
+        sctx.lineWidth = 1;
+        sctx.strokeRect(px - cell * 0.42, py - cell * 0.42, cell * 0.84, cell * 0.84);
+        if (label) {
+          sctx.fillStyle = color.replace('ALPHA', String(1 - ph));
+          sctx.font = '600 11px ui-monospace,Menlo,Consolas,monospace';
+          sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+          sctx.fillText(label, px, py - cell * 0.62);
+        }
+      };
+      const eq = S.eq;
+      if (eq) {
+        if (pu.kind === 'old' || pu.kind === 'new') {
+          ring(eq.s, pu.kind === 'new' ? 'rgba(255,131,104,ALPHA)' : 'rgba(255,176,46,ALPHA)', pu.kind === 'new' ? '新值' : '旧值');
+        } else if (pu.kind === 'reward') {
+          const g = grid.isGoal(...grid.cell(eq.s2)) ? 'rgba(53,208,127,ALPHA)' : grid.isTrap(...grid.cell(eq.s2)) ? 'rgba(255,90,60,ALPHA)' : 'rgba(255,176,46,ALPHA)';
+          ring(eq.s2, g, 'r = ' + eq.r.toFixed(2));
+        } else if (pu.kind === 'next') {
+          ring(eq.s2, 'rgba(90,162,255,ALPHA)', 'max Q(s′)');
+        }
+      }
+    }
 
     // bump: a ring that expands and fades on the cell whose value just changed
     if (S.bump) {

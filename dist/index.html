@@ -368,15 +368,15 @@ a.card:hover .cgo{opacity:1}
         <summary class="mx"><b>数学版</b>：把上面三句话写成一行公式（点右侧「播放」看它一步步长出来）</summary>
         <div class="fx-panel" data-fx="qlearn">
           <div class="fx-row" aria-label="Q-learning 更新公式">
-            <span class="fx-tok">Q(s,a)</span><span class="fx-op">←</span>
-            <span class="fx-tok">Q(s,a)</span><span class="fx-op">+</span>
-            <span class="fx-tok">α</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="old">Q(s,a)</span><span class="fx-op">←</span>
+            <span class="fx-tok" data-role="old2">Q(s,a)</span><span class="fx-op">+</span>
+            <span class="fx-tok" data-role="alpha">α</span><span class="fx-op">·</span>
             <span class="fx-op">[</span>
-            <span class="fx-tok">r</span><span class="fx-op">+</span>
-            <span class="fx-tok">γ</span><span class="fx-op">·</span>
-            <span class="fx-tok">max<sub>a′</sub>Q(s′)</span>
+            <span class="fx-tok" data-role="reward">r</span><span class="fx-op">+</span>
+            <span class="fx-tok" data-role="discount">γ</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="next">max<sub>a′</sub>Q(s′)</span>
             <span class="fx-op">−</span>
-            <span class="fx-tok">Q(s,a)</span>
+            <span class="fx-tok" data-role="new">Q(s,a)</span>
             <span class="fx-op">]</span>
           </div>
           <div class="fx-result">
