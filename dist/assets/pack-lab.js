@@ -144,6 +144,12 @@ const PACK = (() => {
         ctx.textAlign = 'right'; ctx.textBaseline = 'top';
         ctx.fillText(bad.heavyUp ? '压' : '序', bx + sbw - 2, by + 1);
       }
+
+      // 交叉高亮：这一拍刚换过托盘的位子，用橙色粗框闪一下
+      if (o.crossSlots && o.crossSlots.includes(s)) {
+        ctx.strokeStyle = COL.warn; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, sbw + 4, sbh + 4, 8); ctx.stroke();
+      }
     }
 
     // 偏载条（底部）：左/右总重
@@ -163,14 +169,49 @@ const PACK = (() => {
     ctx.fillStyle = diff > 300 ? COL.acc : COL.text3;
     ctx.fillText('偏载 ' + diff + 'kg', barX + barW / 2, barY + 22);
 
-    // 底部读数
+    // 底部读数：把扣分拆开，让人能自己验算（100 − 偏载扣 − 违规扣 = 适应度）
     ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`适应度 ${ev.fit.toFixed(1)}　序错 ${ev.orderBad}　重错 ${ev.heavyUp}`, g.boxX, 18);
+    const sideCut = ev.sidePen * 10, badCut = ev.penalty * 10 - sideCut;
+    ctx.fillText(`适应度 ${ev.fit.toFixed(1)} = 100 − 偏载${sideCut.toFixed(1)} − 违规${badCut.toFixed(1)}`, g.boxX, 18);
+    // 第二行：违规数
+    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
+    ctx.fillText(`   序错 ${ev.orderBad} 处、重错 ${ev.heavyUp} 处（各扣 8）`, g.boxX, 31);
     if (o.note) {
       ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
       ctx.fillText(o.note, w - g.boxX, 18);
+    }
+
+    // 种群缩略图：12 个方案排成 12 格小方块，高亮正在看的那条（让人知道「不是只有 1 个方案」）
+    // 没显式传 popFit 时，就用当前 pop 现算（回看/连跑/动画都能自动带上）
+    if (!o.popFit && pop.length) {
+      o.popFit = pop.map((v) => evalOf(v).fit);
+      if (o.viewIdx == null) {
+        // 正在看哪条：找和当前画布 p 相同的那条；找不到就找最好的
+        const key = p.join(',');
+        const at = pop.findIndex((v) => v.join(',') === key);
+        o.viewIdx = at >= 0 ? at : bestOf(pop).i;
+      }
+    }
+    if (o.popFit) {
+      const cols = 6, cw = 12, ch = 7, gap = 3;
+      const gx = w - g.boxX - cols * cw - (cols - 1) * gap;
+      const gy = 30;
+      ctx.font = '8px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = COL.text3;
+      ctx.fillText('12 个方案 ▸', gx - 58, gy);
+      for (let i = 0; i < o.popFit.length; i++) {
+        const col = i % cols, row = Math.floor(i / cols);
+        const x = gx + col * (cw + gap), y = gy + row * (ch + gap);
+        const f = Math.max(0, Math.min(100, o.popFit[i])) / 100;
+        ctx.fillStyle = `rgba(255,90,60,${0.15 + 0.65 * f})`;
+        ctx.fillRect(x, y, cw, ch);
+        if (i === o.viewIdx) {
+          ctx.strokeStyle = COL.ok; ctx.lineWidth = 1.4;
+          ctx.strokeRect(x - 0.5, y - 0.5, cw + 1, ch + 1);
+        }
+      }
     }
   }
 
@@ -263,43 +304,49 @@ const PACK = (() => {
     const newBest = r2.next[bi];
 
     // ① 评价
-    what = `<span class="big">第 ${gen + 1} 代</span><b>① 评价</b>：把 12 个方案各自摆一遍车厢，逐位算「压错 / 序错 / 偏载」。` +
-      `<br><span class="mini">目前最好：适应度 ${b0.ev.fit.toFixed(1)}（序错 ${b0.ev.orderBad}、重错 ${b0.ev.heavyUp}、偏载 ${b0.ev.load.diff}kg）</span>`;
+    what = `<span class="big">第 ${gen + 1} 代</span><b>① 评价</b>：每个方案各自摆一遍车厢，逐位算「压错 / 序错 / 偏载」。` +
+      `<br><span class="mini">当前最好：适应度 ${b0.ev.fit.toFixed(1)}（序错 ${b0.ev.orderBad}、重错 ${b0.ev.heavyUp}、偏载 ${b0.ev.load.diff}kg）</span>`;
     refresh();
-    await raf(620, (t) => drawBoard(before[b0.i], { ev: b0.ev, pop: easeOut(t) }));
+    await raf(900, (t) => drawBoard(before[b0.i], { ev: b0.ev, pop: easeOut(t) }));
     if (myEpoch !== epoch) { busy = false; return; }
 
     // ② 选择：把最好的两条提出来
     what = `<b>② 选择</b>：适应度最高的两条当父母（锦标赛：随机挑两条，留更好的）。`;
     refresh();
-    await raf(320, (t) => drawBoard(before[b0.i], { ev: b0.ev, pop: 1 - 0.5 * easeOut(t) }));
+    await raf(700, (t) => drawBoard(before[b0.i], { ev: b0.ev, pop: 1 - 0.5 * easeOut(t) }));
     if (myEpoch !== epoch) { busy = false; return; }
 
-    // ③ 交叉：交换几个位子上的托盘
+    // ③ 交叉：交换几个位子上的托盘（同时指出「哪两位换了」）
     const scored = before.map((v, i) => ({ v, f: g.evaluate(v).fit })).sort((a, b) => b.f - a.f);
     const p1 = scored[0].v, p2 = scored[1].v;
     const crossPos = [];
     for (let s = 0; s < g.n; s++) if (p1[s] !== p2[s]) crossPos.push(s);
     const child = p1.slice();
+    let swappedPair = [];
     if (crossPos.length) {
       const s = crossPos[Math.floor(Math.random() * crossPos.length)];
       const want = p2[s]; const at = child.indexOf(want);
-      if (at !== s) { child[s] = want; child[at] = p1[s]; }
+      if (at !== s) { child[s] = want; child[at] = p1[s]; swappedPair = [s, at].sort((a, b) => a - b); }
     }
-    what = `<b>③ 交叉</b>：父母两边同一托盘互换一个位子，生出一个孩子（位置还是 0~7 各一次，不会重复不会少）。`;
+    what = `<b>③ 交叉</b>：` + (swappedPair.length
+      ? `把 <b>位${swappedPair[0] + 1}</b> 和 <b>位${swappedPair[1] + 1}</b> 上的托盘互换——橙色框就是换了的两格（孩子还是 8 个托盘各一次，不会重复不会少）。`
+      : '父母本来就不一样多了，这次没有可换的位子。');
     refresh();
-    await raf(520, (t) => drawBoard(child, { ev: g.evaluate(child), pop: 1 }));
+    await raf(800, (t) => drawBoard(child, { ev: g.evaluate(child), pop: 1, crossSlots: swappedPair }));
     if (myEpoch !== epoch) { busy = false; return; }
 
     // ④ 变异：随机对调
     const mutChild = child.slice();
+    let mutPair = [];
     if (Math.random() < 0.9) {
       const i = Math.floor(Math.random() * g.n), j = Math.floor(Math.random() * g.n);
       const tmp = mutChild[i]; mutChild[i] = mutChild[j]; mutChild[j] = tmp;
+      mutPair = [i, j].sort((a, b) => a - b);
     }
-    what = `<b>④ 变异</b>：孩子身上随机对调两个位子，防止卡在同一个答案。`;
+    what = `<b>④ 变异</b>：` + (mutPair.length ? `随机对调 <b>位${mutPair[0] + 1}</b> 和 <b>位${mutPair[1] + 1}</b> 上的托盘` : '这次没有变异') +
+      '——防止卡在同一个答案。';
     refresh();
-    await raf(420, (t) => drawBoard(mutChild, { ev: g.evaluate(mutChild), pop: 1 }));
+    await raf(600, (t) => drawBoard(mutChild, { ev: g.evaluate(mutChild), pop: 1, crossSlots: mutPair }));
     if (myEpoch !== epoch) { busy = false; return; }
 
     // ⑤ 下一代
@@ -310,7 +357,7 @@ const PACK = (() => {
       ? `<b>⑤ 下一代</b>：新种群。适应度从 <b>${b0.ev.fit.toFixed(1)}</b> → <b>${r2.stats.best.toFixed(1)}</b> 变好了！`
       : `<b>⑤ 下一代</b>：新种群。适应度 <b>${r2.stats.best.toFixed(1)}</b>（上一代 ${b0.ev.fit.toFixed(1)}）。`;
     refresh();
-    await raf(480, (t) => drawBoard(newBest, { ev: evNew, pop: 0.4 + 0.6 * easeOut(t) }));
+    await raf(700, (t) => drawBoard(newBest, { ev: evNew, pop: 0.4 + 0.6 * easeOut(t) }));
     if (myEpoch !== epoch) { busy = false; return; }
     drawBoard(newBest, { ev: evNew });
     renderGens();
@@ -328,7 +375,8 @@ const PACK = (() => {
     snapshots = [{ pop: pop.slice(), best: b.ev.fit, mean: meanOf(pop), ev: b.ev, bestPerm: pop[b.i] }];
     viewNo = null; busy = false;
     what = '<span class="big">初始配板</span>12 个随意摆的装车方案——托盘是乱放的，重货可能压轻货、先卸的货可能被堵在最里面。<br>' +
-      '<span class="mini">每个方块是一个托盘位：<b>数字=托盘号</b>，左下=重量，右下=第几个卸货点。<b>颜色=卸货点</b>（红最先卸 → 灰最后卸）。</span><br>' +
+      '<span class="mini">每个方块是一个托盘位：<b>数字=托盘号</b>，左下=重量，右上=第几个卸货点。<b>颜色=卸货点</b>（红最先卸 → 灰最后卸）。<br>' +
+      '画布底部那行「100 − 偏载 − 违规」就是适应度，能自己算一遍。</span><br>' +
       '点「下一代」看 GA 怎么把托盘摆到既不压货、又不挡门的位置。';
     drawBoard(pop[b.i], { ev: b.ev });
     renderGens();

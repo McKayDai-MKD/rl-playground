@@ -16,6 +16,8 @@ const AGV = (() => {
   let g1 = 0, g2 = 0;
   let done1 = false, done2 = false;
   let steps = 0, total = 0, delivered = 0;
+  let history = [];     // 每步快照：{s1, s2, done1, done2, steps, total, delivered, msg}
+  let viewNo = null;
   let busy = false;
   const N = 6;
 
@@ -87,6 +89,22 @@ const AGV = (() => {
     drawGoal(g1, COL.acc, '口1');
     drawGoal(g2, COL.blue, '口2');
 
+    // 两台 AGV 的去向连线：从车到它的口画一条虚线，让人一眼看出「谁要去哪」
+    const drawGoalLine = (fromPos, toPos, color, done) => {
+      if (done) return;   // 已送达就不画了
+      const fr = Math.floor(fromPos / N), fc = fromPos % N;
+      const tr = Math.floor(toPos / N), tc = toPos % N;
+      const fx = ox + fc * cell + cell / 2, fy = oy + fr * cell + cell / 2;
+      const tx = ox + tc * cell + cell / 2, ty = oy + tr * cell + cell / 2;
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = color; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.restore();
+    };
+    drawGoalLine(s1, g1, COL.acc, done1);
+    drawGoalLine(s2, g2, COL.blue, done2);
+
     // 两台 AGV
     const drawAgv = (pos, color, label, done) => {
       const r = Math.floor(pos / N), c = pos % N;
@@ -98,6 +116,10 @@ const AGV = (() => {
       ctx.fillStyle = '#0a0b0e'; ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(label, x, y);
+      // 车下面小字：去哪个口
+      ctx.fillStyle = color; ctx.globalAlpha = 0.85; ctx.font = '8px ui-monospace,Menlo,monospace';
+      ctx.fillText(done ? '到了' : ('→' + (label === 'A' ? '口1' : '口2')), x, y + cell * 0.42);
+      ctx.globalAlpha = 1;
     };
     drawAgv(s1, COL.acc, 'A', done1);
     drawAgv(s2, COL.blue, 'B', done2);
@@ -117,9 +139,32 @@ const AGV = (() => {
     $('agvReward').textContent = total.toFixed(1);
   }
 
+  function renderHistory() {
+    const box = $('agvGens');
+    if (!box) return;
+    box.innerHTML = history.map((h, i) => `<button type="button" class="st${viewNo === i ? ' on' : ''}" data-step="${i}">${i + 1}</button>`).join('');
+    box.querySelectorAll('button[data-step]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const i = +el.dataset.step;
+        viewNo = i;
+        const snap = history[i];
+        s1 = snap.s1; s2 = snap.s2; done1 = snap.done1; done2 = snap.done2;
+        steps = snap.steps; total = snap.total; delivered = snap.delivered;
+        $('agvWhat').innerHTML = `<span class="big">回看第 ${i + 1} 步</span>` + snap.msg + '<br><span class="mini">点「走一步」回到最新一步继续。</span>';
+        drawBoard(); refresh(); renderHistory();
+      });
+    });
+  }
+
   /* ---------- 走一步 ---------- */
   function step() {
     if (busy) return;
+    if (viewNo != null) {
+      const last = history[history.length - 1];
+      s1 = last.s1; s2 = last.s2; done1 = last.done1; done2 = last.done2;
+      steps = last.steps; total = last.total; delivered = last.delivered;
+      viewNo = null;
+    }
     if (done1 && done2) {
       // 这轮已结束：重新开局，带着学到的 Q 表
       initPositions();
@@ -133,10 +178,12 @@ const AGV = (() => {
     total += res.r; steps++;
     if (!was1 && s1 === g1) { done1 = true; delivered++; }
     if (!was2 && s2 === g2) { done2 = true; delivered++; }
-    $('agvWhat').innerHTML = `第 <b>${steps}</b> 步：A 到 (${Math.floor(s1 / N)},${s1 % N})，B 到 (${Math.floor(s2 / N)},${s2 % N})` +
+    const msg = `第 <b>${steps}</b> 步：A 到 (${Math.floor(s1 / N)},${s1 % N})，B 到 (${Math.floor(s2 / N)},${s2 % N})` +
       `，这步奖励 <b>${res.r.toFixed(2)}</b>${res.r > 0.5 ? '（到口了！）' : res.r < -0.4 ? '（撞车 −0.5）' : ''}` +
       `<br><span class="mini">每走一步，就按这一步的奖励更新一格 Q 表。</span>`;
-    drawBoard(); refresh();
+    $('agvWhat').innerHTML = msg;
+    history.push({ s1, s2, done1, done2, steps, total, delivered, msg });
+    drawBoard(); refresh(); renderHistory();
   }
 
   /* ---------- 连放：一直走到都送达 ---------- */
@@ -156,7 +203,9 @@ const AGV = (() => {
       total += res.r; steps++;
       if (!was1 && s1 === g1) { done1 = true; delivered++; }
       if (!was2 && s2 === g2) { done2 = true; delivered++; }
-      drawBoard(); refresh();
+      history.push({ s1, s2, done1, done2, steps, total, delivered,
+        msg: `第 ${steps} 步：A 到 (${Math.floor(s1 / N)},${s1 % N})，B 到 (${Math.floor(s2 / N)},${s2 % N})，奖励 ${res.r.toFixed(2)}` });
+      drawBoard(); refresh(); renderHistory();
       if (!(done1 && done2)) setTimeout(tick, 160);
       else { $('agvWhat').innerHTML = `<span class="big">都送到了</span>用了 <b>${steps}</b> 步，总奖励 <b>${total.toFixed(2)}</b>。`; busy = false; }
     };
@@ -165,10 +214,11 @@ const AGV = (() => {
 
   function reset() {
     ag = makeAgv();
+    history = []; viewNo = null;
     initPositions();
     pretrain(300);
     $('agvWhat').innerHTML = '<span class="big">初始</span>两台 AGV，A 去口1、B 去口2。点「走一步」看它们一格一格挪，<b>互相别撞上</b>。';
-    drawBoard(); refresh();
+    drawBoard(); refresh(); renderHistory();
   }
 
   $('agvStepBtn').addEventListener('click', step);
@@ -177,9 +227,10 @@ const AGV = (() => {
   window.addEventListener('resize', drawBoard);
 
   ag = makeAgv();
+  history = []; viewNo = null;
   initPositions();
   pretrain(300);
   $('agvWhat').innerHTML = '<span class="big">初始</span>两台 AGV，A 去口1、B 去口2。点「走一步」看它们一格一格挪，<b>互相别撞上</b>。';
-  drawBoard(); refresh();
+  drawBoard(); refresh(); renderHistory();
   return {};
 })();

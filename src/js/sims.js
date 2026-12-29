@@ -938,10 +938,12 @@ export function makeLoadRL(overrides) {
   const pallets = cfg.pallets.slice(0, nP);
   const NS = 1 << nS;
   const NP = 1 << nP;
-  const rnd = rng(29);
+  // 每次「重来」给不同的随机初值，这样读者能反复试「这一车怎么放」
+  const rnd = rng((cfg.seed != null ? cfg.seed : 29));
   // 状态 = (已摆位子的位图, 已放托盘的位图)：两者都进状态，Q 表才「记全了局面」
   const NA = nS * nP;
   let Q = new Float32Array(NS * NP * NA);
+  for (let i = 0; i < Q.length; i++) Q[i] = (rnd() - 0.5) * 0.6;
   let eps = cfg.eps;
 
   function idx(s, d) { return (s * NP + d) * NA; }   // 状态起点
@@ -981,7 +983,10 @@ export function makeLoadRL(overrides) {
     let maxNext = 0;
     if (p2 >= 0) { let mv = -Infinity; for (let b = 0; b < nS; b++) if (canPlace(s2, b)) mv = Math.max(mv, q(s2, d2, b)); if (mv !== -Infinity) maxNext = mv; }
     const target = r2 + (p2 >= 0 ? cfg.gamma * maxNext : 0);
-    Q[idx(s, d) + a] += cfg.alpha * (target - q(s, d, a));
+    const before = q(s, d, a);
+    const after = before + cfg.alpha * (target - before);
+    Q[idx(s, d) + a] = after;
+    return { before, after, target };
   }
   function rollout() {
     let s = 0, d = 0, total = 0;
@@ -998,7 +1003,13 @@ export function makeLoadRL(overrides) {
     }
     return { seq, total };
   }
-  function reset() { Q = new Float32Array(NS * NP * NA); }
+  // 小随机初值：让第一步不是注定选 0 号位 —— 读者才能看到「先试错、再学对」
+  // （全 0 时 bestAction 永远返回 0 号位，一上来就碰巧对了，看不出「学」的过程）
+  function initQ() {
+    Q = new Float32Array(NS * NP * NA);
+    for (let i = 0; i < Q.length; i++) Q[i] = (rnd() - 0.5) * 0.6;
+  }
+  function reset() { initQ(); }
   return { cfg, nSlots: nS, nPallets: nP, slots, pallets, nextPallet, canPlace, reward, q, bestAction, choose, update, rollout, reset,
     get eps() { return eps; }, set eps(v) { eps = v; } };
 }
@@ -1135,7 +1146,9 @@ export function makeSort(overrides) {
   }
   function resetBins() { load = new Array(K).fill(0); n = 0; }
   function resetAll() { Q = new Float32Array(NSTATE * K); resetBins(); }
-  return { cfg, K, capOf, isPeak, stateKey, q, reward, choose, step, load: () => load, resetBins, resetAll,
+  // 回看用：把格子装载与计数恢复到某一步（Q 不动，它是「学的」，回看不该改它）
+  function restore(loadSnap, nSnap) { load = loadSnap.slice(); n = nSnap; }
+  return { cfg, K, capOf, isPeak, stateKey, q, reward, choose, step, load: () => load, resetBins, resetAll, restore,
     get n() { return n; }, get caps() { return caps; }, get eps() { return eps; }, set eps(v) { eps = v; },
     get Q() { return Q; }, get lastPeak() { return lastPeak; } };
 }

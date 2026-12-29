@@ -18,6 +18,8 @@ const LOAD = (() => {
   let stepSeq = [];         // 本车已放的记录 [{a, r, pi}]
   let lastReward = null;
   let busy = false;
+  let steps = [];       // 每一步的快照：{s, d, total, bad, done, stepSeq, lastReward}
+  let viewNo = null;
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -36,7 +38,7 @@ const LOAD = (() => {
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
 
     const n = rl.nSlots;
-    const padX = 18, padTop = 46, padBottom = 46;
+    const padX = 18, padTop = 46, padBottom = 86;
     const boxY = padTop, boxH = h - padTop - padBottom;
     const boxX = padX, boxW = w - padX * 2;
 
@@ -85,6 +87,30 @@ const LOAD = (() => {
       ctx.fillText('位' + (a + 1), cx, cy + sbh / 2 + 4);
     }
 
+    // 待装托盘清单（车厢下方）：让读者一开始就知道「要放的是什么」
+    const listY = boxY + boxH + 30;
+    ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('待装托盘：', boxX, listY + 9);
+    const lx0 = boxX + 58;
+    const lw = 96;
+    for (let p = 0; p < rl.nPallets; p++) {
+      const pa = rl.pallets[p];
+      const used = (d & (1 << p)) !== 0;
+      const x = lx0 + p * (lw + 8);
+      ctx.fillStyle = used ? 'rgba(90,162,255,.10)' : 'rgba(255,255,255,.03)';
+      ctx.strokeStyle = used ? 'rgba(90,162,255,.35)' : COL.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(x, listY - 6, lw, 26, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = used ? COL.text3 : COL.text;
+      ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('P' + (p + 1), x + 6, listY + 7);
+      ctx.font = '8px ui-monospace,Menlo,monospace';
+      ctx.fillStyle = used ? COL.text3 : COL.text2;
+      ctx.fillText(pa.kg + 'kg 卸' + pa.stop, x + 26, listY + 7);
+    }
+
     // 底部：剩余托盘 / 读数
     ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -102,9 +128,33 @@ const LOAD = (() => {
     $('loadBad').textContent = String(bad);
   }
 
+  function renderSteps() {
+    const box = $('loadGens');
+    if (!box) return;
+    box.innerHTML = steps.map((st, i) => `<button type="button" class="st${viewNo === i ? ' on' : ''}" data-step="${i}">${i + 1}</button>`).join('');
+    box.querySelectorAll('button[data-step]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const i = +el.dataset.step;
+        viewNo = i;
+        const snap = steps[i];
+        // 回看：把画布状态还原到这一步
+        s = snap.s; d = snap.d; total = snap.total; bad = snap.bad; done = snap.done;
+        stepSeq = snap.stepSeq.slice(); lastReward = snap.lastReward;
+        $('loadWhat').innerHTML = `<span class="big">回看第 ${i + 1} 步</span>已放 ${done}/${rl.nSlots}，累计奖励 ${total}，违规 ${bad}。` +
+          `<br><span class="mini">点「走一步」回到最新一步继续。</span>`;
+        drawBoard(); refresh(); renderSteps();
+      });
+    });
+  }
+
   /* ---------- 走一步 ---------- */
   function step() {
     if (busy) return;
+    if (viewNo != null) {
+      const last = steps[steps.length - 1];
+      s = last.s; d = last.d; total = last.total; bad = last.bad; done = last.done;
+      stepSeq = last.stepSeq.slice(); lastReward = last.lastReward; viewNo = null;
+    }
     const NP = 1 << rl.nPallets;
     if (d === NP - 1) {
       // 已放满 → 重新来一车（清空当前状态，不清 Q 表，继续用学到的 Q）
@@ -113,7 +163,7 @@ const LOAD = (() => {
     const a = rl.choose(s, d);
     const r2 = rl.reward(s, d, a);
     const pi = rl.nextPallet(s, d);
-    rl.update(s, d, a, r2);
+    const upd = rl.update(s, d, a, r2);   // {before, after, target}
     stepSeq.push({ a, r: r2, pi });
     s |= (1 << a);
     d |= (1 << pi);
@@ -123,9 +173,13 @@ const LOAD = (() => {
     lastReward = r2;
     $('loadWhat').innerHTML = `第 <b>${done}</b> 张托盘 <b>P${pi + 1}</b>（${rl.pallets[pi].kg}kg，卸${rl.pallets[pi].stop}）` +
       ` 放进 <b>位${a + 1}</b>：${r2 > 0 ? '<span style="color:var(--ok)">合规 +1</span>' : '<span style="color:var(--acc)">违规 −1</span>'}` +
+      `<br><span class="mini">这一格的 Q：<b>${upd.before.toFixed(2)} → ${upd.after.toFixed(2)}</b>` +
+      `（奖励 ${r2 > 0 ? '+1' : '−1'} 加上下一格的最好值 × 0.9，再挪 30%）</span>` +
       `<br><span class="mini">每走一步，就按这一格的奖励更新 Q 表——下次同一局面会更倾向好位子。</span>`;
+    steps.push({ s, d, total, bad, done, stepSeq: stepSeq.slice(), lastReward });
     drawBoard();
     refresh();
+    renderSteps();
   }
 
   /* ---------- 连放一车（放完到 满，训练完整一车）---------- */
@@ -154,12 +208,14 @@ const LOAD = (() => {
     busy = false;
   }
 
+  let seedCounter = 1;
   function reset() {
-    rl = makeLoadRL();
-    s = 0; d = 0; total = 0; bad = 0; done = 0; stepSeq = []; lastReward = null;
+    rl = makeLoadRL({ seed: seedCounter++ });
+    s = 0; d = 0; total = 0; bad = 0; done = 0; stepSeq = []; lastReward = null; steps = []; viewNo = null;
     $('loadWhat').innerHTML = '<span class="big">初始</span>3 个位子、3 张托盘，还没放。点「走一步」放一张，或「连放一车」一次放完（顺便训练 Q 表）。';
     drawBoard();
     refresh();
+    renderSteps();
   }
 
   $('loadStepBtn').addEventListener('click', step);

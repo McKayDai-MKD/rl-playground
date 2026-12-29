@@ -12,6 +12,8 @@ const SORT = (() => {
   const ctx = board.getContext('2d');
   let so = makeSort();
   let busy = false;
+  let history = [];     // 每步快照：{load, n, total, bad}
+  let viewNo = null;
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -70,6 +72,11 @@ const SORT = (() => {
     ctx.fillText('已分拣 ' + so.n, padX + 70, 20);
     ctx.textAlign = 'right';
     ctx.fillText(peak ? '容量变小了' : '容量正常', w - padX, 20);
+
+    // 老虎机类比：3 个格口 = 3 台老虎机，装满算中奖
+    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('3 个格口 = 3 台老虎机 · 装满算「中奖」', w / 2, h - 8);
   }
 
   function refresh() {
@@ -82,16 +89,42 @@ const SORT = (() => {
 
   let totalReward = 0, badCount = 0;
 
+  function renderHistory() {
+    const box = $('sortGens');
+    if (!box) return;
+    box.innerHTML = history.map((h, i) => `<button type="button" class="st${viewNo === i ? ' on' : ''}" data-step="${i}">${i + 1}</button>`).join('');
+    box.querySelectorAll('button[data-step]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const i = +el.dataset.step;
+        viewNo = i;
+        const snap = history[i];
+        so.restore(snap.load, snap.n);
+        totalReward = snap.total;
+        $('sortReward').textContent = String(snap.total);
+        $('sortWhat').innerHTML = `<span class="big">回看第 ${snap.n} 个包裹</span>格口装载：${snap.load.map((v, b) => (b + 1) + '号' + v).join('、')}。` +
+          `<br><span class="mini">点「分一个」回到最新一步继续。</span>`;
+        drawBoard(); refresh(); renderHistory();
+      });
+    });
+  }
+
   function oneStep() {
-    const before = so.n;
+    if (viewNo != null) {
+      const last = history[history.length - 1];
+      so.restore(last.load, last.n);
+      totalReward = last.total;
+      $('sortReward').textContent = String(last.total);
+      viewNo = null;
+    }
     const res = so.step();
     if (res.r > 0) totalReward += 1; else { totalReward -= 1; badCount++; }
     $('sortReward').textContent = String(totalReward);
     $('sortWhat').innerHTML = `第 <b>${so.n}</b> 个包裹 → 格口 <b>${res.a + 1}</b>：${res.r > 0 ? '<span style="color:var(--ok)">装得下 +1</span>' : '<span style="color:var(--acc)">塞满了 −1</span>（这格清空重来）'}` +
       `<br><span class="mini">${so.isPeak() ? '⚡ 现在是高峰期：格口容量变小，策略得跟着变。' : '平峰：按现在的容量装。'}</span>`;
+    history.push({ load: so.load().slice(), n: so.n, total: totalReward, bad: badCount });
     drawBoard();
     refresh();
-    void before;
+    renderHistory();
   }
 
   function autoRun() {
@@ -109,10 +142,10 @@ const SORT = (() => {
 
   function reset() {
     so = makeSort();
-    totalReward = 0; badCount = 0;
+    totalReward = 0; badCount = 0; history = []; viewNo = null;
     $('sortReward').textContent = '0';
     $('sortWhat').innerHTML = '<span class="big">初始</span>3 个格口，每个能装 3 个包裹。高峰期容量会变小——点「分一个」开始。';
-    drawBoard(); refresh();
+    drawBoard(); refresh(); renderHistory();
   }
 
   $('sortStepBtn').addEventListener('click', () => { if (!busy) oneStep(); });

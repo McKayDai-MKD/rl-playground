@@ -16,6 +16,8 @@ const ROUTE = (() => {
   let what = '';
   let busy = false;
   let autoTimer = null;
+  let gens = [];       // 每代快照：{gen, perm, km, fit}
+  let viewNo = null;   // 回看第几代
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -130,19 +132,44 @@ const ROUTE = (() => {
   function reset() {
     ga = makeGaRoute();
     pop = Array.from({ length: 12 }, () => ga.randomChromosome());
-    gen = 0; busy = false;
+    gen = 0; busy = false; gens = []; viewNo = null;
     what = '<span class="big">初始路线</span>12 条随机访问顺序，货车里的货跟着顺序倒着装——先送的靠车门，最后送的放最里面。<br>' +
       '<span class="mini">左上是地图（连线是路线，客户下方是第几个到）；右边是车厢装载（从左到右：车头→车门）。</span><br>点「下一代」看路线怎么被越改越顺。';
     drawBoard(pop[bestOf(pop).i], { ev: bestOf(pop).ev });
+    renderGens();
     refresh();
   }
 
+  function renderGens() {
+    const box = $('routeGens');
+    if (!box) return;
+    box.innerHTML = gens.map((g2, i) => `<button type="button" class="st${viewNo === i ? ' on' : ''}" data-gen="${i}">${g2.gen}</button>`).join('');
+    box.querySelectorAll('button[data-gen]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const i = +el.dataset.gen;
+        viewNo = i;
+        const snap = gens[i];
+        what = `<span class="big">第 ${snap.gen} 代（回看）</span>里程 <b>${snap.km.toFixed(0)}km</b>，适应度 <b>${snap.fit.toFixed(0)}</b>。` +
+          `<br><span class="mini">点「下一代」回到最新一代继续演化。</span>`;
+        drawBoard(snap.perm, { ev: ga.evaluate(snap.perm) });
+        renderGens(); refresh();
+      });
+    });
+  }
+
   function stepOnce() {
+    if (viewNo != null) {
+      // 从回看态回到最新代
+      const last = gens[gens.length - 1];
+      pop = last.pop.slice(); gen = last.gen; viewNo = null;
+    }
     const b0 = bestOf(pop);
     const r2 = gaRouteNext(pop, ga);
     pop = r2.next; gen++;
     const evNew = r2.evals[r2.stats.bestIdx];
+    gens.push({ gen, perm: pop[r2.stats.bestIdx], pop: pop.slice(), km: evNew.km, fit: r2.stats.best });
     drawBoard(pop[r2.stats.bestIdx], { ev: evNew });
+    renderGens();
     const improved = r2.stats.best > b0.ev.fit + 1e-9;
     what = `<span class="big">第 ${gen} 代</span>路线顺序换成新的了。里程 <b>${evNew.km.toFixed(0)}km</b>，适应度 <b>${r2.stats.best.toFixed(0)}</b>（上一代 ${b0.ev.fit.toFixed(0)}）。` +
       (improved ? '<br><span class="mini">变好了：路线更短，或者装载更合规矩。</span>' : '<br><span class="mini">这代没变好，再试一代。</span>');
