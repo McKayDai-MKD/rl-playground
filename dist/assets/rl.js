@@ -152,6 +152,8 @@ const G = (() => {
     lastSummary: null,
     pulse: null,
     anim: 0,
+    stepLog: [],          // [{no, eq, state, total, done}] 每一步的快照，点步号回看
+    viewNo: null,         // 当前回看的是第几步（null = 看最新/实时）
   };
 
   const ROLE_PULSE = {
@@ -315,6 +317,18 @@ const G = (() => {
     const [rr, cc] = grid.cell(c.s2);
     if (grid.isGoal(rr, cc) || grid.isTrap(rr, cc)) S.done = true;
     if (S.done) setTimeout(recordWalkIfDone, 30);
+
+    // 每一步都存一份快照：之后点「步 N」就能原样重播那一拍的画面和文字
+    S.stepLog.push({
+      no: S.moves,
+      eq: S.eq,
+      state: S.state,
+      total: S.total,
+      done: S.done,
+      mode: S.mode,
+      qsnap: q.slice(),   // 当时的整张表 —— 回看时看到的是"那时的它"
+    });
+    renderSteps();
     return true;
   }
 
@@ -599,12 +613,72 @@ const G = (() => {
       S.lastSummary = { no: S.walkNo - 1, won: isGoalState(S.state), ret: S.total, steps: S.moves };
     }
     S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
+    S.stepLog = []; S.viewNo = null;
     $('gTrace').innerHTML = '';
+    renderSteps();
     renderWalkLog();
     renderStepper();
   }
 
+  /* ---------- 步骤时间线：点步号回看那一拍 ---------- */
+  function renderSteps() {
+    const box = $('gSteps');
+    if (!box) return;
+    if (!S.stepLog.length) { box.innerHTML = ''; return; }
+    box.innerHTML = S.stepLog.map((st) => {
+      const on = S.viewNo === st.no ? ' on' : '';
+      const bad = st.done && !isGoalState(st.state);
+      const good = st.done && isGoalState(st.state);
+      const cls = bad ? 'bad' : good ? 'good' : '';
+      const mark = bad ? '✗' : good ? '✓' : '';
+      return `<button type="button" class="st${on}" data-step="${st.no}" title="第 ${st.no} 步，点一下回看">` +
+        `<b>${st.no}</b>${mark ? ` <span class="${cls}">${mark}</span>` : ''}</button>`;
+    }).join('');
+    box.querySelectorAll('button[data-step]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        reviewStep(+el.dataset.step);
+      });
+    });
+  }
+
+  // 回到第 N 步：把当时的状态/表/文案整份还原，再把它那一拍重新播一遍
+  function reviewStep(no) {
+    const snap = S.stepLog.find((x) => x.no === no);
+    if (!snap) return;
+    if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; }
+    cancelAnimationFrame(S.anim);
+    S.viewNo = no;
+    S.mode = snap.mode;
+    S.state = snap.state;
+    S.moves = snap.no;
+    S.total = snap.total;
+    S.done = snap.done;
+    S.eq = snap.eq;
+    S.trail = S.stepLog.slice(0, no).map((x) => x.state);
+    // 用当时的表展示（不是现在的表）
+    if (snap.qsnap) q.set(snap.qsnap);
+    renderSteps();
+    renderStepper();
+    playBeats();
+  }
+
+  // 回看一个早期步骤之后想继续走：把整份状态还原回"最新那一步"
+  // （只把 q 换回去不行——位置/步数/总分还停在回看的那一步，会从中间接着走）
+  function backToLive() {
+    if (S.viewNo == null) return;
+    const last = S.stepLog[S.stepLog.length - 1];
+    if (last) {
+      S.state = last.state; S.moves = last.no; S.total = last.total;
+      S.done = last.done; S.eq = last.eq;
+      if (last.qsnap) q.set(last.qsnap);
+      S.trail = S.stepLog.map((x) => x.state);
+    }
+    S.viewNo = null;
+  }
+
   function autoRun() {
+    if (S.viewNo != null) backToLive();
     if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; return; }
     $('gAuto').textContent = '暂停';
     const tick = () => {
@@ -624,6 +698,8 @@ const G = (() => {
     S.mode = m;
     S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
     S.lastSummary = null; S.bestPath = null;
+    S.stepLog = []; S.viewNo = null;
+    renderSteps();
     renderStepper();
     drawStepperBase();
   }
@@ -728,6 +804,9 @@ const G = (() => {
   function resetBulk() {
     q.fill(0); episodes = 0; history = [];
     trained = false;
+    // 清空重来：回看状态和步表也一起作废
+    S.viewNo = null; S.stepLog = [];
+    renderSteps();
     const b = $('gTabRun'); if (b) { b.disabled = true; b.title = '先训练出一张表，再回来回放'; }
     drawGrowBoard(); drawChart(); refreshStats();
     if (S.mode === 'run') setMode('train');
@@ -735,6 +814,7 @@ const G = (() => {
 
   // wire
   $('gNext').addEventListener('click', () => {
+    if (S.viewNo != null) backToLive();
     if (S.done) { newRun(); renderStepper(); return; }
     if (stepOnce()) { renderStepper(); playBeats(); }
   });
@@ -744,7 +824,7 @@ const G = (() => {
     if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); }
   });
   $('gAuto').addEventListener('click', autoRun);
-  $('gNew').addEventListener('click', () => { if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; } newRun(); });
+  $('gNew').addEventListener('click', () => { if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; } backToLive(); newRun(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) { if (stepOnce()) { renderStepper(); playBeats(); } }
   });

@@ -173,6 +173,18 @@ details.next[open] summary::before{content:"− "}
 details.next .nextbody{padding-top:8px;font-size:12.5px;color:var(--text-2);line-height:1.6}
 details.next .nextbody b{color:var(--text)}
 .stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
+/* 步骤时间线：每走一步留一个可点的小方块，点回去重看那一拍 */
+.steplist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:0}
+.steplist:empty{display:none}
+.steplist .st{font:inherit;font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:5px;
+  border:1px solid var(--line);background:transparent;color:var(--text-3);cursor:pointer;line-height:1.2}
+.steplist .st:hover{border-color:var(--line-2);color:var(--text-2)}
+.steplist .st.on{border-color:var(--acc);color:var(--acc-2);background:rgba(255,90,60,.10)}
+.steplist .st b{font-weight:600}
+.steplist .st .bad{color:var(--acc-2)}
+.steplist .st .good{color:var(--ok)}
+.steplist .sep{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+
 /* 每趟的记录：第1趟踩陷阱 / 第2趟绕开 / 第3趟到终点 */
 .walklog{display:flex;flex-direction:column;gap:6px}
 .walklog:empty{display:none}
@@ -446,6 +458,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn" id="gNew">开始新一趟</button>
           <span class="kbd">或按 → 键</span>
         </div>
+        <div class="steplist" id="gSteps" aria-label="每一步的记录，点一下回看"></div>
         <div class="walklog" id="gWalkLog" aria-live="polite"></div>
         <details class="next" id="gNextTip">
           <summary>单步做完，然后呢？</summary>
