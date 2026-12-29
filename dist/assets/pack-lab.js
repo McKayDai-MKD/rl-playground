@@ -1,4 +1,4 @@
-import { makeGaPack, gaPackNext, gaPackNextMemetic } from './sims.js';
+import { makeGaPack, gaPackNext, gaPackNextMemetic, packLocalSearch } from './sims.js';
 import { $, COL, FONT, FX } from './rl-core.js';
 
 /* ================================================================= 09 GA·车厢配板 ==
@@ -102,6 +102,9 @@ const PACK = (() => {
 
     // 每个位子 + 托盘（块大一点，4 列布局：8 位板时左右各 4 列）
     const sbw = 58, sbh = 46;
+    // 滑动：o.slide = { to: 目标排列, t: 0..1 } —— 每个托盘从「当前位」滑到「目标位」
+    const slideTo = (o.slide && o.slide.to) || null;
+    const slideT = o.slide ? (o.slide.t != null ? o.slide.t : 1) : 1;
     for (let s = 0; s < g.n; s++) {
       const c = g.centers[s];
       const pi = p[s];
@@ -109,7 +112,24 @@ const PACK = (() => {
       const bad = ev.bad[s];
       const wrong = bad && (bad.heavyUp || bad.order);
       const hot = o.hotSlots && o.hotSlots.includes(s);
-      const pop = o.pop != null ? 0.55 + 0.45 * o.pop : 1;
+      let pop = o.pop != null ? 0.55 + 0.45 * o.pop : 1;
+      // 错峰：o.stagger = { t: 0..1, n: 位子数 } —— 第 s 个位子晚 t 一点亮
+      if (o.stagger) {
+        const local = Math.max(0, Math.min(1, (o.stagger.t - s / (o.stagger.n || g.n) * 0.6) / 0.4));
+        pop = 0.35 + 0.65 * easeOut(local);
+      }
+      // 滑动：如果这个托盘要换位子，算它当前插值坐标（位子中心之间线性插值）
+      let cx = c.cx, cy = c.cy;
+      let sliding = false;
+      if (slideTo) {
+        const targetSlot = slideTo.indexOf(pi);
+        if (targetSlot >= 0 && targetSlot !== s) {
+          const tc = g.centers[targetSlot];
+          cx = c.cx + (tc.cx - c.cx) * slideT;
+          cy = c.cy + (tc.cy - c.cy) * slideT;
+          sliding = true;
+        }
+      }
 
       // 位子底框
       ctx.fillStyle = 'rgba(255,255,255,.03)';
@@ -121,54 +141,66 @@ const PACK = (() => {
 
       // 托盘块（按重量上色：越重越亮）
       const t = Math.min(1, pa.kg / 800);
+      // 滑动中：给移动的托盘加一点「厚度」（阴影）与缩放，让人看清它在动
+      if (sliding) {
+        ctx.fillStyle = 'rgba(0,0,0,.35)';
+        ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 2, cy - sbh / 2 + 3, sbw - 6, sbh - 6, 4); ctx.fill();
+      }
       ctx.fillStyle = `rgba(255,90,60,${0.10 + 0.30 * t * pop})`;
-      ctx.beginPath(); ctx.roundRect(bx + 3, by + 3, sbw - 6, sbh - 6, 4); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 3, cy - sbh / 2 + 3, sbw - 6, sbh - 6, 4); ctx.fill();
       ctx.strokeStyle = STOP_COLOR[pa.stop]; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(bx + 3, by + 3, sbw - 6, sbh - 6, 4); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 3, cy - sbh / 2 + 3, sbw - 6, sbh - 6, 4); ctx.stroke();
 
       // 托盘号 + 重量（右上角小徽标是卸货点）
       ctx.fillStyle = COL.text; ctx.font = 'bold 13px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(pi + 1), c.cx - 4, c.cy - 7);
+      ctx.fillText(String(pi + 1), cx - 4, cy - 7);
       ctx.font = '9px ui-monospace,Menlo,monospace';
       ctx.fillStyle = COL.text2;
-      ctx.fillText(pa.kg + 'kg', c.cx, c.cy + 8);
+      ctx.fillText(pa.kg + 'kg', cx, cy + 8);
       // 右上角徽标：卸货点（数字）
       ctx.fillStyle = STOP_COLOR[pa.stop];
       ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.fillText('卸' + pa.stop, bx + sbw - 5, by + 4);
+      ctx.fillText('卸' + pa.stop, cx - sbw / 2 + sbw - 5, cy - sbh / 2 + 4);
 
       // 违规标记
       if (wrong) {
         ctx.fillStyle = COL.acc; ctx.font = 'bold 11px ui-monospace,Menlo,monospace';
         ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-        ctx.fillText(bad.heavyUp ? '压' : '序', bx + sbw - 2, by + 1);
+        ctx.fillText(bad.heavyUp ? '压' : '序', cx - sbw / 2 + sbw - 2, cy - sbh / 2 + 1);
       }
 
       // 交叉高亮：这一拍刚换过托盘的位子，用橙色粗框闪一下
       if (o.crossSlots && o.crossSlots.includes(s)) {
         ctx.strokeStyle = COL.warn; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, sbw + 4, sbh + 4, 8); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(cx - sbw / 2 - 2, cy - sbh / 2 - 2, sbw + 4, sbh + 4, 8); ctx.stroke();
       }
     }
 
-    // 偏载条（底部）：左/右总重
+    // 偏载条（底部）：左/右总重（支持缓动：o.sideTween 是显示用的左/右值）
     const barY = h - 30, barX = g.boxX, barW = g.boxW;
     const maxSide = 2000;
-    const lw = Math.min(1, ev.left / maxSide) * barW * 0.46;
-    const rw = Math.min(1, ev.right / maxSide) * barW * 0.46;
+    const sl = o.sideTween ? o.sideTween.left : ev.left;
+    const sr = o.sideTween ? o.sideTween.right : ev.right;
+    const lw = Math.min(1, sl / maxSide) * barW * 0.46;
+    const rw = Math.min(1, sr / maxSide) * barW * 0.46;
     ctx.fillStyle = COL.blue; ctx.fillRect(barX, barY, lw, 8);
     ctx.fillStyle = COL.warn; ctx.fillRect(barX + barW - rw, barY, rw, 8);
+    if (o.hotBar) {
+      // 缓动中的高亮描边
+      ctx.strokeStyle = COL.acc2; ctx.lineWidth = 1; ctx.strokeRect(barX - 1, barY - 1, lw + 2, 10);
+      ctx.strokeRect(barX + barW - rw - 1, barY - 1, rw + 2, 10);
+    }
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText('左 ' + ev.left + 'kg', barX, barY + 22);
+    ctx.fillText('左 ' + Math.round(sl) + 'kg', barX, barY + 22);
     ctx.textAlign = 'right';
-    ctx.fillText('右 ' + ev.right + 'kg', barX + barW, barY + 22);
+    ctx.fillText('右 ' + Math.round(sr) + 'kg', barX + barW, barY + 22);
     ctx.textAlign = 'center';
-    const diff = ev.load.diff;
+    const diff = o.sideTween ? Math.abs(sl - sr) : ev.load.diff;
     ctx.fillStyle = diff > 300 ? COL.acc : COL.text3;
-    ctx.fillText('偏载 ' + diff + 'kg', barX + barW / 2, barY + 22);
+    ctx.fillText('偏载 ' + Math.round(diff) + 'kg', barX + barW / 2, barY + 22);
 
     // 底部读数：把扣分拆开，让人能自己验算（100 − 偏载扣 − 违规扣 = 适应度）
     ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace';
@@ -214,9 +246,62 @@ const PACK = (() => {
         }
       }
     }
+
+    // 达标徽章（满分/接近满分时）——整张车厢亮一下
+    if (o.done && o.done > 0) {
+      // 外发光
+      const glow = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.6);
+      glow.addColorStop(0, `rgba(53,208,127,${0.10 * o.done})`);
+      glow.addColorStop(1, 'rgba(53,208,127,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+      // 徽章
+      const bw = 96, bh = 26, bx2 = w / 2 - bw / 2, by2 = 6;
+      ctx.fillStyle = 'rgba(53,208,127,.92)';
+      ctx.beginPath(); ctx.roundRect(bx2, by2, bw, bh, 13); ctx.fill();
+      ctx.fillStyle = '#06210f'; ctx.font = 'bold 12px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✓ 达标 100 分', w / 2, by2 + bh / 2 + 1);
+    }
+
+    // 最佳方案「光晕」：o.bestGlow 0..1 时，给当前最优方案的位子描一圈柔光
+    if (o.bestGlow) {
+      for (let s = 0; s < g.n; s++) {
+        const c = g.centers[s];
+        const grd = ctx.createRadialGradient(c.cx, c.cy, 4, c.cx, c.cy, 44);
+        grd.addColorStop(0, `rgba(255,176,46,${0.18 * o.bestGlow})`);
+        grd.addColorStop(1, 'rgba(255,176,46,0)');
+        ctx.fillStyle = grd;
+        ctx.beginPath(); ctx.arc(c.cx, c.cy, 44, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 爬山轨迹（局部搜索）：o.climb = { perm, pair:[i,j], t } —— 从「当前位」到「改进位」画一条绿色弧线
+    if (o.climb && o.climb.pair) {
+      const [i, j] = o.climb.pair;
+      const ci = g.centers[i], cj = g.centers[j];
+      if (ci && cj) {
+        ctx.save();
+        ctx.strokeStyle = COL.ok; ctx.lineWidth = 2; ctx.globalAlpha = 0.9 * (o.climb.t != null ? o.climb.t : 1);
+        ctx.beginPath();
+        ctx.moveTo(ci.cx, ci.cy);
+        // 二次贝塞尔：中点向上拱，像「爬山」一样
+        const mx = (ci.cx + cj.cx) / 2, my = (ci.cy + cj.cy) / 2 - 34;
+        ctx.quadraticCurveTo(mx, my, cj.cx, cj.cy);
+        ctx.stroke();
+        // 箭头在 cj 端
+        const ang = Math.atan2(cj.cy - my, cj.cx - mx);
+        ctx.beginPath(); ctx.moveTo(cj.cx, cj.cy);
+        ctx.lineTo(cj.cx - 8 * Math.cos(ang - 0.4), cj.cy - 8 * Math.sin(ang - 0.4));
+        ctx.moveTo(cj.cx, cj.cy);
+        ctx.lineTo(cj.cx - 8 * Math.cos(ang + 0.4), cj.cy - 8 * Math.sin(ang + 0.4));
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
 
   /* ---------- 曲线 ---------- */
+  let chartDrop = 1;   // 0..1：最新那个点「落下」的进度（1 = 已落到位）
   function drawChart() {
     const [w, h] = sizeCanvas(chart);
     cctx.clearRect(0, 0, w, h);
@@ -237,17 +322,43 @@ const PACK = (() => {
     snapshots.forEach((s, i) => cctx[i ? 'lineTo' : 'moveTo'](x(i), yv(s.best)));
     cctx.stroke();
     const last = snapshots[snapshots.length - 1];
-    cctx.fillStyle = COL.acc2; cctx.beginPath(); cctx.arc(x(n - 1), yv(last.best), 3, 0, Math.PI * 2); cctx.fill();
+    // 新点落下：从上方 30px 落到最终位置
+    const ly = yv(last.best) - (1 - chartDrop) * 30;
+    cctx.fillStyle = COL.acc2; cctx.beginPath(); cctx.arc(x(n - 1), ly, 3, 0, Math.PI * 2); cctx.fill();
+    // 落下的光圈
+    if (chartDrop < 1) { cctx.strokeStyle = 'rgba(255,131,104,.7)'; cctx.lineWidth = 1.5; cctx.beginPath(); cctx.arc(x(n - 1), ly, 3 + (1 - chartDrop) * 8, 0, Math.PI * 2); cctx.stroke(); }
     cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left'; cctx.textBaseline = 'alphabetic';
     cctx.fillText('—最好  —平均', pad, 14);
     cctx.textAlign = 'right'; cctx.fillText('第 ' + (n - 1) + ' 代', w - pad, 14);
   }
 
-  function refresh() {
+  // 数字滚动：从 from 滚到 to（ms 毫秒），用 rAF 缓动
+  function countTo(el, from, to, ms, decimals) {
+    if (!el) return;
+    const dec = decimals != null ? decimals : 1;
+    const t0 = performance.now();
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - t0) / ms);
+      const e = 1 - Math.pow(1 - t, 3);
+      el.textContent = (from + (to - from) * e).toFixed(dec);
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  let lastBestShown = null, lastMeanShown = null;
+
+  function refresh(animate) {
     const b = bestOf(pop);
     $('packGen').textContent = String(gen);
-    $('packBest').textContent = b.ev.fit.toFixed(1);
-    $('packMean').textContent = meanOf(pop).toFixed(1);
+    if (animate && lastBestShown != null) {
+      countTo($('packBest'), lastBestShown, b.ev.fit, 500);
+      countTo($('packMean'), lastMeanShown, meanOf(pop), 500);
+    } else {
+      $('packBest').textContent = b.ev.fit.toFixed(1);
+      $('packMean').textContent = meanOf(pop).toFixed(1);
+    }
+    lastBestShown = b.ev.fit; lastMeanShown = meanOf(pop);
     $('packWhat').innerHTML = what;
     drawChart();
   }
@@ -307,14 +418,24 @@ const PACK = (() => {
     // ① 评价
     what = `<span class="big">第 ${gen + 1} 代</span><b>① 评价</b>：每个方案各自摆一遍车厢，逐位算「压错 / 序错 / 偏载」。` +
       `<br><span class="mini">当前最好：适应度 ${b0.ev.fit.toFixed(1)}（序错 ${b0.ev.orderBad}、重错 ${b0.ev.heavyUp}、偏载 ${b0.ev.load.diff}kg）</span>`;
-    refresh();
-    await raf(900, (t) => drawBoard(before[b0.i], { ev: b0.ev, pop: easeOut(t) }));
+    refresh(true);
+    // 偏载条缓动：从「上一次显示的左/右」缓到本代最好的左/右
+    const fromLeft = (before[b0.i] ? g2 => 0 : null);
+    await raf(900, (t) => {
+      const e = easeOut(t);
+      // 条的左右值：从 0 缓入到目标（第一次显示时从 0 生长出来）
+      const side = { left: b0.ev.left * e, right: b0.ev.right * e };
+      drawBoard(before[b0.i], { ev: b0.ev, pop: e, sideTween: side, hotBar: t < 1 });
+    });
     if (myEpoch !== epoch) { busy = false; return; }
 
-    // ② 选择：把最好的两条提出来
+    // ② 选择：把最好的两条提出来（最佳方案发光）
     what = `<b>② 选择</b>：适应度最高的两条当父母（锦标赛：随机挑两条，留更好的）。`;
     refresh();
-    await raf(700, (t) => drawBoard(before[b0.i], { ev: b0.ev, pop: 1 - 0.5 * easeOut(t) }));
+    await raf(800, (t) => {
+      const e = easeOut(t);
+      drawBoard(before[b0.i], { ev: b0.ev, pop: 1, bestGlow: 0.5 + 0.5 * Math.sin(e * Math.PI) });
+    });
     if (myEpoch !== epoch) { busy = false; return; }
 
     // ③ 交叉：交换几个位子上的托盘（同时指出「哪两位换了」）
@@ -333,7 +454,12 @@ const PACK = (() => {
       ? `把 <b>位${swappedPair[0] + 1}</b> 和 <b>位${swappedPair[1] + 1}</b> 上的托盘互换——橙色框就是换了的两格（孩子还是 8 个托盘各一次，不会重复不会少）。`
       : '父母本来就不一样多了，这次没有可换的位子。');
     refresh();
-    await raf(800, (t) => drawBoard(child, { ev: g.evaluate(child), pop: 1, crossSlots: swappedPair }));
+    // 滑动动画：从 p1 的托盘位置，滑到 child 的托盘位置（缓出 + 轻微过冲）
+    const crossEv = g.evaluate(child);
+    await raf(900, (t) => {
+      const e = easeOut(t);
+      drawBoard(p1, { ev: crossEv, pop: 1, crossSlots: swappedPair, slide: { to: child, t: e } });
+    });
     if (myEpoch !== epoch) { busy = false; return; }
 
     // ④ 变异：随机对调
@@ -347,8 +473,29 @@ const PACK = (() => {
     what = `<b>④ 变异</b>：` + (mutPair.length ? `随机对调 <b>位${mutPair[0] + 1}</b> 和 <b>位${mutPair[1] + 1}</b> 上的托盘` : '这次没有变异') +
       '——防止卡在同一个答案。';
     refresh();
-    await raf(600, (t) => drawBoard(mutChild, { ev: g.evaluate(mutChild), pop: 1, crossSlots: mutPair }));
+    // 变异也该滑：从 child 滑到 mutChild
+    const mutEv = g.evaluate(mutChild);
+    await raf(700, (t) => {
+      const e = easeOut(t);
+      drawBoard(child, { ev: mutEv, pop: 1, crossSlots: mutPair, slide: { to: mutChild, t: e } });
+    });
     if (myEpoch !== epoch) { busy = false; return; }
+
+    // ④.5 局部搜索（混合）：打开时，展示「爬山」——从孩子对调两个位子找到更好解
+    if (localSearch) {
+      const ls = packLocalSearch(g, mutChild);
+      if (ls.trace.length) {
+        const steps = Math.min(4, ls.trace.length);
+        for (let k = 0; k < steps; k++) {
+          const tr = ls.trace[k];
+          const prev = k === 0 ? mutChild : ls.trace[k - 1].perm;
+          what = `<b>④.5 爬山</b>：对调 <b>位${tr.pair[0] + 1}</b> 和 <b>位${tr.pair[1] + 1}</b>，适应度 → <b>${tr.fit.toFixed(1)}</b>（变好了就留下，这是局部搜索）`;
+          refresh();
+          await raf(450, (t) => drawBoard(prev, { ev: g.evaluate(prev), pop: 1, climb: { pair: tr.pair, t: easeOut(t) } }));
+          if (myEpoch !== epoch) { busy = false; return; }
+        }
+      }
+    }
 
     // ⑤ 下一代
     pop = r2.next; gen++;
@@ -357,10 +504,23 @@ const PACK = (() => {
     what = improved
       ? `<b>⑤ 下一代</b>：新种群。适应度从 <b>${b0.ev.fit.toFixed(1)}</b> → <b>${r2.stats.best.toFixed(1)}</b> 变好了！`
       : `<b>⑤ 下一代</b>：新种群。适应度 <b>${r2.stats.best.toFixed(1)}</b>（上一代 ${b0.ev.fit.toFixed(1)}）。`;
-    refresh();
-    await raf(700, (t) => drawBoard(newBest, { ev: evNew, pop: 0.4 + 0.6 * easeOut(t) }));
+    chartDrop = 0;
+    refresh(true);
+    // 新种群：错峰淡入（从左到右，每个位子晚一点亮），曲线点落下
+    await raf(900, (t) => {
+      chartDrop = easeOut(t);
+      drawBoard(newBest, { ev: evNew, pop: 0.4 + 0.6 * easeOut(t), stagger: { t, n: g.n }, bestGlow: improved ? 0.6 * (1 - t) : 0 });
+      drawChart();
+    });
     if (myEpoch !== epoch) { busy = false; return; }
-    drawBoard(newBest, { ev: evNew });
+    chartDrop = 1;
+    const isDone = r2.stats.best >= 99.5;
+    // 达标：整张车厢亮一下 + 徽章
+    if (isDone) {
+      await raf(900, (t) => drawBoard(newBest, { ev: evNew, done: Math.sin(Math.min(1, t * 1.4) * Math.PI) }));
+    }
+    drawBoard(newBest, { ev: evNew, done: isDone ? 1 : 0 });
+    drawChart();
     renderGens();
     busy = false;
   }

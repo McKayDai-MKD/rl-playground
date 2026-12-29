@@ -810,6 +810,7 @@ export function packLocalSearch(ga, perm) {
   let best = ga.evaluate(cur).fit;
   let tries = 0;
   let improved = true;
+  const trace = [];   // 每次改进记录：{perm: 改进后的排列, fit, pair:[i,j]}（爬山轨迹）
   while (improved) {
     improved = false;
     for (let i = 0; i < cur.length; i++) {
@@ -817,11 +818,14 @@ export function packLocalSearch(ga, perm) {
         const t = cur[i]; cur[i] = cur[j]; cur[j] = t;
         const f = ga.evaluate(cur).fit;
         tries++;
-        if (f > best + 1e-9) { best = f; improved = true; } else { cur[j] = cur[i]; cur[i] = t; }
+        if (f > best + 1e-9) {
+          best = f; improved = true;
+          trace.push({ perm: cur.slice(), fit: best, pair: [i, j] });
+        } else { cur[j] = cur[i]; cur[i] = t; }
       }
     }
   }
-  return { perm: cur, fit: best, tries };
+  return { perm: cur, fit: best, tries, trace };
 }
 
 /* GA + 局部搜索（Memetic）：对种群每个个体，先做一次爬山再进下一代。 */
