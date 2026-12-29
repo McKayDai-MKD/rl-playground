@@ -41,6 +41,16 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
 .hdr nav a{color:var(--text-2)}
 .hdr nav a.on{color:var(--acc)}
+.mode{font:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;background:transparent;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap;margin-right:14px}
+.mode:hover{border-color:var(--acc);color:var(--acc-2)}
+.mode.on{border-color:var(--acc);color:var(--acc)}
+body:not(.show-math) .math{display:none}
+body.show-math .math{display:block;margin:10px 0 4px;border-left:2px solid var(--line-2);padding-left:12px}
+.math .mx{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--text-2)}
+.math .mx span{display:block}
+.math .mx b{color:var(--text)}
+.sym{display:none}
+body.show-math .sym{display:inline}
 .pagehead{padding:48px 0 26px}
 .pagehead .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
 .pagehead h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
@@ -82,6 +92,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 <div class="wrap">
   <header class="hdr">
     <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
       <a href="/wiki/" class="on">知识库</a>
@@ -94,6 +105,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
     <span class="kicker">知识库 · 16 个概念</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
     <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 16 个最常卡人的概念逐个说清——12 个经典、4 个 2023 年以后的新词——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
+    <p style="font-size:13px;color:var(--text-3)">每条都先给一句话人话，公式放在需要时再展开。看不懂符号也不影响读。</p>
   </section>
 
   <section class="sec" id="toplevel">
@@ -229,6 +241,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <div class="nh"><span class="no">13</span><h3>DPO：把 RLHF 压成一步监督学习</h3><span class="tag">2023</span></div>
       <p>RLHF 要训奖励模型、要做在线采样、要跑 PPO——太重。DPO 的洞察：<b>偏好对（好回答 / 差回答）本身就带着「怎么改」的信息</b>，可以直接写进损失函数，一步监督学习搞定。</p>
       <p>代价也清楚：它只能在已有数据的分布内调整，<b>不会自己探索</b>——正确答案从没出现在数据里，它就学不出来。所以需要「自己发现更好路径」的任务（数学、代码、智能体轨迹）最后都走回了在线 RL。</p>
+      <details class="math"><summary class="mx"><b>数学版</b>：DPO 的损失长什么样</summary><div class="mx"><span>L = −log σ( β · [ log(π(y_w)/π_ref(y_w)) − log(π(y_l)/π_ref(y_l)) ] )</span><span>y_w = 更好的回答，y_l = 更差的回答；只是把「谁更好」写进了一个 softmax 里</span></div></details>
       <p><a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（DPOTrainer）</a></p>
     </article>
 
@@ -237,6 +250,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
       <p>PPO 要维护一个价值网络（critic）来当「基线」。GRPO 的替代方案很糙但很省：<b>同一道题采样一组答案，用组内相对得分当优势</b>——这组里比平均好就加分，差就减分，不需要 critic。</p>
       <span class="fml">优势 A = (该条得分 − 组均值) ÷ 组标准差　　→ 组全对或全错时，优势全为 0，这批样本白采</span>
       <p>后面 DAPO（动态采样、clip-higher）就是来补这些洞的。DeepSeek-R1、Qwen 等开源推理模型基本都是这条线。</p>
+      <details class="math"><summary class="mx"><b>数学版</b>：优势的两种算法</summary><div class="mx"><span>GRPO：A_i = (r_i − mean(r)) / std(r)</span><span>PPO：A = Q(s,a) − V(s)　（要一个会「打分」的批评家）</span></div></details>
       <p><a class="lablink" href="/#grpolab">去实验 06 亲手拖一下</a>　<a class="lablink" href="https://github.com/huggingface/trl" target="_blank" rel="noopener">GitHub · TRL（GRPOTrainer）</a></p>
     </article>
 

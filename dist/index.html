@@ -38,15 +38,31 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .mono{font-family:var(--mono);font-size:.78em;letter-spacing:.06em;text-transform:uppercase}
 
 /* header */
-.hdr{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 20px;border-bottom:1px solid var(--line)}
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:26px 0 20px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
 .brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
 .brand i{color:var(--acc);font-style:normal}
 .hdr .meta{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
-.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap;margin-left:18px}
 .hdr nav a{color:var(--text-2)}
 .hdr nav a.on{color:var(--acc)}
-.hdr .tag{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-left:auto;margin-right:22px}
-@media(max-width:680px){.hdr .tag{display:none}}
+.hdr .tag{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-left:auto}
+@media(max-width:900px){.hdr .tag{display:none}}
+/* mode switch: "everyday words" (default) vs "math on" */
+.mode{font:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  background:transparent;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.mode:hover{border-color:var(--acc);color:var(--acc-2)}
+.mode.on{border-color:var(--acc);color:var(--acc)}
+body:not(.show-math) .math{display:none}
+body.show-math .math{display:block;margin:10px 0 4px;border-left:2px solid var(--line-2);padding-left:12px}
+.math summary{cursor:pointer;list-style:none}
+.math summary::-webkit-details-marker{display:none}
+.math summary::before{content:"▸ ";color:var(--acc);font-family:var(--mono);font-size:10px}
+.math[open] summary::before{content:"▾ "}
+.math .mx{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--text-2);margin-top:6px}
+.math .mx span{display:block}
+.math .mx b{color:var(--text)}
+.sym{display:none}
+body.show-math .sym{display:inline}
 
 /* hero */
 .hero{padding:64px 0 40px}
@@ -56,6 +72,8 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .hero p{color:var(--text-2);font-size:19px;max-width:38em;margin:0 0 14px}
 .hero .tri{color:var(--text-3);font-size:14px;max-width:34em}
 .hero .tri b{color:var(--text-2);font-weight:600}
+.hero .nomath{margin-top:14px;font-size:14px;color:var(--text-2);border-left:2px solid var(--acc);padding-left:12px;max-width:44em}
+.hero .nomath b{color:var(--text)}
 
 .hero-cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
 .hero-cta .btn{font-size:14px;padding:10px 18px}
@@ -217,6 +235,7 @@ a.card:hover .cgo{opacity:1}
   <header class="hdr">
     <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
     <span class="tag">不用装环境 · 不联网 · 不上传</span>
+    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/" class="on">实验台</a>
       <a href="/wiki/">知识库</a>
@@ -230,6 +249,7 @@ a.card:hover .cgo{opacity:1}
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
     <p>因为中间少了一步：跑起来，看它学。六个实验，打开就能玩。</p>
     <p class="tri">六个实验直接在浏览器里跑：两个基础机制、两个日常应用、一个"表格法走到头"、一个 2026 前沿算法。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>想看点符号，右上角有个「数学符号」开关，随时开。</p>
     <div class="hero-cta">
       <a class="btn primary" href="#gridlab" style="text-decoration:none">从第一个实验开始 <span class="arr">↓</span></a>
       <span class="chips">
@@ -255,12 +275,18 @@ a.card:hover .cgo{opacity:1}
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
-      <p><b>① 它在学什么？</b>学一张表——每个格子里，往四个方向走各值多少分（这就是 Q 表）。一开始全是 0，什么都不知道。按「下一步」看它走一步、表改一格。</p>
-      <p><b>② 怎么更新？</b>先看这一脚实际得了多少分 r，再加上「下一格最好值 × γ」凑成目标值；然后把旧估计朝目标值挪一点（挪多少 = α）。</p>
+      <p><b>① 它在学什么？</b>学一张表——每个格子里，往四个方向走各值多少分。一开始全是 0，什么都不知道。按「下一步」看它走一步、表改一格。</p>
+      <p><b>② 怎么更新？</b>先看这一脚实际得了多少分，再加上「下一格最好的那个值 × 折扣」凑成目标值；然后把旧估计朝目标值挪一点。</p>
       <p><b>③ 怎么选下一步？</b>大概率挑当前值最高的方向（利用），小概率随机乱走（探索）。</p>
       </div>
-      <span class="fml">Q(s,a) ← Q(s,a) + α · <i>[ r + γ · max Q(s′,·) − Q(s,a) ]</i></span>
-      <p style="font-size:12px;color:var(--text-3)">r = 走这一步拿到的分　γ = 折扣　α = 学习率。棋盘上每个格子里那四个小数，就是这个公式算出来的四向数值（刚改过的那格会显示全部）。</p>
+      <details class="math" id="m1">
+        <summary class="mx"><b>数学版</b>：把上面三句话写成公式</summary>
+        <div class="mx">
+          <span>Q(s,a) ← Q(s,a) + α · [ r + γ · max Q(s′,·) − Q(s,a) ]</span>
+          <span>r = 这一步的得分　γ = 折扣　α = 学习率　Q = 这张表里一格的值</span>
+          <span>棋盘上每个格子的四个小数，就是 Q(s,a) 的四个值（刚改过的那格会显示全部）</span>
+        </div>
+      </details>
     </div>
 
     <div class="stepper" id="gStep">
@@ -291,7 +317,7 @@ a.card:hover .cgo{opacity:1}
 
     <details class="more" id="gMore">
       <summary>看完单步，再试「整轮训练」</summary>
-      <p class="sec-sub" style="margin-top:10px">单步走明白了，再让它连跑很多趟，看上面那张表怎么长成一张完整的地图。下面还挂着 α / γ / ε 三个旋钮，拖完再点「跑 100 回合」。</p>
+      <p class="sec-sub" style="margin-top:10px">单步走明白了，再让它连跑很多趟，看上面那张表怎么长成一张完整的地图。下面还挂着三个旋钮（学习率 / 折扣 / 探索），拖完再点「跑 100 回合」。</p>
     <div class="lab">
       <div class="lab-stage">
         <canvas id="gridBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，三个陷阱格"></canvas>
@@ -306,9 +332,9 @@ a.card:hover .cgo{opacity:1}
         <canvas id="gChart" class="chart" width="560" height="140" role="img" aria-label="每回合得分随训练的变化曲线"></canvas>
 
         <div class="ctl">
-          <div class="row"><label for="gAlpha">学习率 α</label><input id="gAlpha" type="range" min="0.02" max="1" step="0.02" value="0.2"><output id="gAlphaO">0.20</output></div>
-          <div class="row"><label for="gGam">折扣 γ</label><input id="gGam" type="range" min="0.5" max="1" step="0.01" value="0.95"><output id="gGamO">0.95</output></div>
-          <div class="row"><label for="gEps">探索 ε</label><input id="gEps" type="range" min="0.01" max="1" step="0.01" value="0.2"><output id="gEpsO">0.20</output></div>
+          <div class="row"><label for="gAlpha">学习率<span class="sym"> α</span></label><input id="gAlpha" type="range" min="0.02" max="1" step="0.02" value="0.2"><output id="gAlphaO">0.20</output></div>
+          <div class="row"><label for="gGam">折扣<span class="sym"> γ</span></label><input id="gGam" type="range" min="0.5" max="1" step="0.01" value="0.95"><output id="gGamO">0.95</output></div>
+          <div class="row"><label for="gEps">探索<span class="sym"> ε</span></label><input id="gEps" type="range" min="0.01" max="1" step="0.01" value="0.2"><output id="gEpsO">0.20</output></div>
           <p class="lab-note">这三个数就是 Q-learning 的全部旋钮。其余全是表格。</p>
           <div class="btns">
             <button class="btn primary" id="gRun">跑 100 回合</button>
@@ -318,9 +344,9 @@ a.card:hover .cgo{opacity:1}
             <summary>为什么我的代码跑不出结果？</summary>
             <div class="fixbody">
               <p>最常见的三个原因，都在你能改的这三个数里：</p>
-              <p><b>α 太大</b>（接近 1）→ 每步都推翻上一次，表永远在抖。<b>α 太小</b>（接近 0.02）→ 要跑几万回合才动。</p>
-              <p><b>ε 设成 0</b> → 它只会沿老路走，永远发现不了新路。设成 1 → 永远在瞎走。</p>
-              <p><b>γ 太小</b> → 它只看眼前一步，不会为了 10 步后的终点绕路。试着把 γ 拖到 0.5，看路径怎么变短。</p>
+              <p><b>学习率太大</b>（接近 1）→ 每步都推翻上一次，表永远在抖。<b>太小</b>（接近 0.02）→ 要跑几万回合才动。</p>
+              <p><b>探索设成 0</b> → 它只会沿老路走，永远发现不了新路。设成 1 → 永远在瞎走。</p>
+              <p><b>折扣太小</b> → 它只看眼前一步，不会为了 10 步后的终点绕路。试着把折扣拖到 0.5，看路径怎么变短。</p>
               <p>还有一类不是超参问题：免费教材里的 <code>gym 0.18.3</code> 在 2025 年的 Python 上装不上，<code>reset()/step()</code> 的返回值也变了（新库叫 <code>gymnasium</code>）。那不是你笨。</p>
             </div>
           </details>
@@ -341,9 +367,15 @@ a.card:hover .cgo{opacity:1}
       <div class="grid2">
       <p><b>① 它在学什么？</b>每台机器值多少分——不是猜的，是拉过之后用平均分估计出来的（拉的次数越多，估计越准）。</p>
       <p><b>② 怎么学？</b>哪台看起来好，就多拉几把；但也得留一点机会试别的，否则可能永远错过更好的那台。</p>
-      <p><b>③ 这就是「探索与利用」。</b>ε-greedy：以 ε 的概率随机试，否则挑当前平均分最高的。UCB：分数里加一项"没怎么拉过的机器优先"，靠不确定性选。</p>
+      <p><b>③ 这就是「探索与利用」。</b>两种做法：<b>ε-greedy</b>（以固定概率随便试一臂，否则挑当前平均分最高的）；<b>UCB</b>（给"没怎么拉过的机器"额外加分，靠不确定性来选）。</p>
       </div>
-      <span class="fml">ε-greedy：以概率 <i>ε</i> 随机试一臂，否则拉平均分最高的<br>UCB：平均分 + c · √( ln 总次数 ÷ 该臂次数 ) — 拉得少的臂会被加分</span>
+      <details class="math" id="m2">
+        <summary class="mx"><b>数学版</b>：两种策略各一行</summary>
+        <div class="mx">
+          <span>ε-greedy：以概率 ε 随机试一臂，否则拉当前平均分最高的</span>
+          <span>UCB：平均分 + c · √( ln 总次数 ÷ 该臂次数 )　拉得少的臂会被加分</span>
+        </div>
+      </details>
     </div>
 
     <div class="lab stack">
@@ -364,9 +396,9 @@ a.card:hover .cgo{opacity:1}
           <button data-algo="ucb">UCB</button>
         </div>
         <div class="ctl">
-          <div class="row"><label for="bEps">ε（ε-greedy 用）</label><input id="bEps" type="range" min="0" max="1" step="0.01" value="0.1"><output id="bEpsO">0.10</output></div>
+          <div class="row"><label for="bEps">随机试的概率<span class="sym"> ε</span></label><input id="bEps" type="range" min="0" max="1" step="0.01" value="0.1"><output id="bEpsO">0.10</output></div>
           <div class="row"><label for="bC">c（UCB 用）</label><input id="bC" type="range" min="0.1" max="3" step="0.1" value="1.0"><output id="bCO">1.0</output></div>
-          <p class="lab-note">把 ε 拉到 0，它会死磕第一个赢过的臂——这就是"利用"过头。</p>
+          <p class="lab-note">把「随机试的概率」拉到 0，它会死磕第一个赢过的臂——这就是"利用"过头。</p>
           <div class="btns">
             <button class="btn primary" id="bRun">拉 100 次</button>
             <button class="btn" id="bReset">换一副新机器</button>
@@ -394,7 +426,14 @@ a.card:hover .cgo{opacity:1}
       <p><b>② 怎么学？</b>跟实验 01 完全同一个公式，只是奖励换成当天的利润：卖得多就加分，货压着就扣分。</p>
       <p><b>③ 为什么要看两种奖励？</b>因为"什么叫利润"有两种写法：一种只管卖，一种连"货压着"也算钱。<b>奖励写错，它会学出一个「越卖越干净」的假聪明策略。</b></p>
       </div>
-      <span class="fml">奖励 = 当天卖货收入 − 货压着的成本　或　奖励 = 当天卖货收入（就是这样）</span>
+      <details class="math" id="m3">
+        <summary class="mx"><b>数学版</b>：奖励怎么写</summary>
+        <div class="mx">
+          <span>奖励 = 当天卖货收入 − 货压着的成本　（正常）</span>
+          <span>奖励 = 当天卖货收入　（写漏了成本）</span>
+          <span>Q(状态, 动作) ← Q + α · [ 当天奖励 + γ · max Q(下一状态, ·) − Q ]</span>
+        </div>
+      </details>
     </div>
 
     <div class="seg" id="pReward">
@@ -416,8 +455,8 @@ a.card:hover .cgo{opacity:1}
         </div>
         <canvas id="pChart" class="chart" width="560" height="160" role="img" aria-label="每轮总利润随训练的变化"></canvas>
         <div class="ctl">
-          <div class="row"><label for="pEps">探索 ε</label><input id="pEps" type="range" min="0.02" max="1" step="0.01" value="0.2"><output id="pEpsO">0.20</output></div>
-          <div class="row"><label for="pAlpha">学习率 α</label><input id="pAlpha" type="range" min="0.05" max="1" step="0.05" value="0.25"><output id="pAlphaO">0.25</output></div>
+          <div class="row"><label for="pEps">探索<span class="sym"> ε</span></label><input id="pEps" type="range" min="0.02" max="1" step="0.01" value="0.2"><output id="pEpsO">0.20</output></div>
+          <div class="row"><label for="pAlpha">学习率<span class="sym"> α</span></label><input id="pAlpha" type="range" min="0.05" max="1" step="0.05" value="0.25"><output id="pAlphaO">0.25</output></div>
           <div class="btns">
             <button class="btn primary" id="pRun">跑 200 轮（6000 天）</button>
             <button class="btn" id="pReset">清空重来</button>
@@ -441,7 +480,13 @@ a.card:hover .cgo{opacity:1}
       <p><b>② 奖励是什么？</b>体感温度越偏离 24° 扣分越多，再按当前档位扣电费。所以它要在"别热"和"别贵"之间找平衡。</p>
       <p><b>③ 笨的规则为什么不行？</b>阈值控制只有开/关——一到 27° 就开最大，体感一下掉到 20°，过冷又关掉，来回拉锯。学到的策略是<b>分档微调</b>：从没动过到低档，再到中档、高档，一步一步来。</p>
       </div>
-      <span class="fml">奖励 = −偏差 − 电费　　（偏差 = 体感离 24° 的距离，超过舒适区才算）</span>
+      <details class="math" id="m4">
+        <summary class="mx"><b>数学版</b>：奖励与状态</summary>
+        <div class="mx">
+          <span>奖励 = −偏差 − 电费　　（偏差 = 体感离 24° 的距离，超过舒适区才算）</span>
+          <span>状态 = 室温档 × 体感档，两个数都来自传感器</span>
+        </div>
+      </details>
     </div>
 
     <div class="lab stack">
@@ -458,7 +503,7 @@ a.card:hover .cgo{opacity:1}
         </div>
         <canvas id="fChart" class="chart" width="560" height="160" role="img" aria-label="每回合得分随训练的变化"></canvas>
         <div class="ctl">
-          <div class="row"><label for="fEps">探索 ε</label><input id="fEps" type="range" min="0.02" max="1" step="0.01" value="0.05"><output id="fEpsO">0.05</output></div>
+          <div class="row"><label for="fEps">探索<span class="sym"> ε</span></label><input id="fEps" type="range" min="0.02" max="1" step="0.01" value="0.05"><output id="fEpsO">0.05</output></div>
           <div class="row"><label for="fReal">仿真真实度</label><input id="fReal" type="range" min="0" max="1" step="0.1" value="0"><output id="fRealO">0.0</output></div>
           <p class="lab-note">把「仿真真实度」往右拖：<b>0</b> = 教科书里的完美世界；<b>1</b> = 传感器抖动 ±2°、风扇要 3 步才反应、偶尔有太阳晒进来。再跑一遍，看同一个策略变成什么样。</p>
           <div class="btns">
@@ -529,7 +574,13 @@ uint8_t pick_action(float temp, float feel) {
       <p><b>② 奖励是什么？</b>室温离目标 22° 越远扣分越多（<code>-|室温 − 22°|</code>，再加一点每步的固定成本）。所以它既要快，又不能过冲——过冲回来又得扣分。</p>
       <p><b>③ 跟前面有什么不同？</b>这里温度是连续的（不是格子），表只能按"温度档"来存，一档里所有温度被当成同一个状态。想再准，就得把表换成函数——这就是 DQN 的理由。</p>
       </div>
-      <span class="fml">Q(温度档, 动作) ← Q + α · <i>[ −|室温 − 22°| − 0.05 + γ · max Q(下一档, ·) − Q ]</i></span>
+      <details class="math" id="m5">
+        <summary class="mx"><b>数学版</b>：这一关的式子</summary>
+        <div class="mx">
+          <span>Q(温度档, 动作) ← Q + α · [ −|室温 − 22°| − 0.05 + γ · max Q(下一档, ·) − Q ]</span>
+          <span>中间那项就是"离目标多远扣多少"——所以它既要快，又不能过冲</span>
+        </div>
+      </details>
     </div>
 
     <div class="lab stack">
@@ -545,7 +596,7 @@ uint8_t pick_action(float temp, float feel) {
         </div>
         <canvas id="cChart" class="chart" width="560" height="160" role="img" aria-label="每回合耗步数随训练的变化"></canvas>
         <div class="ctl">
-          <div class="row"><label for="cEps">探索 ε</label><input id="cEps" type="range" min="0.02" max="1" step="0.01" value="0.15"><output id="cEpsO">0.15</output></div>
+          <div class="row"><label for="cEps">探索<span class="sym"> ε</span></label><input id="cEps" type="range" min="0.02" max="1" step="0.01" value="0.15"><output id="cEpsO">0.15</output></div>
           <div class="btns">
             <button class="btn primary" id="cRun">跑 300 回合</button>
             <button class="btn" id="cReset">清空重来</button>
@@ -571,7 +622,13 @@ uint8_t pick_action(float temp, float feel) {
       <p><b>② 为什么不用 critic？</b>PPO 要维护一个价值网络来当"基准"；GRPO 改用同题的一组答案互相比较，省掉一个模型、省显存。</p>
       <p><b>③ 坑在哪？</b>一组全对或全错 → 组标准差是 0 → 优势全是 0 → <b>这批样本不产生任何梯度</b>。你花的采样钱白花了。DAPO 的动态采样就是来补这个的。</p>
       </div>
-      <span class="fml">A = (r − 组均值) ÷ 组标准差　　→ 组内全 0 或全 1 时，A 全为 0</span>
+      <details class="math" id="m6">
+        <summary class="mx"><b>数学版</b>：为什么全对全错就归零</summary>
+        <div class="mx">
+          <span>A = (r − 组均值) ÷ 组标准差</span>
+          <span>组内全 0 或全 1 → 标准差 = 0 → A 全为 0</span>
+        </div>
+      </details>
     </div>
 
     <div class="lab stack">

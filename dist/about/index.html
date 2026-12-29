@@ -39,6 +39,16 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
 .hdr nav a{color:var(--text-2)}
 .hdr nav a.on{color:var(--acc)}
+.mode{font:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;background:transparent;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap;margin-right:14px}
+.mode:hover{border-color:var(--acc);color:var(--acc-2)}
+.mode.on{border-color:var(--acc);color:var(--acc)}
+body:not(.show-math) .math{display:none}
+body.show-math .math{display:block;margin:10px 0 4px;border-left:2px solid var(--line-2);padding-left:12px}
+.math .mx{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--text-2)}
+.math .mx span{display:block}
+.math .mx b{color:var(--text)}
+.sym{display:none}
+body.show-math .sym{display:inline}
 .pagehead{padding:46px 0 20px}
 .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
 h1{font-size:clamp(30px,5vw,42px);line-height:1.12;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
@@ -59,6 +69,7 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
 <div class="wrap">
   <header class="hdr">
     <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
       <a href="/wiki/">知识库</a>
@@ -74,6 +85,9 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
     <p class="lead">强化学习的免费资料已经很多了——多到任何一个想学的人都会被淹没。缺的不是内容，是「把这件事跑一遍」。</p>
     <p>所以这个站只做一件事：把四个最基础的强化学习概念，做成四个能在浏览器里直接拖、直接看的实验。不用装 Python，不用配环境，不用 GPU，不上传任何数据。</p>
   </section>
+
+  <h2>数学恐惧怎么办</h2>
+  <p>很多人不是「不想学」，是看到 α、γ、Q(s,a) 就紧张。所以这个站<b>默认不带公式</b>：先把机制用人话讲明白，公式放进可展开的「数学版」里，右上角有开关随时打开。数学不该是门票。</p>
 
   <h2>这个站不做什么</h2>
   <ul class="rules">

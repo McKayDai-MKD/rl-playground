@@ -12,6 +12,32 @@ const COL = {
 };
 const FONT = "12px ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace";
 
+/* ================================================================ mode ==
+   "everyday words" is the default: no math symbols on screen. The button
+   turns the math layer on (classes ending in `math`), and remembers the
+   reader's choice — math people shouldn't have to re-enable it every visit,
+   and math-averse people should never meet it by accident.
+   ========================================================================= */
+(() => {
+  const btn = $('modeBtn');
+  if (!btn) return;
+  const KEY = 'rl-math-on';
+  let on = false;
+  try { on = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  function apply() {
+    document.body.classList.toggle('show-math', on);
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '数学符号：开' : '数学符号：关';
+  }
+  btn.addEventListener('click', () => {
+    on = !on;
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+    apply();
+  });
+  apply();
+})();
+
 /* ================================================================ 01 grid == */
 
 const G = (() => {

@@ -40,6 +40,16 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap}
 .hdr nav a{color:var(--text-2)}
 .hdr nav a.on{color:var(--acc)}
+.mode{font:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;background:transparent;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap;margin-right:14px}
+.mode:hover{border-color:var(--acc);color:var(--acc-2)}
+.mode.on{border-color:var(--acc);color:var(--acc)}
+body:not(.show-math) .math{display:none}
+body.show-math .math{display:block;margin:10px 0 4px;border-left:2px solid var(--line-2);padding-left:12px}
+.math .mx{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--text-2)}
+.math .mx span{display:block}
+.math .mx b{color:var(--text)}
+.sym{display:none}
+body.show-math .sym{display:inline}
 .pagehead{padding:48px 0 26px}
 .pagehead .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:16px}
 .pagehead h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
@@ -69,6 +79,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 <div class="wrap">
   <header class="hdr">
     <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
+    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/">实验台</a>
       <a href="/wiki/">知识库</a>
@@ -85,7 +96,7 @@ a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
   <section class="stage" id="s0">
     <span class="num">阶段 0 · 出门前</span>
     <h2>必备的只有两样</h2>
-    <p class="goal">不需要线性代数、不需要微积分、不需要先学完深度学习。<b>只要两样：</b></p>
+    <p class="goal">不需要线性代数、不需要微积分、不需要先学完深度学习。<b>本站默认把数学符号藏起来了——先用日常的话把机制讲明白，符号是锦上添花。</b>只要两样：</p>
     <ul class="done">
       <li>会一点 Python（看得懂 for 循环、列表、字典就行）</li>
       <li>知道"概率"是什么感觉（一个事件发生的可能性）</li>
