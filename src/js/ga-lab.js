@@ -2,15 +2,14 @@ import { rng, makeGa, gaNextGen } from './sims.js';
 import { $, COL, FONT, FX } from './rl-core.js';
 
 /* ================================================================= 07 GA ==
-   遗传算法：一群 01 串，每代「选好的 → 配对交叉 → 偶尔变异」。
-   与 RL 对照：RL 走一步改一个数；GA 一次改一整群。
+   遗传算法：一群 01 串，每代「评价 → 选择 → 交叉 → 变异 → 下一代」。
 
-   画布上四拍把一代讲清楚：
-     ① 选择：算出每个个体的适应度（对上的位数），高分当父母
-     ② 交叉：两个父母在随机位置切开，各拿一段拼成孩子
-     ③ 变异：孩子的某一位偶尔翻转
-     ④ 下一代：新种群替换旧的
-   —— 每一拍都真的把父母/孩子/切开位置画出来，不是只写一行字。
+   每一拍都是一个独立动效（rAF 驱动，逐步推进），不是一句话换一行：
+     ① 评价函数：答案行逐位扫描，对上的位逐个点亮、适应度数字逐位累加
+     ② 选择    ：高分个体被“提起”、标出「父母」
+     ③ 交叉    ：父母之间画交叉线 → 孩子行逐位拼接（左半父母A / 右半父母B）
+     ④ 变异    ：孩子的某一位翻转（闪烁 + 数字变化）
+     ⑤ 下一代  ：新种群替换（逐行擦入）
    ========================================================================= */
 
 const GA = (() => {
@@ -21,12 +20,10 @@ const GA = (() => {
   const ga = makeGa();
   let pop = ga.randomPopulation();
   let gen = 0;
-  let snapshots = [];     // [{pop, best, mean}] 下标 = 代数
-  let viewNo = null;      // 回看第几代
+  let snapshots = [];
+  let viewNo = null;
   let what = '';
   let busy = false;
-  let anim = 0;
-  // 当前拍的演示数据（画布用）
 
   const TARGET = ga.target;
   const G = ga.G;
@@ -46,86 +43,176 @@ const GA = (() => {
     return { best: Math.max.apply(null, fit), mean: fit.reduce((a, b) => a + b, 0) / fit.length, fit };
   }
 
-  // 每位的适应度：该位对上了就是 1
   function bitMatches(v) {
     const out = [];
     for (let i = 0; i < G; i++) out.push(((v >> i) & 1) === ((TARGET >> i) & 1));
     return out;
   }
 
-  /* ---------- 画布：种群面板 ---------- */
-  function drawBoard(p, opts) {
-    const { hi = null, crossover = null, mutate = null, parents = null,
-      child = null, note = '', focusPair = null, childBits = null } = opts || {};
-    const [w, h] = sizeCanvas(board);
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
-    const n = p.length;
+  /* ---------- 动画基础设施：每拍 rAF 推进 ---------- */
+  let beatRaf = 0;
+  let beatToken = 0;
+  function stopBeat() {
+    if (beatRaf) { cancelAnimationFrame(beatRaf); beatRaf = 0; }
+    beatToken++;
+  }
+  function runBeat(ms, drawFn) {
+    stopBeat();
+    const token = beatToken;
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const tick = () => {
+        if (token !== beatToken) return;
+        const t = Math.min(1, (performance.now() - t0) / ms);
+        drawFn(t);
+        if (t < 1) beatRaf = requestAnimationFrame(tick);
+        else { beatRaf = 0; resolve(); }
+      };
+      beatRaf = requestAnimationFrame(tick);
+    });
+  }
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+  /* ---------- 画布布局常量（各拍共用） ---------- */
+  function layout(w, h, reserveBottom) {
     const padX = 14;
-    const topPad = 44;               // 顶部留出「答案」那一行
+    const topPad = 46;
     const bottomPad = 10;
-    const reserve = child != null ? 58 : 0;   // 交叉预览占底部
+    const reserve = reserveBottom ? 62 : 0;
+    const n = pop.length;
     const rowH = (h - topPad - bottomPad - reserve) / n;
     const geneW = Math.min(13, (w - padX * 2 - 70 - 34) / G);
     const cellsX = padX + 70;
-    const cellY = (i) => topPad + i * rowH;
+    return { padX, topPad, bottomPad, reserve, n, rowH, geneW, cellsX, h, w };
+  }
 
-    // 顶端：目标答案（藏着的那串）—— 每一代都在和它比
+  // 画「答案行 + 说明」
+  function drawAnswerRow(L, t) {
+    const { padX, cellsX, geneW, w } = L;
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText('答案', padX, 12);
     for (let g = 0; g < G; g++) {
       const bit = (TARGET >> g) & 1;
-      ctx.fillStyle = bit ? 'rgba(53,208,127,.85)' : 'rgba(100,109,125,.5)';
+      // 评价函数拍：答案位逐个亮起
+      const lit = t == null ? 1 : Math.max(0, Math.min(1, t * G - g));
+      ctx.fillStyle = bit ? `rgba(53,208,127,${0.35 + 0.5 * lit})` : `rgba(100,109,125,${0.25 + 0.3 * lit})`;
       ctx.fillRect(cellsX + g * geneW, 6, geneW - 2, 10);
     }
-    ctx.fillStyle = COL.text3; ctx.textAlign = 'right';
-    ctx.fillText('← 每一行都要和这串比：对上的位 = 适应度', w - padX, 30);
+  }
 
+  /*
+    通用画布绘制。
+    opts:
+      hi:      高分高亮行（选择拍）
+      parents: 被选中为父母的行（父母标记）
+      focusPair:{p1,p2} 交叉/变异拍里强调的两行
+      hoverRow: 当前拍聚焦的行（评价函数拍逐行扫）
+      reveal:  0..1 每位的点亮程度（评价函数拍逐位）
+      crossover: 交叉点列（评价函数/交叉拍）
+      mutate:   变异列
+      child:    {p1,p2} 父母原始位串
+      childBits:孩子位串（数组）
+      childReveal: 0..1 孩子拼接进度（交叉拍）
+      mutateReveal: 0..1 变异翻转到哪了
+      nextReveal: 0..1 下一代逐行替换进度
+      pulseCell: {row,g} 闪烁的格子
+      note: 底部注释
+  */
+  function drawBoard(p, opts) {
+    const o = opts || {};
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+
+    const hasChild = o.child != null && o.childBits != null;
+    const L = layout(w, h, hasChild);
+    const { padX, topPad, bottomPad, rowH, geneW, cellsX, n } = L;
+    const cellY = (i) => topPad + i * rowH;
+
+    drawAnswerRow(L, o.answerReveal);
+    // 说明文字（右上）
+    ctx.fillStyle = COL.text3; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.font = '10px ui-monospace,Menlo,monospace';
+    ctx.fillText('← 每一行都和答案逐位比：对上的位 = 适应度', w - padX, 30);
+
+    // 主表
     for (let i = 0; i < n; i++) {
       const y = cellY(i);
-      const isParent = parents && parents.includes(i);
-      const isFocus = focusPair && (i === focusPair.p1 || i === focusPair.p2);
+      const isParent = o.parents && o.parents.includes(i);
+      const isFocus = o.focusPair && (i === o.focusPair.p1 || i === o.focusPair.p2);
+      const isHi = o.hi && o.hi.includes(i);
+      const isHover = o.hoverRow === i;
+
+      // 行高亮
       if (isParent || isFocus) {
-        ctx.fillStyle = isFocus ? 'rgba(255,90,60,.16)' : 'rgba(255,90,60,.08)';
-        ctx.fillRect(0, y, w, rowH);
+        ctx.fillStyle = isFocus ? 'rgba(255,90,60,.16)' : 'rgba(255,90,60,.10)';
+        // 选择拍：父母行向左伸出一点，像被“提起”
+        const slide = o.parentLift ? -6 * easeOut(o.parentLift) : 0;
+        ctx.fillRect(slide, y, w, rowH);
       }
-      if (hi != null && hi.includes(i)) {
-        ctx.fillStyle = 'rgba(53,208,127,.10)'; ctx.fillRect(0, y, w, rowH);
-      }
+      if (isHi) { ctx.fillStyle = 'rgba(53,208,127,.10)'; ctx.fillRect(0, y, w, rowH); }
+      if (isHover) { ctx.fillStyle = 'rgba(255,255,255,.045)'; ctx.fillRect(0, y, w, rowH); }
+
       const bits = ga.bitsOf(p[i]);
       const f = ga.fitness(p[i]);
       const m = bitMatches(p[i]);
       for (let g = 0; g < G; g++) {
         const x = cellsX + g * geneW;
-        // 对上的位：亮色；没对上：暗色（加一道淡红）
-        ctx.fillStyle = bits[g] ? (m[g] ? 'rgba(255,131,104,.95)' : 'rgba(255,90,60,.9)')
+        // 评价函数拍：逐位点亮（reveal 控制每一位是否已亮）
+        const lit = o.reveal == null ? 1 : Math.max(0, Math.min(1, o.reveal * G - g));
+        const base = bits[g] ? (m[g] ? 'rgba(255,131,104,.95)' : 'rgba(255,90,60,.9)')
           : (m[g] ? 'rgba(100,109,125,.55)' : 'rgba(120,60,50,.9)');
+        ctx.globalAlpha = 0.45 + 0.55 * lit;
+        ctx.fillStyle = base;
         ctx.fillRect(x, y + rowH * 0.20, geneW - 2, rowH * 0.60);
+        // 对上位的绿色小点（评价函数拍：显示“对上了”）
+        if (m[g] && lit > 0.6) {
+          ctx.globalAlpha = (lit - 0.6) / 0.4 * 0.9;
+          ctx.fillStyle = 'rgba(53,208,127,.95)';
+          ctx.fillRect(x + geneW * 0.25, y + rowH * 0.72, geneW - 2 - geneW * 0.5, 2);
+        }
+        ctx.globalAlpha = 1;
       }
-      // 左侧：适应度数字
-      ctx.fillStyle = f >= G ? COL.ok : COL.acc2;
+      // 左边适应度数字（评价函数拍：逐位累加）
+      const shownFit = o.fitReveal == null ? f
+        : Math.round(Math.min(1, o.fitReveal) * f);
+      ctx.fillStyle = shownFit >= G ? COL.ok : COL.acc2;
       ctx.font = '600 11px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(f), padX + 26, y + rowH / 2);
+      ctx.fillText(String(shownFit), padX + 26, y + rowH / 2);
       ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
-      ctx.fillText(String(i), padX + 8, y + rowH / 2);
+      ctx.textAlign = 'left';
+      ctx.fillText(String(i), padX + 2, y + rowH / 2);
       if (isParent && !isFocus) {
-        ctx.fillStyle = 'rgba(255,176,46,.9)';
+        ctx.fillStyle = 'rgba(255,176,46,.95)';
         ctx.font = '9px ui-monospace,Menlo,monospace';
         ctx.textAlign = 'left';
         ctx.fillText('父母', padX + 42, y + rowH / 2);
       }
     }
 
-    // 交叉预览：父亲 / 母亲 / 孩子 三行，画在画布底部独立区（不抢主表）
-    if (child != null && childBits != null) {
-      const base = h - 52;
-      // 独立面板
+    // 闪烁格子（变异拍）
+    if (o.pulseCell) {
+      const { row, g, a } = o.pulseCell;
+      const x = cellsX + g * geneW;
+      const y = cellY(row);
+      ctx.fillStyle = `rgba(255,176,46,${a})`;
+      ctx.fillRect(x - 2, y + rowH * 0.14, geneW + 2, rowH * 0.72);
+      ctx.strokeStyle = `rgba(255,176,46,${Math.min(1, a * 1.6)})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 2, y + rowH * 0.14, geneW + 2, rowH * 0.72);
+    }
+
+    // 交叉预览区（底部）：父亲/母亲/孩子
+    if (hasChild) {
+      const base = h - 56;
       ctx.fillStyle = 'rgba(18,21,26,.96)';
-      ctx.fillRect(0, base - 4, w, 56);
+      ctx.fillRect(0, base - 4, w, 60);
       ctx.strokeStyle = 'rgba(255,176,46,.5)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, base - 4); ctx.lineTo(w, base - 4); ctx.stroke();
+
       const drawRow = (label, bits, color, yy) => {
         ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -135,48 +222,57 @@ const GA = (() => {
           ctx.fillRect(cellsX + g * geneW, yy + 2, geneW - 2, 12);
         }
       };
-      drawRow('父亲', ga.bitsOf(child.p1), 'rgba(90,162,255,.85)', base);
-      drawRow('母亲', ga.bitsOf(child.p2), 'rgba(255,131,104,.85)', base + 16);
-      drawRow('孩子', childBits, 'rgba(53,208,127,.9)', base + 32);
+      drawRow('父亲', ga.bitsOf(o.child.p1), 'rgba(90,162,255,.85)', base);
+      drawRow('母亲', ga.bitsOf(o.child.p2), 'rgba(255,131,104,.85)', base + 16);
+
+      // 孩子：交叉拍逐位拼接；变异拍再翻一位
+      const cb = o.childBits;
+      const reveal = o.childReveal == null ? 1 : o.childReveal;
+      const shown = Math.ceil(reveal * G);
+      ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('孩子', padX, base + 32 + 8);
+      for (let g = 0; g < G; g++) {
+        if (g >= shown) continue;
+        const bit = cb[g];
+        ctx.fillStyle = bit ? 'rgba(53,208,127,.9)' : 'rgba(100,109,125,.35)';
+        ctx.fillRect(cellsX + g * geneW, base + 32 + 2, geneW - 2, 12);
+      }
+
+      // 交叉线（只画在预览区内）
+      if (o.crossover != null) {
+        const x = cellsX + o.crossover * geneW - 1;
+        ctx.strokeStyle = COL.warn; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(x, base - 4); ctx.lineTo(x, base + 56); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = COL.warn; ctx.font = '10px ui-monospace,Menlo,monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('交叉点', Math.min(x + 4, w - 44), base - 2);
+      }
+      // 变异位高亮
+      if (o.mutate != null) {
+        const x = cellsX + o.mutate * geneW;
+        ctx.fillStyle = 'rgba(255,176,46,.25)';
+        ctx.fillRect(x, base + 34, geneW - 2, 16);
+      }
+    } else if (o.crossover != null) {
+      // 没孩子时（公式联动），交叉线画全表
+      const x = cellsX + o.crossover * geneW - 1;
+      ctx.strokeStyle = COL.warn; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(x, topPad - 4); ctx.lineTo(x, h - bottomPad); ctx.stroke();
+      ctx.setLineDash([]);
     }
 
-    // 交叉线：只画在「父母-孩子」预览区（有 child 时）；否则画整张表（公式联动用）
-    if (crossover != null) {
-      const x = cellsX + crossover * geneW - 1;
-      ctx.strokeStyle = COL.warn; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
-      ctx.beginPath();
-      if (child != null) {
-        // 只覆盖预览区三行
-        ctx.moveTo(x, h - 52); ctx.lineTo(x, h + 2);
-      } else {
-        ctx.moveTo(x, topPad - 4); ctx.lineTo(x, h - bottomPad - reserve);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = COL.warn; ctx.font = '10px ui-monospace,Menlo,monospace';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      const ly = child != null ? h - 48 : topPad - 16;
-      ctx.fillText('交叉点', Math.min(x + 4, w - 44), ly);
+    // 下一代替换：整张表逐行淡入
+    if (o.nextReveal != null && o.nextReveal < 1) {
+      ctx.fillStyle = `rgba(10,11,14,${0.75 * (1 - o.nextReveal)})`;
+      ctx.fillRect(0, topPad, w, h - topPad - bottomPad);
     }
-    // 变异位：整列泛黄 + 标注（预览区时只标预览区）
-    if (mutate != null) {
-      const x = cellsX + mutate * geneW;
-      ctx.fillStyle = 'rgba(255,176,46,.22)';
-      if (child != null) {
-        ctx.fillRect(x, h - 52, geneW - 2, 50);
-      } else {
-        ctx.fillRect(x, topPad - 2, geneW - 2, h - topPad - bottomPad - reserve + 2);
-      }
-      ctx.fillStyle = COL.warn; ctx.font = '10px ui-monospace,Menlo,monospace';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      const ly = child != null ? h - 48 : topPad - 16;
-      ctx.fillText('变异', Math.min(x + 2, w - 30), ly);
-    }
-    // 底部小注释
-    if (note) {
+
+    if (o.note) {
       ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-      ctx.fillText(note, padX, h - 2);
+      ctx.fillText(o.note, padX, h - 2);
     }
   }
 
@@ -193,19 +289,15 @@ const GA = (() => {
     const pad = 18, n = snapshots.length;
     const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
     const yv = (v) => h - pad - (v / G) * (h - pad * 2);
-    // 目标线（满分）
     cctx.strokeStyle = 'rgba(53,208,127,.35)'; cctx.setLineDash([4, 3]); cctx.lineWidth = 1;
     cctx.beginPath(); cctx.moveTo(pad, yv(G)); cctx.lineTo(w - pad, yv(G)); cctx.stroke();
     cctx.setLineDash([]);
-    // 平均
     cctx.strokeStyle = 'rgba(90,162,255,.7)'; cctx.lineWidth = 1.4; cctx.beginPath();
     snapshots.forEach((s, i) => cctx[i ? 'lineTo' : 'moveTo'](x(i), yv(s.mean)));
     cctx.stroke();
-    // 最好
     cctx.strokeStyle = COL.acc2; cctx.lineWidth = 2; cctx.beginPath();
     snapshots.forEach((s, i) => cctx[i ? 'lineTo' : 'moveTo'](x(i), yv(s.best)));
     cctx.stroke();
-    // 当前点
     const last = snapshots[snapshots.length - 1];
     cctx.fillStyle = COL.acc2; cctx.beginPath(); cctx.arc(x(n - 1), yv(last.best), 3, 0, Math.PI * 2); cctx.fill();
     cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left'; cctx.textBaseline = 'alphabetic';
@@ -241,9 +333,7 @@ const GA = (() => {
     });
   }
 
-  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
-
-  /* ---------- 四拍：真的把一代讲出来 ---------- */
+  /* ---------- 五拍动效：评价函数 → 选择 → 交叉 → 变异 → 下一代 ---------- */
   async function nextGen() {
     if (busy) return;
     busy = true;
@@ -254,66 +344,97 @@ const GA = (() => {
     const before = pop.slice();
     const st0 = stats(before);
     const rank = before.map((v, i) => ({ i, f: ga.fitness(v) })).sort((a, b) => b.f - a.f);
-
-    // 先算出这一代的配对，这样「选择」拍能准确标出被选中的父母
     const r2 = gaNextGen(before, ga, ga.rnd);
     const pair = r2.trace.pairs[0] || null;
+
+    /* ── 拍 ①：评价函数 ──
+       逐位扫描 + 逐行算分。让观众看到「适应度 = 对上几位」是数出来的 */
+    what = `<span class="big">第 ${gen + 1} 代</span><b>① 评价函数</b>：拿每个候选和「答案」逐位比——对上的位点亮，<b>适应度 = 对上的位数</b>（满分 ${G}）。`;
+    refresh();
+    await runBeat(900, (t) => {
+      const et = easeInOut(t);
+      drawBoard(before, { answerReveal: et, reveal: et, fitReveal: et });
+    });
+    // 逐行扫描：每行依次亮起 —— 用 hoverRow 传给画布，由它负责高亮
+    await runBeat(1100, (t) => {
+      const cur = Math.min(before.length - 1, Math.floor(easeOut(t) * before.length));
+      drawBoard(before, { hoverRow: cur });
+    });
+
+    /* ── 拍 ②：选择 ──
+       高分个体「被提起」→ 标出父母 */
     const eliteIdx = rank.slice(0, Math.min(2, rank.length)).map((r) => r.i);
     const parentIdx = pair ? [eliteIdx[0], pair.i1, pair.i2].filter((v, i, a) => a.indexOf(v) === i) : eliteIdx;
-
-    // ① 选择：强调高分个体（绿色高亮最好的几个）+ 本次被选中的父母
-    what = `<span class="big">第 ${gen + 1} 代</span><b>① 选择</b>：算出每个个体的适应度（对上的位数），<b>最高 ${st0.best} / ${G}</b>。` +
-      `绿色这几行是这次被挑中的父母（适应度高的更容易被选中）。`;
-    drawBoard(before, { hi: eliteIdx, parents: parentIdx });
+    what = `<b>② 选择</b>：适应度高的更容易被选中当父母——<b>最高的 ${st0.best} 分</b>，它们被「提起」了（绿色 / 父母标签）。`;
     refresh();
-    await sleep(1200);
+    await runBeat(700, (t) => {
+      drawBoard(before, { hi: eliteIdx, parents: parentIdx, parentLift: easeOut(t) });
+    });
+    await runBeat(500, (t) => {
+      drawBoard(before, { hi: eliteIdx, parents: parentIdx, parentLift: 1 });
+    });
 
-    // ② 交叉：真的拿两个父母在某个位置切开，拼出孩子
+    /* ── 拍 ③：交叉 ──
+       画交叉线 → 孩子逐位拼接 */
     if (pair) {
-      const cut = pair.cut;
-      what = `<b>② 交叉</b>：父母 #${pair.i1} 和 #${pair.i2} 在<b>第 ${cut} 位切开</b>，左半来自一个、右半来自另一个，拼出孩子（下面三行：父亲 / 母亲 / 孩子）。`;
-      drawBoard(before, {
-        parents: eliteIdx.concat([pair.i1, pair.i2]), crossover: cut,
-        focusPair: { p1: pair.i1, p2: pair.i2 },
-        child: { p1: pair.p1, p2: pair.p2 },
-        childBits: ga.bitsOf(pair.c1),
-      });
+      what = `<b>③ 交叉</b>：父母 #${pair.i1} 和 #${pair.i2} 在<b>第 ${pair.cut} 位切开</b>——孩子的<b>左半来自父亲</b>、<b>右半来自母亲</b>（看下面「父亲 / 母亲 / 孩子」三行）。`;
       refresh();
-      await sleep(1500);
-      // ③ 变异：标出这次变异的位（若有）
-      if (pair.f1 >= 0 || pair.f2 >= 0) {
-        const flip = pair.f1 >= 0 ? pair.f1 : pair.f2;
-        what = `<b>③ 变异</b>：孩子的某一位偶尔翻转（这次第 ${flip + 1} 位）——这就是让基因库不至于卡死的那一下。`;
+      await runBeat(1400, (t) => {
+        const et = easeInOut(t);
         drawBoard(before, {
-          parents: eliteIdx.concat([pair.i1, pair.i2]), crossover: cut, mutate: flip,
+          parents: eliteIdx.concat([pair.i1, pair.i2]), crossover: pair.cut,
           focusPair: { p1: pair.i1, p2: pair.i2 },
           child: { p1: pair.p1, p2: pair.p2 },
-          childBits: ga.bitsOf(pair.m1),
+          childBits: ga.bitsOf(pair.c1),
+          childReveal: et,
         });
+      });
+      // ── 拍 ④：变异 ──（有变异才演）
+      const flip = pair.f1 >= 0 ? pair.f1 : (pair.f2 >= 0 ? pair.f2 : -1);
+      if (flip >= 0) {
+        what = `<b>④ 变异</b>：孩子的<b>第 ${flip + 1} 位翻了一下</b>（闪烁那格）——这就是让基因库不至于「卡死」的那一下。`;
         refresh();
-        await sleep(1300);
+        await runBeat(900, (t) => {
+          // 翻转动画：前半段标黄，后半段翻成最终值
+          const showFlip = t > 0.5;
+          const childBits = showFlip ? ga.bitsOf(pair.m1) : ga.bitsOf(pair.c1);
+          const pulse = 0.15 + 0.55 * Math.abs(Math.sin(t * Math.PI * 2));
+          drawBoard(before, {
+            parents: eliteIdx.concat([pair.i1, pair.i2]), crossover: pair.cut,
+            focusPair: { p1: pair.i1, p2: pair.i2 },
+            child: { p1: pair.p1, p2: pair.p2 },
+            childBits, childReveal: 1,
+            mutate: flip,
+            pulseCell: { row: 0, g: flip, a: pulse * 0.6 },
+          });
+        });
       }
     }
 
-    // ④ 下一代：真正换血
+    /* ── 拍 ⑤：下一代 ──*/
     pop = r2.next; gen++;
     snapshots.push({ pop: pop.slice(), best: r2.stats.best, mean: r2.stats.mean });
     what = r2.stats.best >= G
-      ? `<b>④ 下一代：全对！</b><span class="mini">16 位全和答案对上了（${G} / ${G}）。恭喜，一只「完美个体」出现了。</span>`
-      : `<b>④ 下一代</b>：新种群替换旧的。<br>` +
-        `<span class="mini">最好适应度 ${st0.best} → <b>${r2.stats.best}</b>，平均 ${st0.mean.toFixed(1)} → <b>${r2.stats.mean.toFixed(1)}</b></span>`;
+      ? `<b>⑤ 下一代：全对！</b><span class="mini">${G} 位全对上了（${G} / ${G}）。一只「完美个体」出现了。</span>`
+      : `<b>⑤ 下一代</b>：新种群替换旧的（逐行擦入）。<br>` +
+        `<span class="mini">最好 ${st0.best} → <b>${r2.stats.best}</b>，平均 ${st0.mean.toFixed(1)} → <b>${r2.stats.mean.toFixed(1)}</b>。</span>`;
+    refresh();
+    await runBeat(700, (t) => {
+      drawBoard(pop, { nextReveal: easeOut(t) });
+    });
     drawBoard(pop, null);
     renderGens(); refresh();
     busy = false;
   }
 
   function reset() {
+    stopBeat();
     pop = ga.randomPopulation();
     gen = 0; snapshots = [{ pop: pop.slice(), best: stats(pop).best, mean: stats(pop).mean }];
     viewNo = null; busy = false;
-    what = '<span class="big">初始种群</span>12 条随机的 01 串。<b>顶部那行绿色是答案</b>（它不知道答案，我们只是拿它来算分）。<br>' +
-      '<span class="mini">每行一位一位和答案比：<b style="color:#ff8368">亮红</b>=1 且对上 · <b style="color:#ff5a3c">暗红</b>=1 但没对上 · <b style="color:#9aa4b4">灰</b>=0 且对上 · <b style="color:#7a4a40">棕</b>=0 但没对上。左边数字=对上了几位。</span><br>' +
-      '点「下一代」看 ①选择 → ②交叉 → ③变异 → ④下一代 四拍，一趟一代。';
+    what = '<span class="big">初始种群</span>12 条随机的 01 串。<b>顶部绿色那行是答案</b>（它自己不知道答案，我们只拿它来算分）。<br>' +
+      '<span class="mini">每一行都和答案逐位比：<b style="color:#ff8368">亮红</b>=1 且对上 · <b style="color:#ff5a3c">暗红</b>=1 没对上 · <b style="color:#9aa4b4">灰</b>=0 且对上 · <b style="color:#7a4a40">棕</b>=0 没对上。左边数字=对上几位（适应度）。</span><br>' +
+      '点「下一代」看 <b>① 评价函数 → ② 选择 → ③ 交叉 → ④ 变异 → ⑤ 下一代</b> 五拍，每一拍都有动画。';
     drawBoard(pop, null);
     renderGens();
     refresh();
@@ -328,7 +449,8 @@ const GA = (() => {
     const tick = () => {
       if (!pulse) return;
       const t = (performance.now() - pulse.at) / 900;
-      const opts = pulse.kind === 'fit' ? { hi: snapshots.length ? snapshots[snapshots.length - 1].pop.map((_, i) => i).slice(0, 2) : null }
+      const opts = pulse.kind === 'fit'
+        ? { hi: snapshots.length ? [0, 1] : null }
         : pulse.kind === 'cross' ? { crossover: Math.floor(G / 2) }
         : { mutate: Math.floor(G / 2) };
       drawBoard(pop, opts);
@@ -356,7 +478,6 @@ const GA = (() => {
     ga.cfg.crossRate = +e.target.value;
   });
 
-  // 模式：① 一代一代看 ② 连跑多代
   let autoTimer = null;
   function setGaMode(mode) {
     $('gaTabStep').classList.toggle('on', mode === 'step');
@@ -375,10 +496,8 @@ const GA = (() => {
         const r2 = gaNextGen(pop, ga, ga.rnd);
         pop = r2.next; gen++;
         snapshots.push({ pop: pop.slice(), best: r2.stats.best, mean: r2.stats.mean });
-        // 满分了：停下来宣布胜利
         if (r2.stats.best >= G) {
-          what = `<span class="big">第 ${gen} 代：全对！</span>16 位全部和答案对上 —— <b>${G} / ${G}</b>。` +
-            `<br><span class="mini">一共用了 ${gen} 代。点「重新开始」换一批基因再跑一遍。</span>`;
+          what = `<span class="big">第 ${gen} 代：全对！</span>${G} 位全部和答案对上 —— <b>${G} / ${G}</b>。<br><span class="mini">一共用了 ${gen} 代。点「重新开始」换一批基因再跑一遍。</span>`;
           drawBoard(pop, null); renderGens(); refresh();
           setGaMode('step');
           return;
