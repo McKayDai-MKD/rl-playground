@@ -83,6 +83,21 @@ const SORT = (() => {
       }
     }
 
+    // 传送带：在顶部状态行（y≈20）右侧画一排排队的小包裹
+    if (o.queue != null) {
+      const qx0 = padX + 140, qy = 20;
+      ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('传送带', qx0, qy + 3);
+      // 一排小方块（等待的包裹）
+      const bw = 9, gap = 4;
+      for (let q = 0; q < o.queue; q++) {
+        const qx = qx0 + 38 + q * (bw + gap);
+        ctx.fillStyle = q === 0 ? 'rgba(255,176,46,.9)' : 'rgba(255,176,46,.35)';
+        ctx.beginPath(); ctx.roundRect(qx, qy - 5, bw, 9, 2); ctx.fill();
+      }
+    }
+
     // 顶部状态（高峰黄闪）
     const peak = so.lastPeak;
     if (o.peakFlash) {
@@ -138,7 +153,7 @@ const SORT = (() => {
         $('sortReward').textContent = String(snap.total);
         $('sortWhat').innerHTML = `<span class="big">回看第 ${snap.n} 个包裹</span>格口装载：${snap.load.map((v, b) => (b + 1) + '号' + v).join('、')}。` +
           `<br><span class="mini">点「分一个」回到最新一步继续。</span>`;
-        drawBoard(); refresh(); renderHistory();
+        drawBoard({ queue: 5 }); refresh(); renderHistory();
       });
     });
   }
@@ -176,14 +191,14 @@ const SORT = (() => {
     const capB = so.capOf(res.a);
     const newFill = Math.min(1, so.load()[res.a] / Math.max(1, capB));
     const oldFill = wasFull ? 1 : Math.max(0, newFill - 1 / Math.max(1, capB));
-    await raf(260, (t) => drawBoard({ drop: { b: res.a, t: easeOut(t) }, fillTween: { b: res.a, fill: oldFill + (newFill - oldFill) * easeOut(t) } }));
-    if (wasFull) await raf(320, (t) => drawBoard({ flash: { b: res.a, t } }));
+    await raf(260, (t) => drawBoard({ drop: { b: res.a, t: easeOut(t) }, fillTween: { b: res.a, fill: oldFill + (newFill - oldFill) * easeOut(t) }, queue: 5 }));
+    if (wasFull) await raf(320, (t) => drawBoard({ flash: { b: res.a, t }, queue: 5 }));
     // 高峰切换：黄闪
-    if (beforePeak !== so.isPeak()) await raf(320, (t) => drawBoard({ peakFlash: t }));
+    if (beforePeak !== so.isPeak()) await raf(320, (t) => drawBoard({ peakFlash: t, queue: 5 }));
     // 60 个分完 → 达标徽章
     const allDone = so.n >= 60;
-    if (allDone) await raf(500, (t) => drawBoard({ done: Math.sin(t * Math.PI) }));
-    drawBoard(allDone ? { done: 1 } : {});
+    if (allDone) await raf(500, (t) => drawBoard({ done: Math.sin(t * Math.PI), queue: 5 }));
+    drawBoard(allDone ? { done: 1, queue: 5 } : { queue: 5 });
     refresh();
     renderHistory();
   }
@@ -203,7 +218,7 @@ const SORT = (() => {
     totalReward = 0; badCount = 0; history = []; viewNo = null;
     $('sortReward').textContent = '0';
     $('sortWhat').innerHTML = '<span class="big">初始</span>3 个格口，每个能装 3 个包裹。高峰期容量会变小——点「分一个」开始。';
-    drawBoard(); refresh(); renderHistory();
+    drawBoard({ queue: 5 }); refresh(); renderHistory();
   }
 
   $('sortStepBtn').addEventListener('click', () => { if (!busy) oneStep(); });

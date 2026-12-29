@@ -145,6 +145,26 @@ const AGV = (() => {
       ctx.fillStyle = color; ctx.globalAlpha = 0.85; ctx.font = '8px ui-monospace,Menlo,monospace';
       ctx.fillText(done ? '到了' : ('→' + (label === 'A' ? '口1' : '口2')), x, y + cell * 0.42);
       ctx.globalAlpha = 1;
+      // 行驶方向小箭头：从上一格指向这一格（移动中或刚移动完时）
+      if (o.move && fromPos != null && fromPos !== pos) {
+        const fr = Math.floor(fromPos / N), fc = fromPos % N;
+        const fx = ox + fc * cell + cell / 2, fy = oy + fr * cell + cell / 2;
+        const dx = (ox + c * cell + cell / 2) - fx, dy = (oy + r * cell + cell / 2) - fy;
+        const len = Math.hypot(dx, dy);
+        if (len > 0.5) {
+          const ux = dx / len, uy = dy / len;
+          const ax = x + ux * cell * 0.40, ay = y + uy * cell * 0.40;
+          const aw = 7;
+          ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - ux * aw - uy * aw * 0.7, ay - uy * aw + ux * aw * 0.7);
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - ux * aw + uy * aw * 0.7, ay - uy * aw - ux * aw * 0.7);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
     };
     drawAgv(s1, COL.acc, 'A', done1, o.move ? o.move.f1 : null);
     drawAgv(s2, COL.blue, 'B', done2, o.move ? o.move.f2 : null);

@@ -378,7 +378,16 @@ const PACK = (() => {
         pop = snap.pop.slice(); gen = i;
         what = `<span class="big">第 ${i} 代（回看）</span>最好适应度 <b>${snap.best.toFixed(1)}</b>，平均 <b>${snap.mean.toFixed(1)}</b>。` +
           `<br><span class="mini">点「下一代」回到最新一代继续演化。</span>`;
-        drawBoard(snap.bestPerm || pop[0], { ev: snap.ev });
+        // 回看动画：从「上一代的最优方案」滑到「这一代的最优方案」
+        const prev = snapshots[i - 1];
+        if (prev && prev.bestPerm && snap.bestPerm && i > 0) {
+          const prevEv = prev.ev || evalOf(prev.bestPerm);
+          raf(700, (t) => {
+            drawBoard(prev.bestPerm, { ev: snap.ev, pop: 1, slide: { to: snap.bestPerm, t: easeOut(t) }, bestGlow: 0.5 * Math.sin(t * Math.PI) });
+          }).then(() => { if (viewNo === i) drawBoard(snap.bestPerm, { ev: snap.ev }); });
+        } else {
+          drawBoard(snap.bestPerm || pop[0], { ev: snap.ev });
+        }
         renderGens(); refresh();
       });
     });

@@ -115,6 +115,8 @@ const ROUTE = (() => {
     // 每个客户块从「旧位」滑到「新位」（线性插值），让人看到「顺序一变，货跟着挪」
     const cargoFrom = o.cargoFrom || null;
     const cargoT = o.cargoT != null ? o.cargoT : 1;
+    // 错峰生长：每根柱子的高度按顺序晚一点长出来（从左到右）
+    let cargoStagger = o.cargoStagger;  // 0..1
     perm.forEach((p, order) => {
       const c = ga.cust[p];
       const loadIdx = ga.n - 1 - order;
@@ -128,7 +130,11 @@ const ROUTE = (() => {
           bx = bxOld + (bxNew - bxOld) * cargoT;
         }
       }
-      const bh = Math.min(th - 40, (c.kg / maxKg) * (th - 60));
+      let bh = Math.min(th - 40, (c.kg / maxKg) * (th - 60));
+      if (cargoStagger != null) {
+        const local = Math.max(0, Math.min(1, (cargoStagger - loadIdx / ga.n * 0.6) / 0.4));
+        bh = bh * (1 - Math.pow(1 - local, 3));
+      }
       // 过渡中加阴影，强调「在动」
       if (cargoFrom && cargoT < 1 && Math.abs(bx - bxNew) > 0.5) {
         ctx.fillStyle = 'rgba(0,0,0,.35)';
@@ -233,7 +239,7 @@ const ROUTE = (() => {
     // 描线动画：路线从仓库起沿路径画出来（0→1），同时车厢从旧顺序滑到新顺序
     await raf(700, (t) => {
       const e = easeOut(t);
-      drawBoard(newBest, { ev: evNew, drawT: e, cargoFrom: prevBest, cargoT: e });
+      drawBoard(newBest, { ev: evNew, drawT: e, cargoFrom: prevBest, cargoT: e, cargoStagger: t });
     });
     // 连续 3 代没变好 → 收敛
     if (stall >= 3) {
