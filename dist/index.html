@@ -160,6 +160,18 @@ details.next[open] summary::before{content:"− "}
 details.next .nextbody{padding-top:8px;font-size:12.5px;color:var(--text-2);line-height:1.6}
 details.next .nextbody b{color:var(--text)}
 .stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
+/* 每趟的记录：第1趟踩陷阱 / 第2趟绕开 / 第3趟到终点 */
+.walklog{display:flex;flex-direction:column;gap:6px}
+.walklog:empty{display:none}
+.walklog .wl{display:flex;align-items:baseline;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--surface)}
+.walklog .wl .wn{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--acc)}
+.walklog .wl .wpath{font-family:var(--mono);font-size:11px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.walklog .wl .wret{font-family:var(--mono);font-size:12px;color:var(--text)}
+.walklog .wl.ok{border-color:rgba(53,208,127,.5)}
+.walklog .wl.ok .wret{color:var(--ok)}
+.walklog .wl .wtag{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:1px 6px;border-radius:4px;background:rgba(255,90,60,.12);color:var(--acc-2)}
+.walklog .wl.ok .wtag{background:rgba(53,208,127,.12);color:var(--ok)}
+.walklog .wl .wbest{font-family:var(--mono);font-size:10px;color:var(--text-3)}
 .what{font-size:14px;color:var(--text-2);min-height:42px;line-height:1.55}
 .what b{color:var(--text)}
 .what .fx{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
@@ -412,6 +424,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn" id="gNew">开始新一趟</button>
           <span class="kbd">或按 → 键</span>
         </div>
+        <div class="walklog" id="gWalkLog" aria-live="polite"></div>
         <details class="next" id="gNextTip">
           <summary>单步做完，然后呢？</summary>
           <div class="nextbody">

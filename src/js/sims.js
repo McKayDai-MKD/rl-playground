@@ -28,7 +28,7 @@ export function argmax(arr) {
 export const GRID_DEFAULT = {
   rows: 5, cols: 5, seed: 3,
   start: [4, 0], goal: [0, 4],
-  traps: [[1, 1], [2, 3], [3, 1]],
+  traps: [[1, 1], [2, 3]],
   walls: [[1, 2]],
   stepReward: -0.04, goalReward: 1, trapReward: -1,
   discount: 0.95, alpha: 0.2, epsilon: 0.2,

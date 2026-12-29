@@ -126,7 +126,10 @@ const G = (() => {
     done: false, lastA: -1,
     autoTimer: null,
     episodes: 0,               // completed runs
+    walkNo: 1,                 // which walk we are on (第几趟)
     bestPath: null,            // last finished run: {cells:[...], won:bool}
+    walkLog: [],               // per-walk record: {no, cells, ret, won}
+    lastSummary: null,         // the walk that just ended (shown once, then next walk starts)
     bump: null,                // {cell, at, dir} — one-shot value-change animation
     anim: 0,                   // requestAnimationFrame handle
     pulse: null,               // {kind:'old'|'reward'|'next'|'new', at} — flashed by the formula player
@@ -270,39 +273,40 @@ const G = (() => {
     const eps = 0.2;
     const alpha = +$('gAlpha').value, gamma = +$('gGam').value;
 
-    // The four directions from here, with their current Q value.
+    // The four directions from this cell: what the table says, and where they lead.
     const [r0, c0] = grid.cell(S.state);
     const cand = [0, 1, 2, 3].map((a) => {
       const st = grid.step(S.state, a);
       const [r1, c1] = grid.cell(st.s2);
-      const valid = !(st.s2 === S.state && st.reward <= -0.039);   // wall = no move
-      return { a, q: q[S.state * 4 + a], valid, s2: st.s2, r: st.reward,
-        name: NAME[a], to: `(${r1 + 1},${c1 + 1})` };
+      const hitWall = st.s2 === S.state && st.reward <= -0.039;
+      return { a, q: q[S.state * 4 + a], s2: st.s2, r: st.reward,
+        name: NAME[a], to: `(${r1 + 1},${c1 + 1})`, valid: !hitWall };
     });
-    // pick: greedy, but on a brand-new table all four are 0 → prefer the
-    // direction that leads toward the goal so the first click is not a wall
+    // pick — greedy on the table, but with the same ε the training uses:
+    // occasionally the agent tries a different direction (that is what lets it
+    // ever find the goal). Ties on a fresh table → first direction (up).
     let best = 0;
     for (let k = 1; k < 4; k++) if (cand[k].q > cand[best].q) best = k;
-    if (cand[best].q === 0) {
-      const pref = [0, 1].filter((a) => cand[a].valid);   // up, right
-      if (pref.length) best = pref[Math.floor(rng(S.moves + 7)() * pref.length)];
-    }
+    const explore = eps > 0 && rng(S.moves * 7919 + 13)() < eps;
+    if (explore) best = Math.floor(rng(S.moves * 104729 + 7)() * 4);
     const c = cand[best];
 
+    // one learning step, on the action we are about to draw
     const oldQ = q[S.state * 4 + c.a];
     const maxNext = q[c.s2 * 4 + bestA(c.s2)];
     const target = c.r + gamma * maxNext;
     const newQ = oldQ + alpha * (target - oldQ);
     q[S.state * 4 + c.a] = newQ;
 
-    S.eq = { s: S.state, a: c.a, s2: c.s2, r: c.r, oldQ, target, newQ,
-      nextMax: maxNext, cand, chosen: c.a, beat: 0, beatStart: performance.now() };
+    const walkStart = S.state;
+    S.eq = { s: walkStart, a: c.a, s2: c.s2, r: c.r, oldQ, target, newQ,
+      nextMax: maxNext, cand, chosen: c.a, explore, beat: 0, beatStart: performance.now() };
     S.state = c.s2;
     S.moves++; S.total += c.r; S.lastA = c.a;
     S.trail.push(c.s2);
     const [rr, cc] = grid.cell(c.s2);
     if (grid.isGoal(rr, cc) || grid.isTrap(rr, cc)) S.done = true;
-    S.beatTimer = 1;
+    if (S.done) setTimeout(recordWalkIfDone, 30);
     return true;
   }
 
@@ -452,10 +456,20 @@ const G = (() => {
     const e = S.eq;
     const what = $('gWhat');
     if (!e) {
-      what.innerHTML = '<span class="big">它现在什么都不会</span>' +
-        '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
-        '<span class="beats">① 走一步 → ② 拿分 → ③ 改表 → ④ 决定下一步</span>' +
-        '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。</span>';
+      const last = S.lastSummary;
+      if (last) {
+        // 上一趟的结算 —— 让"第一趟为什么会栽"有交代
+        const verdict = last.won ? '走到了终点' : '踩了陷阱，这一趟就结束了';
+        what.innerHTML = `<span class="big">第 ${last.no} 趟：${verdict}</span>` +
+          `走了 ${last.steps} 步，总分 ${last.ret.toFixed(2)}。<br>` +
+          `<span class="mini">它在这趟里只改了「走过的那些格子」——没走过的格子，表里还是 0。所以下一趟它带着这张半懂不懂的表重新出发。</span>` +
+          `<br><b>按「下一步」开始第 ${S.walkNo} 趟</b>，看它这次会不会绕开。`;
+      } else {
+        what.innerHTML = '<span class="big">它现在什么都不会</span>' +
+          '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
+          '<span class="beats">① 走一步 → ② 拿分 → ③ 改表 → ④ 决定下一步</span>' +
+          '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。</span>';
+      }
     } else {
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
       const moved = e.s2 !== e.s;
@@ -471,7 +485,7 @@ const G = (() => {
       // one line per beat, no repetition: the canvas already draws the ring/arrow,
       // the text only says what the ring means.
       const lines = [
-        `<b>① 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}`,
+        `<b>① 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
         `<b>② 拿分</b>　${rewardLine}`,
         `<b>③ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
         `<b>④ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
@@ -487,13 +501,55 @@ const G = (() => {
     $('gNext').disabled = false;
     $('gNext').textContent = S.done ? '再走一趟' : '下一步';
   }
+
+  function endCard() {
+    const box = $('gWalkLog');
+    if (!box) return;
+    // highlight the last row (just finished)
+  }
   function isGoalState(s) { const [r, c] = grid.cell(s); return grid.isGoal(r, c); }
 
+  // record the walk the moment it ends (not only when the next walk starts)
+  function recordWalkIfDone() {
+    if (!S.done || S.walkLog.some((w) => w.no === S.walkNo)) return;
+    if (S.trail.length < 2) return;
+    S.walkLog.push({ no: S.walkNo, cells: [grid.start].concat(S.trail), ret: S.total, won: isGoalState(S.state) });
+    renderWalkLog();
+  }
+
+  // 每趟走完的记录：第几趟、走了哪些格、总分、有没有到终点
+  const WALK_ICON = (w) => w.won ? '✓ 到终点' : '✗ 踩陷阱';
+  function renderWalkLog() {
+    const box = $('gWalkLog');
+    if (!box) return;
+    if (!S.walkLog.length) { box.innerHTML = ''; return; }
+    box.innerHTML = S.walkLog.slice(-5).map((w) => {
+      const cells = w.cells.filter((st, i) => i === 0 || st !== w.cells[i - 1])
+        .map((st) => { const [r, c] = grid.cell(st); return `${r + 1},${c + 1}`; }).join(' → ');
+      return `<div class="wl ${w.won ? 'ok' : ''}">` +
+        `<span class="wn">第 ${w.no} 趟</span>` +
+        `<span class="wtag">${WALK_ICON(w)}</span>` +
+        `<span class="wpath">${cells}</span>` +
+        `<span class="wret">${w.ret >= 0 ? '+' : ''}${w.ret.toFixed(2)}</span>` +
+        `</div>`;
+    }).join('');
+  }
+
   function newRun() {
-    // snapshot the run that just ended so the next one can be compared against it
-    if (S.trail.length > 1) S.bestPath = [grid.start].concat(S.trail);
+    // close the previous walk into the log (so 第1趟 / 第2趟 can be compared)
+    if (S.trail.length > 1) {
+      S.bestPath = [grid.start].concat(S.trail);
+      if (!S.walkLog.some((w) => w.no === S.walkNo)) {
+        S.walkLog.push({ no: S.walkNo, cells: S.bestPath.slice(), ret: S.total, won: isGoalState(S.state) });
+      }
+      S.walkNo++;
+      // a walk only teaches the cells it actually touched — say that out loud
+      S.lastSummary = { no: S.walkNo - 1, won: isGoalState(S.state), ret: S.total, steps: S.moves };
+    }
+    renderWalkLog();
     S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
     $('gTrace').innerHTML = '';
+    renderWalkLog();
     renderStepper();
   }
 
@@ -628,7 +684,7 @@ const G = (() => {
 
   // seed: the stepper gets its own zeroed table; the bulk trainer shares the same `q`
   // so walking a few steps first makes the training run visibly "warm" — that is the point.
-  newRun(); drawGrowBoard(); drawChart(); refreshStats();
+  newRun(); renderWalkLog(); drawGrowBoard(); drawChart(); refreshStats();
 
   // the training UI lives inside a collapsed <details>; redraw when it opens
   const more = $('gMore');
