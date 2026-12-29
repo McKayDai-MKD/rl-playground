@@ -843,16 +843,16 @@ uint8_t pick_action(float temp, float feel) {
       <details class="math" id="m6">
         <summary class="mx"><b>数学版</b>：为什么全对全错就归零（点右侧「播放」看它一步步长出来）</summary>
         <div class="fx-panel" data-fx="grpo">
-          <div class="fx-row">
-            <span class="fx-tok">A</span><span class="fx-op">=</span>
-            <span class="fx-tok">( r</span><span class="fx-op">−</span>
-            <span class="fx-tok">组均值 )</span><span class="fx-op">÷</span>
-            <span class="fx-tok">组标准差</span>
+          <div class="fx-row" aria-label="GRPO 优势公式">
+            <span class="fx-tok" data-role="grpo-A">A</span><span class="fx-op">=</span>
+            <span class="fx-tok" data-role="grpo-r">( r</span><span class="fx-op">−</span>
+            <span class="fx-tok" data-role="grpo-mean">组均值 )</span><span class="fx-op">÷</span>
+            <span class="fx-tok" data-role="grpo-std">组标准差</span>
           </div>
           <div class="fx-row">
-            <span class="fx-tok">组内全 0 或全 1</span><span class="fx-op">→</span>
-            <span class="fx-tok">标准差 = 0</span><span class="fx-op">→</span>
-            <span class="fx-tok">A 全为 0</span>
+            <span class="fx-tok" data-role="grpo-zero">组内全 0 或全 1</span><span class="fx-op">→</span>
+            <span class="fx-tok" data-role="grpo-std0">标准差 = 0</span><span class="fx-op">→</span>
+            <span class="fx-tok" data-role="grpo-A0">A 全为 0</span>
           </div>
           <div class="fx-note"><b>怎么读</b>：优势 = 比组里平均好多少（除以离散程度）。所有答案一样时，"比平均好"就不存在了，A 全为 0，这批样本白采。</div>
           <div><button class="fx-play" type="button" data-play="grpo">▶ 播放</button></div>

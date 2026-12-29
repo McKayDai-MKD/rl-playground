@@ -24,7 +24,8 @@ const FX = (() => {
 
   // which piece of the grid does each formula token point to?
   // (only the Q-learning panel has roles; the others just light up)
-  const ROLE_PULSE = { old: 'old', reward: 'reward', next: 'next', new: 'new', discount: 'discount' };
+  // 网格实验的 role（grpo-* 归 GR 模块处理）：一律派发，由各模块自己决定要不要响应
+  const ROLE_PULSE = { old: 'old', old2: 'old', reward: 'reward', next: 'next', new: 'new', discount: 'discount', alpha: 'alpha' };
 
   function play(panel, onToken) {
     const toks = Array.from(panel.querySelectorAll('.fx-tok, .fx-op'));
@@ -47,9 +48,7 @@ const FX = (() => {
         if (onToken) onToken(el, i, toks.length);
         else if (el.classList.contains('fx-tok')) {
           const role = el.getAttribute('data-role');
-          if (role && ROLE_PULSE[role]) {
-            document.dispatchEvent(new CustomEvent('rl-fx-token', { detail: role }));
-          }
+          if (role) document.dispatchEvent(new CustomEvent('rl-fx-token', { detail: role }));
         }
       }, delay + i * 70));
     });
@@ -147,6 +146,7 @@ const G = (() => {
 
   document.addEventListener('rl-fx-token', (e) => {
     const role = e.detail;
+    if (String(role).startsWith('grpo-')) return;   // those belong to the GRPO lab
     const p = ROLE_PULSE[role];
     if (!p) return;
     S.pulse = { kind: p.kind, at: performance.now(), role };
@@ -1342,6 +1342,24 @@ const GR = (() => {
   let mode = 'mix';            // 'mix' | 'all1' | 'all0'
   let G = 8;
   let rewards = [];
+  let pulse = null;            // {kind, at} — flashed by the formula player
+  let anim = 0;
+
+  // formula token → what to light up on the board
+  document.addEventListener('rl-fx-token', (e) => {
+    const role = String(e.detail || '');
+    if (!role.startsWith('grpo-')) return;
+    pulse = { kind: role.slice(5), at: performance.now() };
+    const tick = () => {
+      if (!pulse) return;
+      const t = (performance.now() - pulse.at) / 1000;
+      draw();
+      if (t < 1) requestAnimationFrame(tick);
+      else { pulse = null; draw(); }
+    };
+    cancelAnimationFrame(anim);
+    anim = requestAnimationFrame(tick);
+  });
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1399,6 +1417,54 @@ const GR = (() => {
       ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'center';
       ctx.fillText(adv[i].toFixed(2), cx, adv[i] >= 0 ? baseY - hgt - 6 : baseY - hgt + 14);
     }
+    // ---- formula → board pulses ----
+    if (pulse) {
+      const ph = Math.min(1, (performance.now() - pulse.at) / 1000);
+      const a = 1 - ph;
+      const cx0 = pad + ((w - pad * 2) / n) / 2;                 // first bar centre
+      const stepW = (w - pad * 2) / n;
+      if (pulse.kind === 'r') {
+        // highlight every reward square (the raw scores)
+        ctx.strokeStyle = `rgba(255,176,46,${a})`; ctx.lineWidth = 2;
+        for (let i = 0; i < n; i++) {
+          const cx = pad + i * stepW + bw / 2;
+          ctx.strokeRect(cx - bw / 2 - 2, 20, bw + 4, 9);
+        }
+        ctx.fillStyle = `rgba(255,176,46,${a})`; ctx.font = FONT; ctx.textAlign = 'left';
+        ctx.fillText('原始得分 r', pad, 12);
+      } else if (pulse.kind === 'mean') {
+        // a horizontal line across all bars at their mean advantage (=0) is not the mean reward
+        // instead: show mean as the middle line between 0 and 1 reward squares
+        const mx = pad;
+        ctx.strokeStyle = `rgba(90,162,255,${a})`; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(pad, 24.5); ctx.lineTo(w - pad, 24.5); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = `rgba(90,162,255,${a})`; ctx.font = FONT; ctx.textAlign = 'left';
+        ctx.fillText('组均值 = ' + mean.toFixed(2), pad, 12);
+      } else if (pulse.kind === 'std' || pulse.kind === 'std0') {
+        // brackets over the whole row = the spread
+        const x0 = pad + 2, x1 = w - pad - 2, y = 38;
+        ctx.strokeStyle = `rgba(255,176,46,${a})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, y - 4); ctx.lineTo(x0, y + 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x1, y - 4); ctx.lineTo(x1, y + 4); ctx.stroke();
+        ctx.fillStyle = `rgba(255,176,46,${a})`; ctx.font = FONT; ctx.textAlign = 'center';
+        ctx.fillText('组标准差 = ' + std.toFixed(2), (x0 + x1) / 2, y + 16);
+      } else if (pulse.kind === 'zero' || pulse.kind === 'A0') {
+        // flash all bars (the advantages that vanish)
+        ctx.strokeStyle = `rgba(255,90,60,${a})`; ctx.lineWidth = 2;
+        for (let i = 0; i < n; i++) {
+          const cx = pad + i * stepW + bw / 2;
+          ctx.strokeRect(cx - bw / 2 - 2, baseY - 40, bw + 4, 80);
+        }
+      } else if (pulse.kind === 'A') {
+        // one representative bar
+        const cx = cx0 + stepW * 1 + bw / 2;
+        ctx.strokeStyle = `rgba(255,131,104,${a})`; ctx.lineWidth = 2;
+        ctx.strokeRect(cx - bw / 2 - 3, 20, bw + 6, baseY - 20);
+      }
+    }
+
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
     ctx.fillText('上排小方块 = 原始得分（0 或 1）· 柱 = 归一化后的优势 A · 零轴居中', pad, 14);
     ctx.textAlign = 'right';
