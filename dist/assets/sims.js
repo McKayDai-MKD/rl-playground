@@ -802,6 +802,39 @@ export function gaPackNext(pop, ga, rnd) {
   return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
 }
 
+/* 局部搜索（爬山）：把一个排列丢进去，反复「对调两个位子」直到再也变不好为止。
+   这是 Memetic 算法里 GA 后面接的那一步 —— GA 负责找区域，它负责在区域里挖到最好。
+   返回 { perm, fit, tries }：tries 是尝试过的邻居数。 */
+export function packLocalSearch(ga, perm) {
+  let cur = perm.slice();
+  let best = ga.evaluate(cur).fit;
+  let tries = 0;
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let i = 0; i < cur.length; i++) {
+      for (let j = i + 1; j < cur.length; j++) {
+        const t = cur[i]; cur[i] = cur[j]; cur[j] = t;
+        const f = ga.evaluate(cur).fit;
+        tries++;
+        if (f > best + 1e-9) { best = f; improved = true; } else { cur[j] = cur[i]; cur[i] = t; }
+      }
+    }
+  }
+  return { perm: cur, fit: best, tries };
+}
+
+/* GA + 局部搜索（Memetic）：对种群每个个体，先做一次爬山再进下一代。 */
+export function gaPackNextMemetic(pop, ga, rnd) {
+  const r = gaPackNext(pop, ga, rnd);
+  const next = r.next.map((v) => packLocalSearch(ga, v).perm);
+  const evals = next.map((v) => ga.evaluate(v));
+  const fits = evals.map((e) => e.fit);
+  const best = Math.max.apply(null, fits);
+  const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
+  return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
+}
+
 /*---------------------------------------------------------------------------
    GA · 路线与配载（实验 10）
    送 6 个客户的一车货：客户有坐标和订单量（重 + 体积），一辆车一趟送完。

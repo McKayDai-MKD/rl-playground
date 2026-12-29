@@ -421,7 +421,15 @@ a.card:hover .cgo{opacity:1}
         <div class="steplist" id="packGens" aria-label="每一代的记录，点一下回看"></div>
         <div class="ctl">
           <div class="row"><label for="packMut">变异率</label><input id="packMut" type="range" min="0" max="0.4" step="0.01" value="0.12"><output id="packMutO">0.12</output></div>
-          <p class="lab-note"><b>位板数</b>只是车厢能摆几块板：7 位板和 8 位板用同一套算法，只是解的位数少一位、要排的托盘也少一张。<b>托盘上的数字是托盘号，颜色是卸货点（红最先卸 → 灰最后卸）。</b></p>
+          <div class="row" style="grid-template-columns:104px 1fr;align-items:center">
+            <label for="packLS">局部搜索精修</label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer">
+              <input type="checkbox" id="packLS" style="accent-color:var(--acc);width:16px;height:16px">
+              <span>打开 → 每代再“爬山”精修（遗传算法 + 局部搜索 = 混合算法）</span>
+            </label>
+          </div>
+          <p class="lab-note"><b>位板数</b>只是车厢能摆几块板：7 位板和 8 位板用同一套算法，只是解的位数少一位、要排的托盘也少一张。<b>托盘上的数字是托盘号，颜色是卸货点（红最先卸 → 灰最后卸）。</b><br>
+          <b>什么是混合？</b>纯遗传算法靠「交叉 + 变异」碰运气；打开局部搜索后，每一代挑完孩子还让它们「对调两个位子，变好就留下」——这就是工业里最常用的 <b>Memetic 算法</b>。你会看到它几代就到 100。</p>
         </div>
       </div>
     </div>

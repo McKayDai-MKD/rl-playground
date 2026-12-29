@@ -115,6 +115,7 @@ body.show-math .sym{display:inline}
       <a href="#world">世界模型</a>
       <a href="#offline">离线 RL</a>
       <a href="#staleness">工程现实</a>
+      <a href="#hybrid">混合算法</a>
     </div>
   </section>
 
@@ -241,8 +242,29 @@ body.show-math .sym{display:inline}
     </div>
   </section>
 
+  <section class="sec" id="hybrid">
+    <div class="sec-h"><span class="sec-n">07</span><h2>混合算法：工业里跑的从来不是「纯」的</h2></div>
+    <p class="sec-sub">教材写「GA 用于组合优化」「RL 用于决策」「整数规划能证明最优」——但真实系统里，这三者是<b>拼在一起用</b>的。混合算法（hybrid）的核心不是「谁更厉害」，而是<b>各取所长、互相补短板</b>。</p>
+    <div class="card">
+      <p><b>为什么必须混？</b>纯 GA 不保证最优、还容易早熟；纯精确算法（MILP / CP-SAT）能证明最优，但规模一大就慢、模型一复杂就写不进约束；纯 RL 不保证可行、需要海量试错。所以工业里是：</p>
+      <p><b>① GA + 局部搜索（Memetic）</b>——GA 负责「找区域」（多样性），局部搜索负责「在区域里挖到最好」（对调两个位子、变好就留）。这是物流配载、车辆路径最成熟的混合。<a href="/logistics/#packlab">在实验 09 配板上打开「局部搜索精修」</a>，看它几代就到 100；关掉回到纯 GA，要磨好几代。</p>
+      <p><b>② 精确算法 + 启发式分层</b>——上层用 GA/启发式管「派几辆车、走哪条线」，下层用 CP-SAT / 列生成解「这辆车怎么装、这条线怎么排」。顺丰「丰知」、京东「超脑」都是这种「预测 + 优化 + 决策」的分层架构。</p>
+      <p><b>③ RL + 规则护栏（safety shield）</b>——RL 学「在可行域里挑更好的」，外面套一层硬约束校验（轴重、重不压轻、先卸后装）。这是能落地的 RL 的标准做法：<b>不保证最优，但保证可行 + 接近最优</b>。</p>
+      <p><b>④ RL 当超启发式（hyper-heuristic）</b>——不让 RL 直接出方案，而是让它学「哪个邻域操作更有效、下一步搜哪里」，指挥下面的局部搜索/GA。这是 learning-to-optimize 的热门方向。</p>
+      <p><b>⑤ 自适应大邻域搜索（ALNS）</b>——不断「破坏一部分解 → 用精确/贪心修回来」，比纯 GA 更灵活；京东「与图」的智能调度明确列了 ALNS。</p>
+      <p><b>一句话判断</b>：别问「GA 还是 RL 还是精确」，要问「<b>哪个环节必须保证对（硬约束）</b>、<b>哪个环节越大越好（软目标）</b>」——精确算法管前者，启发式 / RL 管后者。</p>
+      <div class="links">
+        <a href="https://github.com/google/or-tools">google/or-tools</a>
+        <a href="https://github.com/CyberAgentAILab/neural-combinatorial-opt">neural-combinatorial-opt</a>
+        <a href="https://github.com/yashaet/learning-to-optimize">learning-to-optimize</a>
+        <a href="https://github.com/Pyomo/pyomo">Pyomo</a>
+        <a href="/logistics/">物流应用 · 实验 09–13</a>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="next">
-    <div class="sec-h"><span class="sec-n">07</span><h2>按你的位置往下走</h2></div>
+    <div class="sec-h"><span class="sec-n">08</span><h2>按你的位置往下走</h2></div>
     <div class="card">
       <p><b>如果你刚看完实验 01–05</b>：你已经有「Q 表 / 探索 / 奖励 / 状态」这四块地基。下一步就是读上面的 LLM 后训练链路——那里面的每一步都能翻译回你已经会的概念。</p>
       <p><b>如果想动手</b>：先跑 <a href="https://github.com/vwxyzjn/cleanrl">CleanRL</a> 的 PPO（一个文件，几百行），再跑 <a href="https://github.com/huggingface/trl">TRL</a> 的 GRPO 示例（一张卡就能起）。</p>

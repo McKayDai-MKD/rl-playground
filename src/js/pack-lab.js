@@ -1,4 +1,4 @@
-import { makeGaPack, gaPackNext } from './sims.js';
+import { makeGaPack, gaPackNext, gaPackNextMemetic } from './sims.js';
 import { $, COL, FONT, FX } from './rl-core.js';
 
 /* ================================================================= 09 GA·车厢配板 ==
@@ -24,6 +24,7 @@ const PACK = (() => {
   let autoTimer = null;
   let pulse = null;
   let epoch = 0;             // 每次 reset/切档位 +1；旧动画看到过期就停手
+  let localSearch = false;   // 局部搜索精修（Memoetic 开关）
 
   // 位板数（7 或 8）由分段按钮控制
   const segN = $('packN');
@@ -298,7 +299,7 @@ const PACK = (() => {
     const before = pop.map((c) => c.slice());
     if (before.length === 0 || before[0].length !== g.nSlots) { busy = false; return; }
     const b0 = bestOf(before);
-    const r2 = gaPackNext(before, g);
+    const r2 = localSearch ? gaPackNextMemetic(before, g) : gaPackNext(before, g);
     const bi = r2.stats.bestIdx;
     const evNew = r2.evals[bi];
     const newBest = r2.next[bi];
@@ -394,7 +395,7 @@ const PACK = (() => {
     $('packAuto').textContent = '暂停';
     autoTimer = setInterval(() => {
       if (busy) return;
-      const r2 = gaPackNext(pop, ga);
+      const r2 = localSearch ? gaPackNextMemetic(pop, ga) : gaPackNext(pop, ga);
       pop = r2.next; gen++;
       const evBest = r2.evals[r2.stats.bestIdx];
       snapshots.push({ pop: pop.slice(), best: r2.stats.best, mean: r2.stats.mean, ev: evBest, bestPerm: pop[r2.stats.bestIdx] });
@@ -411,6 +412,19 @@ const PACK = (() => {
     $('packMutO').textContent = (+e.target.value).toFixed(2);
     ga.cfg.mutRate = +e.target.value;
   });
+
+  // 局部搜索精修（混合算法）开关
+  if ($('packLS')) {
+    $('packLS').addEventListener('change', (e) => {
+      localSearch = e.target.checked;
+      if (localSearch) {
+        what = '<b>已打开局部搜索</b>：现在每代挑完孩子，还会「对调两个位子、变好就留下」——这就是 GA + 局部搜索的混合（Memetic）。看它几代就到 100。';
+      } else {
+        what = '<b>已关闭局部搜索</b>：回到纯遗传算法，只靠交叉 + 变异碰运气。';
+      }
+      refresh();
+    });
+  }
 
   // 位板数切换：7 / 8
   if (segN) {
