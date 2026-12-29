@@ -265,10 +265,30 @@ const G = (() => {
     // but with the same exploration the training uses — otherwise every walk
     // would be the same line and nothing would ever be learned after the 1st run.
     const eps = 0.2;
-    const a = bestA(S.state);
-    // run the real Q-learning update on this (s, a) — same code path as training
-    const r = rng(1234);
-    const upd = qLearnStep(q, grid, S.state, +$('gAlpha').value, eps, r, +$('gGam').value);
+    let a = bestA(S.state);
+    // Until the table has learned anything, all four directions are 0 and argmax
+    // would always pick "up" — which walks into the wall. Instead take a
+    // goal-seeking exploratory step, so the first clicks actually teach something.
+    const allZero = (() => { for (let i = 0; i < 4; i++) if (Math.abs(q[S.state * 4 + i]) > 1e-9) return false; return true; })();
+    if (allZero) {
+      const [r0, c0] = grid.cell(S.state);
+      const moves = [];
+      if (r0 > grid.cfg.goal[0]) moves.push(0);     // up
+      if (c0 < grid.cfg.goal[1]) moves.push(1);     // right
+      if (moves.length) a = moves[Math.floor(rng(S.moves + 7)() * moves.length)];
+      // perform the step with THIS action (qLearnStep would re-pick with argmax)
+      const { s2, reward } = grid.step(S.state, a);
+      const oldQ = q[S.state * 4 + a];
+      const maxNext = q[s2 * 4 + bestA(s2)];
+      const target = reward + (+$('gGam').value) * maxNext;
+      const newQ = oldQ + (+$('gAlpha').value) * (target - oldQ);
+      q[S.state * 4 + a] = newQ;
+      var upd = { s2, reward, a, oldQ, target, newQ, nextMax: maxNext };
+    } else {
+      const r = rng(1234);
+      upd = qLearnStep(q, grid, S.state, +$('gAlpha').value, eps, r, +$('gGam').value);
+    }
+    upd.a = a;
     S.eq = { s: S.state, a, s2: upd.s2, r: upd.reward, oldQ: upd.oldQ, target: upd.target, newQ: upd.newQ, nextMax: upd.nextMax };
     S.state = upd.s2;
     S.moves++; S.total += upd.reward; S.lastA = a;
@@ -381,19 +401,23 @@ const G = (() => {
     drawStepperBase();
     const what = $('gWhat');
     if (!S.eq) {
-      what.innerHTML = '<span class="big">从起点出发</span>现在表里全是 0——它什么都不知道。按「下一步」，看它走一步、表改一格。';
+      what.innerHTML = '<span class="big">从起点出发</span>现在表里全是 0——它什么都不知道。按「下一步」，看它走一步、表改一格。<br><span style="color:var(--text-3);font-size:12px">提示：每走一步固定扣 0.04 分（"走路费"），踩到陷阱 −1，走到终点 +1——所以你会先看到一片 −0.04。</span>';
     } else {
       const e = S.eq;
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
       const moved = e.s2 !== e.s;
       // a compact "formula strip" the reader can follow without symbols:
       // 旧值 → 目标值 → 新值, plus what the move earned
+      const rewardWhy = Math.abs(e.r + 0.04) < 0.001 ? '得分 ' + e.r.toFixed(2) + '（走路费 · 每步固定扣 0.04）'
+        : e.r > 0.5 ? '得分 ' + e.r.toFixed(2) + '（到达终点 +1）'
+        : e.r < -0.5 ? '得分 ' + e.r.toFixed(2) + '（踩到陷阱 −1）'
+        : '得分 ' + e.r.toFixed(2);
       what.innerHTML =
-        `<span class="big">第 ${S.moves} 步：${moved ? '从 (' + (sr0 + 1) + ',' + (sc0 + 1) + ') 走到 (' + (sr2 + 1) + ',' + (sc2 + 1) + ')' : '撞墙了，没动'}　得分 ${e.r.toFixed(2)}</span>` +
+        `<span class="big">第 ${S.moves} 步：${moved ? '从 (' + (sr0 + 1) + ',' + (sc0 + 1) + ') 走到 (' + (sr2 + 1) + ',' + (sc2 + 1) + ')' : '撞墙了，没动'}　<span class="rw">${rewardWhy}</span></span>` +
         `<span class="fx">` +
           `<span class="fx-i"><b>${e.oldQ.toFixed(2)}</b><i>旧值</i></span>` +
           `<span class="fx-a">→</span>` +
-          `<span class="fx-i"><b>${e.target.toFixed(2)}</b><i>目标 = ${e.r.toFixed(2)} + 折扣×${e.nextMax.toFixed(2)}</i></span>` +
+          `<span class="fx-i"><b>${e.target.toFixed(2)}</b><i>目标 = ${e.r.toFixed(2)}（${e.r <= -0.039 && e.r >= -0.041 ? '走路费' : '得分'}）+ 折扣×${e.nextMax.toFixed(2)}</i></span>` +
           `<span class="fx-a">→</span>` +
           `<span class="fx-i hot"><b>${e.newQ.toFixed(2)}</b><i>新值 · 挪了 ${(+$('gAlpha').value).toFixed(2)}</i></span>` +
         `</span>`;
@@ -413,7 +437,8 @@ const G = (() => {
       tr.insertBefore(line, tr.firstChild);
       while (tr.children.length > 12) tr.removeChild(tr.lastChild);
     }
-    $('gNext').disabled = S.done;
+    $('gNext').disabled = false;                    // at the end the button restarts the run
+    $('gNext').textContent = S.done ? '再走一趟' : '下一步';
   }
   function isGoalState(s) { const [r, c] = grid.cell(s); return grid.isGoal(r, c); }
 
