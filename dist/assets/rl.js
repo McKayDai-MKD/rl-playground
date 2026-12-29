@@ -259,61 +259,72 @@ const G = (() => {
   }
 
   /* ---------- stepper ---------- */
+  // The stepper is a 4-beat story. Each click plays ONE beat and finishes
+  // before the next click: ① 走一步 ② 拿分 ③ 改表 ④ 为什么是这个方向.
+  // Nothing is on screen that has not just been explained.
+  const BEAT_MS = 620;
+  const BEAT_NAMES = ['① 走一步', '② 拿分', '③ 改表', '④ 决定下一步'];
+
   function stepOnce() {
     if (S.done) return false;
-    // the visitor's "next step" is the agent's *behaviour policy*: mostly greedy,
-    // but with the same exploration the training uses — otherwise every walk
-    // would be the same line and nothing would ever be learned after the 1st run.
     const eps = 0.2;
-    let a = bestA(S.state);
-    // Until the table has learned anything, all four directions are 0 and argmax
-    // would always pick "up" — which walks into the wall. Instead take a
-    // goal-seeking exploratory step, so the first clicks actually teach something.
-    const allZero = (() => { for (let i = 0; i < 4; i++) if (Math.abs(q[S.state * 4 + i]) > 1e-9) return false; return true; })();
-    if (allZero) {
-      const [r0, c0] = grid.cell(S.state);
-      const moves = [];
-      if (r0 > grid.cfg.goal[0]) moves.push(0);     // up
-      if (c0 < grid.cfg.goal[1]) moves.push(1);     // right
-      if (moves.length) a = moves[Math.floor(rng(S.moves + 7)() * moves.length)];
-      // perform the step with THIS action (qLearnStep would re-pick with argmax)
-      const { s2, reward } = grid.step(S.state, a);
-      const oldQ = q[S.state * 4 + a];
-      const maxNext = q[s2 * 4 + bestA(s2)];
-      const target = reward + (+$('gGam').value) * maxNext;
-      const newQ = oldQ + (+$('gAlpha').value) * (target - oldQ);
-      q[S.state * 4 + a] = newQ;
-      var upd = { s2, reward, a, oldQ, target, newQ, nextMax: maxNext };
-    } else {
-      const r = rng(1234);
-      upd = qLearnStep(q, grid, S.state, +$('gAlpha').value, eps, r, +$('gGam').value);
+    const alpha = +$('gAlpha').value, gamma = +$('gGam').value;
+
+    // The four directions from here, with their current Q value.
+    const [r0, c0] = grid.cell(S.state);
+    const cand = [0, 1, 2, 3].map((a) => {
+      const st = grid.step(S.state, a);
+      const [r1, c1] = grid.cell(st.s2);
+      const valid = !(st.s2 === S.state && st.reward <= -0.039);   // wall = no move
+      return { a, q: q[S.state * 4 + a], valid, s2: st.s2, r: st.reward,
+        name: NAME[a], to: `(${r1 + 1},${c1 + 1})` };
+    });
+    // pick: greedy, but on a brand-new table all four are 0 → prefer the
+    // direction that leads toward the goal so the first click is not a wall
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (cand[k].q > cand[best].q) best = k;
+    if (cand[best].q === 0) {
+      const pref = [0, 1].filter((a) => cand[a].valid);   // up, right
+      if (pref.length) best = pref[Math.floor(rng(S.moves + 7)() * pref.length)];
     }
-    upd.a = a;
-    S.eq = { s: S.state, a, s2: upd.s2, r: upd.reward, oldQ: upd.oldQ, target: upd.target, newQ: upd.newQ, nextMax: upd.nextMax };
-    S.state = upd.s2;
-    S.moves++; S.total += upd.reward; S.lastA = a;
-    S.trail.push(upd.s2);
-    const [rr, cc] = grid.cell(upd.s2);
+    const c = cand[best];
+
+    const oldQ = q[S.state * 4 + c.a];
+    const maxNext = q[c.s2 * 4 + bestA(c.s2)];
+    const target = c.r + gamma * maxNext;
+    const newQ = oldQ + alpha * (target - oldQ);
+    q[S.state * 4 + c.a] = newQ;
+
+    S.eq = { s: S.state, a: c.a, s2: c.s2, r: c.r, oldQ, target, newQ,
+      nextMax: maxNext, cand, chosen: c.a, beat: 0, beatStart: performance.now() };
+    S.state = c.s2;
+    S.moves++; S.total += c.r; S.lastA = c.a;
+    S.trail.push(c.s2);
+    const [rr, cc] = grid.cell(c.s2);
     if (grid.isGoal(rr, cc) || grid.isTrap(rr, cc)) S.done = true;
-    startBump(upd.s);
+    S.beatTimer = 1;
     return true;
   }
 
-  // one-shot "the number just moved" pulse on the cell that changed
-  function startBump(cell) {
-    S.bump = { cell, at: performance.now(), dir: null };
+  // animate the current beat, then stop (the page waits for the reader's click)
+  function playBeats() {
+    const e = S.eq;
+    if (!e) { renderStepper(); return; }
+    e.beat = 0; e.beatStart = performance.now();
     cancelAnimationFrame(S.anim);
     const tick = () => {
-      if (!S.bump) return;
-      const t = (performance.now() - S.bump.at) / 700;
-      S.bump.phase = Math.min(1, t);
+      const t = (performance.now() - e.beatStart) / BEAT_MS;
       drawStepperBase();
-      if (t < 1) S.anim = requestAnimationFrame(tick);
-      else { S.bump = null; drawStepperBase(); }
+      if (t < 1) { S.anim = requestAnimationFrame(tick); }
+      else {
+        if (e.beat < 3) { e.beat++; e.beatStart = performance.now(); renderStepper(); S.anim = requestAnimationFrame(tick); }
+        else { S.anim = 0; e.beat = 4; renderStepper(); }
+      }
     };
     S.anim = requestAnimationFrame(tick);
   }
 
+  /* ---------- 4-beat paint ---------- */
   function drawStepperBase() {
     const [w, h] = sizeCanvas(stepBoard);
     drawGrid(sctx, stepBoard, { highlight: S.state });
@@ -324,7 +335,6 @@ const G = (() => {
       if (grid.isWall(r, c)) continue;
       qText(sctx, ox + c * cell + cell / 2, ox + r * cell + cell / 2, r * grid.cols + c, cell);
     }
-    // best path of the last completed run (dashed, faint — so you can see it got better)
     if (S.bestPath && S.bestPath.length > 1) {
       sctx.strokeStyle = 'rgba(53,208,127,.5)'; sctx.lineWidth = 1.6; sctx.setLineDash([4, 4]);
       sctx.beginPath();
@@ -344,100 +354,137 @@ const G = (() => {
     sctx.beginPath(); sctx.arc(ox + sc * cell + cell / 2, ox + sr * cell + cell / 2, cell * 0.125, 0, Math.PI * 2);
     sctx.fillStyle = COL.blue; sctx.fill();
 
-    // formula-driven pulse: flash the cell the formula is talking about
-    if (S.pulse) {
-      const pu = S.pulse;
-      const ph = Math.min(1, (performance.now() - pu.at) / 900);
-      const ring = (cellIdx, color, label) => {
-        if (cellIdx == null || cellIdx < 0) return;
-        const [r, c] = grid.cell(cellIdx);
-        const px = ox + c * cell + cell / 2, py = ox + r * cell + cell / 2;
-        // filled ring: 扩一个大圈 + 一个亮边框
+    const e = S.eq;
+    const now = performance.now();
+    const beat = e ? Math.min(e.beat, 4) : 0;
+    const bt = e ? Math.min(1, (now - e.beatStart) / BEAT_MS) : 0;
+
+    // helper: ring on a cell
+    const ring = (cellIdx, color, label, size) => {
+      if (cellIdx == null || cellIdx < 0) return;
+      const [r, c] = grid.cell(cellIdx);
+      const px = ox + c * cell + cell / 2, py = ox + r * cell + cell / 2;
+      sctx.beginPath();
+      sctx.arc(px, py, cell * (size || 0.34) * (0.8 + 0.4 * bt), 0, Math.PI * 2);
+      sctx.strokeStyle = color; sctx.lineWidth = 2.4; sctx.stroke();
+      if (label) {
+        sctx.fillStyle = color; sctx.font = '600 11px ui-monospace,Menlo,Consolas,monospace';
+        sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+        sctx.fillText(label, px, py - cell * 0.62);
+      }
+    };
+
+    if (e) {
+      const a = e.chosen;
+      const [r0, c0] = grid.cell(e.s);
+      const [r2, c2] = grid.cell(e.s2);
+      const moved = e.s2 !== e.s;
+      const px = ox + c0 * cell + cell / 2, py = ox + r0 * cell + cell / 2;
+      const qx = ox + c2 * cell + cell / 2, qy = ox + r2 * cell + cell / 2;
+
+      // ① 走一步: arrow from the current cell to the chosen neighbour
+      if (beat >= 1) {
+        const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][a];
+        if (moved) {
+          const ax = px + dir[0] * cell * 0.18, ay = py + dir[1] * cell * 0.18;
+          const bx = qx - dir[0] * cell * 0.18, by = qy - dir[1] * cell * 0.18;
+          sctx.strokeStyle = COL.acc; sctx.lineWidth = 3;
+          sctx.beginPath(); sctx.moveTo(ax, ay); sctx.lineTo(bx, by); sctx.stroke();
+          sctx.beginPath(); sctx.moveTo(bx, by);
+          sctx.lineTo(bx - dir[0] * 9 - dir[1] * 5, by - dir[1] * 9 - dir[0] * 5);
+          sctx.lineTo(bx - dir[0] * 9 + dir[1] * 5, by - dir[1] * 9 + dir[0] * 5);
+          sctx.closePath(); sctx.fillStyle = COL.acc; sctx.fill();
+        }
+        // the other three options: dim (you did NOT take them)
+        candDots(sctx, e.cand, a, ox, oy(), cell, grid);
+      }
+      // ② 拿分: ring the cell landed on + show the reward
+      if (beat >= 2) {
+        const isGoal = grid.isGoal(r2, c2), isTrap = grid.isTrap(r2, c2);
+        ring(e.s2, isGoal ? COL.ok : isTrap ? COL.trap : COL.warn, '', 0.40);
+        sctx.fillStyle = isGoal ? COL.ok : isTrap ? COL.trap : COL.warn;
+        sctx.font = '600 10px ui-monospace,Menlo,Consolas,monospace';
+        sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+        sctx.fillText((e.r >= 0 ? '+' : '') + e.r.toFixed(2), qx, qy + cell * 0.62);
+      }
+      // ③ 改表: ring the cell whose Q just changed, and show the number
+      if (beat >= 3) {
+        ring(e.s, COL.acc2, '', 0.46);
+        // the number that just changed, shown in a little pill at the cell's top-right
+        const lx = px + cell * 0.5, ly = py - cell * 0.5;
+        sctx.fillStyle = 'rgba(10,11,14,.85)';
+        sctx.fillRect(lx - 18, ly - 9, 36, 16);
+        sctx.strokeStyle = COL.acc2; sctx.lineWidth = 1; sctx.strokeRect(lx - 18, ly - 9, 36, 16);
+        sctx.fillStyle = COL.acc2; sctx.font = '600 10px ui-monospace,Menlo,Consolas,monospace';
+        sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+        sctx.fillText(e.newQ.toFixed(2), lx, ly);
+      }
+      // ④ 决定下一步: the best of the four directions gets a crown
+      if (beat >= 4) {
+        // "next time I'll go this way": a small arrowhead on the chosen edge
+        const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][a];
+        const tx = px + dir[0] * cell * 0.66, ty = py + dir[1] * cell * 0.66;
+        sctx.fillStyle = COL.acc2;
         sctx.beginPath();
-        sctx.arc(px, py, cell * (0.30 + ph * 0.55), 0, Math.PI * 2);
-        sctx.strokeStyle = color.replace('ALPHA', String((1 - ph) * 0.9));
-        sctx.lineWidth = 2.4; sctx.stroke();
-        sctx.strokeStyle = color.replace('ALPHA', String((1 - ph) * 0.5));
-        sctx.lineWidth = 1;
-        sctx.strokeRect(px - cell * 0.42, py - cell * 0.42, cell * 0.84, cell * 0.84);
-        if (label) {
-          sctx.fillStyle = color.replace('ALPHA', String(1 - ph));
-          sctx.font = '600 11px ui-monospace,Menlo,Consolas,monospace';
-          sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
-          sctx.fillText(label, px, py - cell * 0.62);
-        }
-      };
-      const eq = S.eq;
-      if (eq) {
-        if (pu.kind === 'old' || pu.kind === 'new') {
-          ring(eq.s, pu.kind === 'new' ? 'rgba(255,131,104,ALPHA)' : 'rgba(255,176,46,ALPHA)', pu.kind === 'new' ? '新值' : '旧值');
-        } else if (pu.kind === 'reward') {
-          const g = grid.isGoal(...grid.cell(eq.s2)) ? 'rgba(53,208,127,ALPHA)' : grid.isTrap(...grid.cell(eq.s2)) ? 'rgba(255,90,60,ALPHA)' : 'rgba(255,176,46,ALPHA)';
-          ring(eq.s2, g, 'r = ' + eq.r.toFixed(2));
-        } else if (pu.kind === 'next') {
-          ring(eq.s2, 'rgba(90,162,255,ALPHA)', 'max Q(s′)');
-        }
+        sctx.moveTo(tx + dir[0] * 8, ty + dir[1] * 8);
+        sctx.lineTo(tx - dir[1] * 6, ty - dir[0] * 6);
+        sctx.lineTo(tx + dir[1] * 6, ty + dir[0] * 6);
+        sctx.closePath(); sctx.fill();
       }
     }
-
-    // bump: a ring that expands and fades on the cell whose value just changed
-    if (S.bump) {
-      const [br, bc] = grid.cell(S.bump.cell);
-      const bx = ox + bc * cell + cell / 2, by = ox + br * cell + cell / 2;
-      const ph = S.bump.phase || 0;
-      sctx.beginPath();
-      sctx.arc(bx, by, cell * (0.18 + ph * 0.55), 0, Math.PI * 2);
-      sctx.strokeStyle = `rgba(255,131,104,${(1 - ph) * 0.9})`;
-      sctx.lineWidth = 2.4; sctx.stroke();
-      // a little "＋" chip near that cell
-      sctx.fillStyle = `rgba(255,131,104,${1 - ph})`;
-      sctx.font = '600 11px ui-monospace,Menlo,Consolas,monospace';
-      sctx.textAlign = 'left'; sctx.textBaseline = 'middle';
-      sctx.fillText('变', bx + cell * 0.28, by - cell * 0.28);
-    }
+    return { beat, bt };
   }
 
+  // dim dots on the 3 directions you did NOT pick + their Q values
+  function candDots(ctx, cand, chosen, ox, oy, cell, g) {
+    for (const c of cand) {
+      if (c.a === chosen || !c.valid) continue;
+      const [r, col] = g.cell(c.s2);
+      ctx.beginPath();
+      ctx.arc(ox + col * cell + cell / 2, oy + r * cell + cell / 2, cell * 0.05, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(100,109,125,.5)'; ctx.fill();
+    }
+  }
+  function oy() { return 14; }
+
+  /* ---------- text ---------- */
   function renderStepper() {
-    drawStepperBase();
+    const e = S.eq;
     const what = $('gWhat');
-    if (!S.eq) {
-      what.innerHTML = '<span class="big">从起点出发</span>现在表里全是 0——它什么都不知道。按「下一步」，看它走一步、表改一格。<br><span style="color:var(--text-3);font-size:12px">提示：每走一步固定扣 0.04 分（"走路费"），踩到陷阱 −1，走到终点 +1——所以你会先看到一片 −0.04。</span>';
+    if (!e) {
+      what.innerHTML = '<span class="big">它现在什么都不会</span>' +
+        '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
+        '<span class="beats">① 走一步 → ② 拿分 → ③ 改表 → ④ 决定下一步</span>' +
+        '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。</span>';
     } else {
-      const e = S.eq;
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
       const moved = e.s2 !== e.s;
-      // a compact "formula strip" the reader can follow without symbols:
-      // 旧值 → 目标值 → 新值, plus what the move earned
-      const rewardWhy = Math.abs(e.r + 0.04) < 0.001 ? '得分 ' + e.r.toFixed(2) + '（走路费 · 每步固定扣 0.04）'
-        : e.r > 0.5 ? '得分 ' + e.r.toFixed(2) + '（到达终点 +1）'
-        : e.r < -0.5 ? '得分 ' + e.r.toFixed(2) + '（踩到陷阱 −1）'
+      // the reward, in words, for the reader who does not read numbers fluently
+      const rewardLine = Math.abs(e.r + 0.04) < 0.001 ? '走路费：每步固定扣 0.04'
+        : e.r > 0.5 ? '到达终点：+1'
+        : e.r < -0.5 ? '踩到陷阱：−1'
         : '得分 ' + e.r.toFixed(2);
-      what.innerHTML =
-        `<span class="big">第 ${S.moves} 步：${moved ? '从 (' + (sr0 + 1) + ',' + (sc0 + 1) + ') 走到 (' + (sr2 + 1) + ',' + (sc2 + 1) + ')' : '撞墙了，没动'}　<span class="rw">${rewardWhy}</span></span>` +
-        `<span class="fx">` +
-          `<span class="fx-i"><b>${e.oldQ.toFixed(2)}</b><i>旧值</i></span>` +
-          `<span class="fx-a">→</span>` +
-          `<span class="fx-i"><b>${e.target.toFixed(2)}</b><i>目标 = ${e.r.toFixed(2)}（${e.r <= -0.039 && e.r >= -0.041 ? '走路费' : '得分'}）+ 折扣×${e.nextMax.toFixed(2)}</i></span>` +
-          `<span class="fx-a">→</span>` +
-          `<span class="fx-i hot"><b>${e.newQ.toFixed(2)}</b><i>新值 · 挪了 ${(+$('gAlpha').value).toFixed(2)}</i></span>` +
-        `</span>`;
-    }
-    $('gMoves').textContent = String(S.moves);
-    $('gTot').textContent = S.total.toFixed(2);
-    $('gEnd').textContent = S.done ? (isGoalState(S.state) ? '到了 ✓' : '踩到陷阱 ✗') : '—';
-    $('gEnd').className = 'v' + (S.done ? (isGoalState(S.state) ? ' ok' : '') : '');
+      const oldQ = e.oldQ.toFixed(2), newQ = e.newQ.toFixed(2);
+      const arrow = moved ? `从 (${sr0 + 1},${sc0 + 1}) 走到 (${sr2 + 1},${sc2 + 1})`
+        : '撞墙了，原地不动（也扣走路费）';
 
-    // trace lines
-    const tr = $('gTrace');
-    if (S.eq) {
-      const e = S.eq;
-      const line = document.createElement('div'); line.className = 'ln';
-      line.innerHTML = `step ${S.moves} · ${NAME_EN[e.a]} · Q ${e.oldQ.toFixed(2)} → <b>${e.newQ.toFixed(2)}</b>` +
-        `　(${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)}×${e.nextMax.toFixed(2)})`;
-      tr.insertBefore(line, tr.firstChild);
-      while (tr.children.length > 12) tr.removeChild(tr.lastChild);
+      // one line per beat, no repetition: the canvas already draws the ring/arrow,
+      // the text only says what the ring means.
+      const lines = [
+        `<b>① 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}`,
+        `<b>② 拿分</b>　${rewardLine}`,
+        `<b>③ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
+        `<b>④ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
+      ];
+      const cur = Math.min(e.beat, 4);
+      what.innerHTML = `<span class="big">第 ${S.moves} 步</span>` + lines.slice(0, Math.max(1, cur)).join('<br>') +
+        (cur >= 3 ? `<div class="hint">目标值 = ${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)} × ${e.nextMax.toFixed(2)} = ${e.target.toFixed(2)}（得分 + 折扣 × 下一格最好）</div>` : '');
+      $('gMoves').textContent = String(S.moves);
+      $('gTot').textContent = S.total.toFixed(2);
+      $('gEnd').textContent = S.done ? (isGoalState(S.state) ? '到了 ✓' : '踩到陷阱 ✗') : '—';
+      $('gEnd').className = 'v' + (S.done ? (isGoalState(S.state) ? ' ok' : '') : '');
     }
-    $('gNext').disabled = false;                    // at the end the button restarts the run
+    $('gNext').disabled = false;
     $('gNext').textContent = S.done ? '再走一趟' : '下一步';
   }
   function isGoalState(s) { const [r, c] = grid.cell(s); return grid.isGoal(r, c); }
@@ -454,9 +501,10 @@ const G = (() => {
     if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; return; }
     $('gAuto').textContent = '暂停';
     const tick = () => {
+      if (S.done) { $('gAuto').textContent = '自动走'; S.autoTimer = null; renderStepper(); return; }
       if (!stepOnce()) { $('gAuto').textContent = '自动走'; S.autoTimer = null; renderStepper(); return; }
-      renderStepper();
-      S.autoTimer = setTimeout(tick, 550);
+      renderStepper(); playBeats();
+      S.autoTimer = setTimeout(tick, BEAT_MS * 4 + 400);
     };
     tick();
   }
@@ -559,7 +607,7 @@ const G = (() => {
   // wire
   $('gNext').addEventListener('click', () => {
     if (S.done) { newRun(); S.episodes++; renderStepper(); return; }
-    if (stepOnce()) renderStepper();
+    if (stepOnce()) { renderStepper(); playBeats(); }
   });
   const goBulk = document.getElementById('gGoBulk');
   if (goBulk) goBulk.addEventListener('click', () => {
@@ -569,7 +617,7 @@ const G = (() => {
   $('gAuto').addEventListener('click', autoRun);
   $('gNew').addEventListener('click', () => { if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; } newRun(); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) { if (stepOnce()) renderStepper(); }
+    if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) { if (stepOnce()) { renderStepper(); playBeats(); } }
   });
   $('gRun').addEventListener('click', () => run(100));
   $('gReset').addEventListener('click', resetBulk);
