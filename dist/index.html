@@ -154,6 +154,15 @@ details.more summary{cursor:pointer;color:var(--text-2);font-size:13px;list-styl
 details.more summary::before{content:"补充实验 ";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--text-3)}
 @media(max-width:720px){.stepper{flex-direction:column}.stepper .board{max-width:100%}}
 
+
+/* references: every external link is a GitHub repo */
+.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 26px;margin-top:6px}
+.refs a{display:block;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.refs a:hover{text-decoration:none}
+.refs .rr{font-family:var(--mono);font-size:12.5px;color:var(--text);letter-spacing:-.01em;display:block}
+.refs a:hover .rr{color:var(--acc-2)}
+.refs .rd{font-size:12px;color:var(--text-3);display:block;margin-top:2px}
+
 /* chart */
 .chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 
@@ -544,6 +553,25 @@ uint8_t pick_action(float temp, float feel) {
     </div>
   </section>
 
+
+  <section class="sec" id="refs">
+    <div class="sec-h">
+      <span class="sec-n">延伸阅读</span>
+      <h2>每个引用都指向 GitHub 上的开源仓库</h2>
+    </div>
+    <p class="sec-sub">本站的代码同样开源在 GitHub；下面这些是行业里公认的替代方案与参考实现，<b>全部是仓库地址，不是文档站</b>。</p>
+    <div class="refs">
+      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本页源码：五个实验的模拟引擎与页面</span></a>
+      <a href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="rr">Farama-Foundation / Gymnasium</span><span class="rd">RL 标准环境接口（reset / step），CartPole、FrozenLake 等</span></a>
+      <a href="https://github.com/vwxyzjn/cleanrl" target="_blank" rel="noopener"><span class="rr">vwxyzjn / CleanRL</span><span class="rd">单文件算法实现，每个算法一个文件，适合读源码</span></a>
+      <a href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="rr">DLR-RM / stable-baselines3</span><span class="rd">最常用的 RL 训练库：PPO / DQN / SAC，一行 model.learn()</span></a>
+      <a href="https://github.com/OpenAI/spinningup" target="_blank" rel="noopener"><span class="rr">OpenAI / spinningup</span><span class="rd">原理 + 参考实现，最系统的入门读物</span></a>
+      <a href="https://github.com/huggingface/deep-rl-class" target="_blank" rel="noopener"><span class="rr">huggingface / deep-rl-class</span><span class="rd">边学边训的实战课程（带排行榜）</span></a>
+      <a href="https://github.com/huggingface/trl" target="_blank" rel="noopener"><span class="rr">huggingface / trl</span><span class="rd">RLHF / DPO / GRPO：大模型对齐那一段的工具</span></a>
+      <a href="https://github.com/google-deepmind/mujoco" target="_blank" rel="noopener"><span class="rr">google-deepmind / mujoco</span><span class="rd">物理仿真引擎，控制类任务经典</span></a>
+    </div>
+  </section>
+
   <section class="sec" id="more">
     <div class="sec-h">
       <span class="sec-n">继续读</span>
@@ -563,16 +591,16 @@ uint8_t pick_action(float temp, float feel) {
     </div>
     <div class="cards">
       <a class="card" href="#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
-      <a class="card" href="https://gymnasium.farama.org/" target="_blank" rel="noopener"><span class="n">02</span><h4>换一个环境</h4><p>把 5×5 改成 10×10、换地形，看看同样的超参还灵不灵。真正的坑从这里开始（Gymnasium 是现在新库）。</p><span class="cgo">去 Gymnasium →</span></a>
-      <a class="card" href="https://stable-baselines3.readthedocs.io/" target="_blank" rel="noopener"><span class="n">03</span><h4>从表到函数</h4><p>网格小所以能存表；CartPole 状态是连续的，表存不下 → 这才是 DQN 要解决的问题。</p><span class="cgo">看 Stable-Baselines3 →</span></a>
-      <a class="card" href="https://spinningup.openai.com/" target="_blank" rel="noopener"><span class="n">04</span><h4>再看 PPO / RLHF</h4><p>上面搞定后，LLM 对齐（PPO→DPO→GRPO）才是当下真正热的一段。</p><span class="cgo">读 Spinning Up →</span></a>
+      <a class="card" href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="n">02</span><h4>换一个环境</h4><p>把 5×5 改成 10×10、换地形，看看同样的超参还灵不灵。真正的坑从这里开始（Gymnasium 是现在的新库）。</p><span class="cgo">GitHub · Gymnasium →</span></a>
+      <a class="card" href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="n">03</span><h4>从表到函数</h4><p>网格小所以能存表；CartPole 状态是连续的，表存不下 → 这才是 DQN 要解决的问题。</p><span class="cgo">GitHub · Stable-Baselines3 →</span></a>
+      <a class="card" href="https://github.com/OpenAI/spinningup" target="_blank" rel="noopener"><span class="n">04</span><h4>再看 PPO / RLHF</h4><p>上面搞定后，LLM 对齐（PPO→DPO→GRPO）才是当下真正热的一段。</p><span class="cgo">GitHub · Spinning Up →</span></a>
     </div>
   </section>
 
   <footer class="foot">
     <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
     <span class="footnav">
-      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a>
+      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
     </span>
   </footer>
 </div>
