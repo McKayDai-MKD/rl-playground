@@ -105,55 +105,67 @@ const FX = (() => {
   apply();
 })();
 
-/* ================================================================ 01 grid == */
+/* ================================================================ 01 grid ==
+   Demo 1 is told in TWO ACTS, because a learner's first question is
+   "where did these table values come from?":
+
+     Act 1 · 训练  (mode = 'train')
+       A brand-new empty table. Every step walks, gets a reward, and
+       rewrites ONE number. The table is being BUILT in front of you.
+
+     Act 2 · 回放  (mode = 'run')
+       A frozen copy of the learned table. It only reads values, never
+       writes them. This is "运行阶段" — what deployment looks like.
+
+   The two rules for the run act (no learning, no ε, no rewriting) are
+   different from the training act on purpose: 训练 allows mistakes,
+   运行 does not.
+   ========================================================================= */
 
 const G = (() => {
-  const stepBoard = $('gBoard');            // the interactive single-step board
+  const stepBoard = $('gBoard');
   const sctx = stepBoard.getContext('2d');
-  const growBoard = $('gridBoard');         // the "train a hundred episodes" board
+  const growBoard = $('gridBoard');
   const gctx = growBoard.getContext('2d');
   const chart = $('gChart');
   const cctx = chart.getContext('2d');
   const grid = makeGrid();
-  const q = makeQ(grid);
+  const q = makeQ(grid);            // the table (shared by both acts)
   const rnd = rng(42);
+  let trained = false;              // has the training act reached a learned table?
 
-  // ---- stepper state (one move at a time) ----
+  const ALPHA0 = 0.2, GAMMA0 = 0.95;
+
+  const NAME = ['上', '右', '下', '左'];
+  const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
   const S = {
+    mode: 'train',            // 'train' | 'run'
     state: grid.start, moves: 0, total: 0,
-    eq: null,                  // last update payload {s, a, r, s2, oldQ, target, newQ}
-    trail: [],                 // visited cells (for a faint path)
+    eq: null,                 // last update payload
+    trail: [],
     done: false, lastA: -1,
     autoTimer: null,
-    episodes: 0,               // completed runs
-    walkNo: 1,                 // which walk we are on (第几趟)
-    bestPath: null,            // last finished run: {cells:[...], won:bool}
-    walkLog: [],               // per-walk record: {no, cells, ret, won}
-    lastSummary: null,         // the walk that just ended (shown once, then next walk starts)
-    bump: null,                // {cell, at, dir} — one-shot value-change animation
-    anim: 0,                   // requestAnimationFrame handle
-    pulse: null,               // {kind:'old'|'reward'|'next'|'new', at} — flashed by the formula player
+    walkNo: 1,
+    bestPath: null,
+    walkLog: [],
+    lastSummary: null,
+    pulse: null,
+    anim: 0,
   };
 
-  // what each formula token points at on the board (the formula and the grid
-  // light up on the same beat — that is the whole point of this feature)
   const ROLE_PULSE = {
-    old:   { kind: 'old' },      // 旧值: 刚改过的那格
-    old2:  { kind: 'old' },
-    alpha: { kind: 'alpha' },    // 学习率: 没有格子 → 只闪公式
-    reward:{ kind: 'reward' },   // r: 刚踩到的那格（或撞墙）
-    discount:{ kind: 'discount' },// γ: 无格子
-    next:  { kind: 'next' },     // max Q(s′): 下一格
-    new:   { kind: 'new' },      // 新值: 刚改过的那格
+    old: { kind: 'old' }, old2: { kind: 'old' },
+    alpha: { kind: 'alpha' }, reward: { kind: 'reward' },
+    discount: { kind: 'discount' }, next: { kind: 'next' }, new: { kind: 'new' },
   };
 
   document.addEventListener('rl-fx-token', (e) => {
     const role = e.detail;
-    if (String(role).startsWith('grpo-')) return;   // those belong to the GRPO lab
+    if (String(role).startsWith('grpo-')) return;
     const p = ROLE_PULSE[role];
     if (!p) return;
     S.pulse = { kind: p.kind, at: performance.now(), role };
-    // a short-lived overlay; the stepper redraws at 60fps while it is alive
     const tick = () => {
       if (!S.pulse) return;
       const t = (performance.now() - S.pulse.at) / 900;
@@ -164,18 +176,13 @@ const G = (() => {
     requestAnimationFrame(tick);
   });
 
-  // ---- bulk-train state (the old lab, now inside <details>) ----
-  let episodes = 0, history = [], lastA2 = -1, trace = [];
-  const NAME = ['上', '右', '下', '左'];
-  const NAME_EN = ['up', 'right', 'down', 'left'];
-
+  let episodes = 0, history = [];
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = c.clientWidth || c.width;
     const h = c.clientHeight || c.height;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
-      c.width = Math.round(w * dpr);
-      c.height = Math.round(h * dpr);
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     }
     c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
     return [w, h];
@@ -187,6 +194,7 @@ const G = (() => {
     for (let k = 1; k < 4; k++) if (q[s * 4 + k] > q[s * 4 + b]) b = k;
     return b;
   };
+  const isGoalState = (s) => { const [r, c] = grid.cell(s); return grid.isGoal(r, c); };
 
   /* ---------- drawing ---------- */
   function drawGrid(ctx, board, opts) {
@@ -219,12 +227,11 @@ const G = (() => {
         else if (isTrap) { ctx.fillStyle = COL.trap; ctx.fillText('陷', x + cell / 2, y + cell / 2); }
         else if (isWall) { ctx.fillStyle = COL.text3; ctx.fillText('墙', x + cell / 2, y + cell / 2); }
 
-        // greedy arrow, when learned
         if (showArrows && !isGoal && !isTrap && !isWall) {
           const a = bestA(s), v = q[s * 4 + a];
           if (v > 0.02) {
             const cx = x + cell / 2, cy = y + cell / 2, len = cell * 0.22;
-            const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][a];
+            const dir = DIR[a];
             const sx = cx + dir[0] * cell * 0.10, sy = cy + dir[1] * cell * 0.10;
             const ex = sx + dir[0] * len, ey = sy + dir[1] * len;
             ctx.strokeStyle = 'rgba(238,241,246,.55)'; ctx.lineWidth = 1.4;
@@ -239,21 +246,18 @@ const G = (() => {
     }
   }
 
-  // per-cell readout: the four Q values, one decimal, printed over the
-  // painted value. Below 0.05 everything is still noise → show a dot.
   function qText(ctx, x, y, s, cell) {
     if (grid.isWall(...grid.cell(s))) return;
     const vals = [0, 1, 2, 3].map((k) => q[s * 4 + k]);
     let top = 0;
     for (let k = 1; k < 4; k++) if (vals[k] > vals[top]) top = k;
-    // the cell that was just updated shows each direction's value in full
     const just = !!(S.eq && S.eq.s === s);
     const fs = Math.max(10, Math.round(cell * 0.19));
     ctx.font = fs + "px ui-monospace,'SF Mono',Menlo,Consolas,monospace";
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const off = cell * 0.26;
     for (let k = 0; k < 4; k++) {
-      const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][k];
+      const dir = DIR[k];
       const tx = x + dir[0] * off, ty = y + dir[1] * off;
       const active = k === top && Math.abs(vals[k]) >= 0.05;
       ctx.fillStyle = active ? COL.acc2 : COL.text3;
@@ -261,20 +265,15 @@ const G = (() => {
     }
   }
 
-  /* ---------- stepper ---------- */
-  // The stepper is a 4-beat story. Each click plays ONE beat and finishes
-  // before the next click: ① 走一步 ② 拿分 ③ 改表 ④ 为什么是这个方向.
-  // Nothing is on screen that has not just been explained.
+  /* ---------- stepper: four beats, one idea per beat ---------- */
   const BEAT_MS = 620;
-  const BEAT_NAMES = ['① 走一步', '② 拿分', '③ 改表', '④ 决定下一步'];
 
   function stepOnce() {
     if (S.done) return false;
-    const eps = 0.2;
-    const alpha = +$('gAlpha').value, gamma = +$('gGam').value;
+    const eps = S.mode === 'train' ? 0.2 : 0;
+    const alpha = +(S.mode === 'train' ? $('gAlpha').value : 0.2);
+    const gamma = +(S.mode === 'train' ? $('gGam').value : 0.95);
 
-    // The four directions from this cell: what the table says, and where they lead.
-    const [r0, c0] = grid.cell(S.state);
     const cand = [0, 1, 2, 3].map((a) => {
       const st = grid.step(S.state, a);
       const [r1, c1] = grid.cell(st.s2);
@@ -282,25 +281,31 @@ const G = (() => {
       return { a, q: q[S.state * 4 + a], s2: st.s2, r: st.reward,
         name: NAME[a], to: `(${r1 + 1},${c1 + 1})`, valid: !hitWall };
     });
-    // pick — greedy on the table, but with the same ε the training uses:
-    // occasionally the agent tries a different direction (that is what lets it
-    // ever find the goal). Ties on a fresh table → first direction (up).
+
     let best = 0;
     for (let k = 1; k < 4; k++) if (cand[k].q > cand[best].q) best = k;
-    const explore = eps > 0 && rng(S.moves * 7919 + 13)() < eps;
-    if (explore) best = Math.floor(rng(S.moves * 104729 + 7)() * 4);
+    if (S.mode === 'train') {
+      const explore = eps > 0 && rng(S.moves * 7919 + 13)() < eps;
+      if (explore) best = Math.floor(rng(S.moves * 104729 + 7)() * 4);
+    }
     const c = cand[best];
 
-    // one learning step, on the action we are about to draw
     const oldQ = q[S.state * 4 + c.a];
     const maxNext = q[c.s2 * 4 + bestA(c.s2)];
     const target = c.r + gamma * maxNext;
     const newQ = oldQ + alpha * (target - oldQ);
-    q[S.state * 4 + c.a] = newQ;
 
     const walkStart = S.state;
     S.eq = { s: walkStart, a: c.a, s2: c.s2, r: c.r, oldQ, target, newQ,
-      nextMax: maxNext, cand, chosen: c.a, explore, beat: 0, beatStart: performance.now() };
+      nextMax: maxNext, cand, chosen: c.a, qBefore: oldQ,
+      explore: S.mode === 'train' && (eps > 0 && rng(S.moves * 7919 + 13)() < eps),
+      beat: 0, beatStart: performance.now(), mode: S.mode };
+
+    // only the TRAINING act writes the table
+    if (S.mode === 'train') {
+      q[S.state * 4 + c.a] = newQ;
+    }
+
     S.state = c.s2;
     S.moves++; S.total += c.r; S.lastA = c.a;
     S.trail.push(c.s2);
@@ -310,7 +315,6 @@ const G = (() => {
     return true;
   }
 
-  // animate the current beat, then stop (the page waits for the reader's click)
   function playBeats() {
     const e = S.eq;
     if (!e) { renderStepper(); return; }
@@ -328,7 +332,6 @@ const G = (() => {
     S.anim = requestAnimationFrame(tick);
   }
 
-  /* ---------- 4-beat paint ---------- */
   function drawStepperBase() {
     const [w, h] = sizeCanvas(stepBoard);
     drawGrid(sctx, stepBoard, { highlight: S.state });
@@ -363,7 +366,6 @@ const G = (() => {
     const beat = e ? Math.min(e.beat, 4) : 0;
     const bt = e ? Math.min(1, (now - e.beatStart) / BEAT_MS) : 0;
 
-    // helper: ring on a cell
     const ring = (cellIdx, color, label, size) => {
       if (cellIdx == null || cellIdx < 0) return;
       const [r, c] = grid.cell(cellIdx);
@@ -385,24 +387,24 @@ const G = (() => {
       const moved = e.s2 !== e.s;
       const px = ox + c0 * cell + cell / 2, py = ox + r0 * cell + cell / 2;
       const qx = ox + c2 * cell + cell / 2, qy = ox + r2 * cell + cell / 2;
+      const isRun = e.mode === 'run';
 
-      // ① 走一步: arrow from the current cell to the chosen neighbour
+      // ① 走一步: arrow
       if (beat >= 1) {
-        const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][a];
+        const dir = DIR[a];
         if (moved) {
           const ax = px + dir[0] * cell * 0.18, ay = py + dir[1] * cell * 0.18;
           const bx = qx - dir[0] * cell * 0.18, by = qy - dir[1] * cell * 0.18;
-          sctx.strokeStyle = COL.acc; sctx.lineWidth = 3;
+          sctx.strokeStyle = isRun ? COL.blue : COL.acc; sctx.lineWidth = 3;
           sctx.beginPath(); sctx.moveTo(ax, ay); sctx.lineTo(bx, by); sctx.stroke();
           sctx.beginPath(); sctx.moveTo(bx, by);
           sctx.lineTo(bx - dir[0] * 9 - dir[1] * 5, by - dir[1] * 9 - dir[0] * 5);
           sctx.lineTo(bx - dir[0] * 9 + dir[1] * 5, by - dir[1] * 9 + dir[0] * 5);
-          sctx.closePath(); sctx.fillStyle = COL.acc; sctx.fill();
+          sctx.closePath(); sctx.fillStyle = isRun ? COL.blue : COL.acc; sctx.fill();
         }
-        // the other three options: dim (you did NOT take them)
-        candDots(sctx, e.cand, a, ox, oy(), cell, grid);
+        candDots(sctx, e.cand, a, ox, 14, cell, grid);
       }
-      // ② 拿分: ring the cell landed on + show the reward
+      // ② 拿分: ring landed cell + reward
       if (beat >= 2) {
         const isGoal = grid.isGoal(r2, c2), isTrap = grid.isTrap(r2, c2);
         ring(e.s2, isGoal ? COL.ok : isTrap ? COL.trap : COL.warn, '', 0.40);
@@ -411,10 +413,9 @@ const G = (() => {
         sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
         sctx.fillText((e.r >= 0 ? '+' : '') + e.r.toFixed(2), qx, qy + cell * 0.62);
       }
-      // ③ 改表: ring the cell whose Q just changed, and show the number
-      if (beat >= 3) {
+      // ③: only the TRAINING act rewrites the table
+      if (beat >= 3 && !isRun) {
         ring(e.s, COL.acc2, '', 0.46);
-        // the number that just changed, shown in a little pill at the cell's top-right
         const lx = px + cell * 0.5, ly = py - cell * 0.5;
         sctx.fillStyle = 'rgba(10,11,14,.85)';
         sctx.fillRect(lx - 18, ly - 9, 36, 16);
@@ -423,10 +424,13 @@ const G = (() => {
         sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
         sctx.fillText(e.newQ.toFixed(2), lx, ly);
       }
-      // ④ 决定下一步: the best of the four directions gets a crown
-      if (beat >= 4) {
-        // "next time I'll go this way": a small arrowhead on the chosen edge
-        const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][a];
+      // ④ run: highlight the value the table is reading; train: next-direction crown
+      if (beat >= 4 && isRun) {
+        // in run mode the table is a lookup, not a lesson — show the value being read
+        ring(e.s, COL.blue, '', 0.42);
+      }
+      if (beat >= 4 && !isRun) {
+        const dir = DIR[a];
         const tx = px + dir[0] * cell * 0.66, ty = py + dir[1] * cell * 0.66;
         sctx.fillStyle = COL.acc2;
         sctx.beginPath();
@@ -439,7 +443,6 @@ const G = (() => {
     return { beat, bt };
   }
 
-  // dim dots on the 3 directions you did NOT pick + their Q values
   function candDots(ctx, cand, chosen, ox, oy, cell, g) {
     for (const c of cand) {
       if (c.a === chosen || !c.valid) continue;
@@ -449,75 +452,88 @@ const G = (() => {
       ctx.fillStyle = 'rgba(100,109,125,.5)'; ctx.fill();
     }
   }
-  function oy() { return 14; }
 
   /* ---------- text ---------- */
   function renderStepper() {
     const e = S.eq;
     const what = $('gWhat');
+    const isRun = S.mode === 'run';
+
     if (!e) {
       const last = S.lastSummary;
-      if (last) {
-        // 上一趟的结算 —— 让"第一趟为什么会栽"有交代
+      if (last && S.mode === 'run') {
+        what.innerHTML = `<span class="big">回放 · 第 ${last.no} 趟：${last.won ? '走到了终点' : '踩了陷阱'}</span>` +
+          `走了 ${last.steps} 步，总分 ${last.ret.toFixed(2)}。<br>` +
+          `<span class="mini">这一次它<b>一个数都没改</b>，只是照表走路。表不变，路线就不变。</span>` +
+          `<br><b>按「下一步」再跑一遍</b>，结果会和刚才一模一样 —— 这就是「已学会」。`;
+      } else if (last) {
         const verdict = last.won ? '走到了终点' : '踩了陷阱，这一趟就结束了';
         what.innerHTML = `<span class="big">第 ${last.no} 趟：${verdict}</span>` +
           `走了 ${last.steps} 步，总分 ${last.ret.toFixed(2)}。<br>` +
           `<span class="mini">它在这趟里只改了「走过的那些格子」——没走过的格子，表里还是 0。所以下一趟它带着这张半懂不懂的表重新出发。</span>` +
           `<br><b>按「下一步」开始第 ${S.walkNo} 趟</b>，看它这次会不会绕开。`;
       } else {
-        what.innerHTML = '<span class="big">它现在什么都不会</span>' +
-          '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
-          '<span class="beats">① 走一步 → ② 拿分 → ③ 改表 → ④ 决定下一步</span>' +
-          '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。</span>';
+        what.innerHTML = isRun
+          ? '<span class="big">现在只用表，不改表</span>表已经学好了。这一趟它只做一件事：<b>看当前格的四个数，挑最大的那个走</b>。' +
+            '<span class="beats">① 查表 → ② 走一步 → ③ 拿分</span>' +
+            '<br><span class="hint">没有随机、没有学习、一个数都不改。所以每次回放结果都一样。</span>'
+          : '<span class="big">它现在什么都不会</span>' +
+            '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
+            '<span class="beats">① 走一步 → ② 拿分 → ③ 改表 → ④ 决定下一步</span>' +
+            '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。</span>';
       }
     } else {
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
       const moved = e.s2 !== e.s;
-      // the reward, in words, for the reader who does not read numbers fluently
       const rewardLine = Math.abs(e.r + 0.04) < 0.001 ? '走路费：每步固定扣 0.04'
         : e.r > 0.5 ? '到达终点：+1'
         : e.r < -0.5 ? '踩到陷阱：−1'
         : '得分 ' + e.r.toFixed(2);
       const oldQ = e.oldQ.toFixed(2), newQ = e.newQ.toFixed(2);
-      const arrow = moved ? `从 (${sr0 + 1},${sc0 + 1}) 走到 (${sr2 + 1},${sc2 + 1})`
-        : '撞墙了，原地不动（也扣走路费）';
-
-      // one line per beat, no repetition: the canvas already draws the ring/arrow,
-      // the text only says what the ring means.
-      const lines = [
-        `<b>① 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
-        `<b>② 拿分</b>　${rewardLine}`,
-        `<b>③ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
-        `<b>④ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
-      ];
       const cur = Math.min(e.beat, 4);
-      what.innerHTML = `<span class="big">第 ${S.moves} 步</span>` + lines.slice(0, Math.max(1, cur)).join('<br>') +
-        (cur >= 3 ? `<div class="hint">目标值 = ${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)} × ${e.nextMax.toFixed(2)} = ${e.target.toFixed(2)}（得分 + 折扣 × 下一格最好）</div>` : '');
-      $('gMoves').textContent = String(S.moves);
-      $('gTot').textContent = S.total.toFixed(2);
-      $('gEnd').textContent = S.done ? (isGoalState(S.state) ? '到了 ✓' : '踩到陷阱 ✗') : '—';
-      $('gEnd').className = 'v' + (S.done ? (isGoalState(S.state) ? ' ok' : '') : '');
+
+      let lines;
+      if (isRun) {
+        const why = e.qBefore > 0.01 ? `表里往${NAME[e.a]}记的是 <code>${e.qBefore.toFixed(2)}</code>，四个方向里最高（并列取靠前的方向）` : `四个方向都是 <code>0.00</code>，一样大 → 取第一个（上）`;
+        lines = [
+          `<b>① 查表</b>　当前格 (${sr0 + 1},${sc0 + 1})：${why}`,
+          `<b>② 走一步</b>　往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})`,
+          `<b>③ 拿分</b>　${rewardLine}`,
+          `<b>④ 不改表</b>　回放阶段只读不写 —— 这个格子还是 <code>${oldQ}</code>`
+        ];
+      } else {
+        lines = [
+          `<b>① 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
+          `<b>② 拿分</b>　${rewardLine}`,
+          `<b>③ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
+          `<b>④ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
+        ];
+      }
+      const shown = lines.slice(0, Math.max(1, isRun ? Math.min(cur, 3) : cur));
+      what.innerHTML = `<span class="big">${isRun ? '回放 · ' : ''}第 ${S.moves} 步</span>` +
+        shown.join('<br>') +
+        (!isRun && cur >= 3 ? `<div class="hint">目标值 = ${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)} × ${e.nextMax.toFixed(2)} = ${e.target.toFixed(2)}（得分 + 折扣 × 下一格最好）</div>` : '');
     }
+    $('gMoves').textContent = String(S.moves);
+    $('gTot').textContent = S.total.toFixed(2);
+    $('gEnd').textContent = S.done ? (isGoalState(S.state) ? '到了 ✓' : '踩到陷阱 ✗') : '—';
+    $('gEnd').className = 'v' + (S.done ? (isGoalState(S.state) ? ' ok' : '') : '');
     $('gNext').disabled = false;
-    $('gNext').textContent = S.done ? '再走一趟' : '下一步';
+    $('gNext').textContent = S.done ? (S.mode === 'run' ? '再回放一趟' : '再走一趟') : '下一步';
+    // phase tabs keep in sync with mode
+    $('gTabTrain').classList.toggle('on', S.mode === 'train');
+    $('gTabRun').classList.toggle('on', S.mode === 'run');
+    $('gTabTrain').setAttribute('aria-selected', S.mode === 'train');
+    $('gTabRun').setAttribute('aria-selected', S.mode === 'run');
   }
 
-  function endCard() {
-    const box = $('gWalkLog');
-    if (!box) return;
-    // highlight the last row (just finished)
-  }
-  function isGoalState(s) { const [r, c] = grid.cell(s); return grid.isGoal(r, c); }
-
-  // record the walk the moment it ends (not only when the next walk starts)
   function recordWalkIfDone() {
     if (!S.done || S.walkLog.some((w) => w.no === S.walkNo)) return;
     if (S.trail.length < 2) return;
-    S.walkLog.push({ no: S.walkNo, cells: [grid.start].concat(S.trail), ret: S.total, won: isGoalState(S.state) });
+    S.walkLog.push({ no: S.walkNo, cells: [grid.start].concat(S.trail), ret: S.total, won: isGoalState(S.state), mode: S.mode });
     renderWalkLog();
   }
 
-  // 每趟走完的记录：第几趟、走了哪些格、总分、有没有到终点
   const WALK_ICON = (w) => w.won ? '✓ 到终点' : '✗ 踩陷阱';
   function renderWalkLog() {
     const box = $('gWalkLog');
@@ -536,17 +552,14 @@ const G = (() => {
   }
 
   function newRun() {
-    // close the previous walk into the log (so 第1趟 / 第2趟 can be compared)
     if (S.trail.length > 1) {
       S.bestPath = [grid.start].concat(S.trail);
       if (!S.walkLog.some((w) => w.no === S.walkNo)) {
-        S.walkLog.push({ no: S.walkNo, cells: S.bestPath.slice(), ret: S.total, won: isGoalState(S.state) });
+        S.walkLog.push({ no: S.walkNo, cells: S.bestPath.slice(), ret: S.total, won: isGoalState(S.state), mode: S.mode });
       }
       S.walkNo++;
-      // a walk only teaches the cells it actually touched — say that out loud
       S.lastSummary = { no: S.walkNo - 1, won: isGoalState(S.state), ret: S.total, steps: S.moves };
     }
-    renderWalkLog();
     S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
     $('gTrace').innerHTML = '';
     renderWalkLog();
@@ -565,7 +578,19 @@ const G = (() => {
     tick();
   }
 
-  /* ---------- bulk trainer (kept from v1, now behind <details>) ---------- */
+  /* ---------- phase switching ---------- */
+  function setMode(m) {
+    if (m === 'run' && !trained) return;
+    if (S.autoTimer) { clearTimeout(S.autoTimer); S.autoTimer = null; $('gAuto').textContent = '自动走'; }
+    cancelAnimationFrame(S.anim);
+    S.mode = m;
+    S.state = grid.start; S.moves = 0; S.total = 0; S.eq = null; S.trail = []; S.done = false;
+    S.lastSummary = null; S.bestPath = null;
+    renderStepper();
+    drawStepperBase();
+  }
+
+  /* ---------- bulk trainer ---------- */
   function learnOneEpisode() {
     let s = grid.start, ret = 0, steps = 0;
     const alpha = +$('gAlpha').value, gamma = +$('gGam').value, eps = +$('gEps').value;
@@ -616,7 +641,6 @@ const G = (() => {
 
   function drawGrowBoard() {
     drawGrid(gctx, growBoard, { highlight: -1, showArrows: true });
-    // top-2 best-arrow cells get an accent outline in the bulk view
     const [w] = sizeCanvas(growBoard);
     const pad = 14; const cell = (w - pad * 2) / grid.cols;
     for (let s = 0; s < grid.n; s++) {
@@ -643,6 +667,14 @@ const G = (() => {
     if (live) live.textContent = episodes === 0 ? '准备就绪 — 点「跑 100 回合」看它学'
       : !win ? '它还在试错：' + episodes + ' 回合了，还没走到终点'
         : '它找到了通往终点的路（已跑 ' + episodes + ' 回合）';
+    if (win) unlockRun();
+  }
+
+  function unlockRun() {
+    if (trained) return;
+    trained = true;
+    const btn = $('gTabRun');
+    if (btn) { btn.disabled = false; btn.removeAttribute('title'); }
   }
 
   function run(n) {
@@ -657,12 +689,15 @@ const G = (() => {
   }
   function resetBulk() {
     q.fill(0); episodes = 0; history = [];
+    trained = false;
+    const b = $('gTabRun'); if (b) { b.disabled = true; b.title = '先训练出一张表，再回来回放'; }
     drawGrowBoard(); drawChart(); refreshStats();
+    if (S.mode === 'run') setMode('train');
   }
 
   // wire
   $('gNext').addEventListener('click', () => {
-    if (S.done) { newRun(); S.episodes++; renderStepper(); return; }
+    if (S.done) { newRun(); renderStepper(); return; }
     if (stepOnce()) { renderStepper(); playBeats(); }
   });
   const goBulk = document.getElementById('gGoBulk');
@@ -675,6 +710,8 @@ const G = (() => {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) { if (stepOnce()) { renderStepper(); playBeats(); } }
   });
+  $('gTabTrain').addEventListener('click', () => setMode('train'));
+  $('gTabRun').addEventListener('click', () => setMode('run'));
   $('gRun').addEventListener('click', () => run(100));
   $('gReset').addEventListener('click', resetBulk);
   $('gAlpha').addEventListener('input', (e) => { $('gAlphaO').textContent = (+e.target.value).toFixed(2); });
@@ -682,11 +719,12 @@ const G = (() => {
   $('gEps').addEventListener('input', (e) => { $('gEpsO').textContent = (+e.target.value).toFixed(2); });
   window.addEventListener('resize', () => { renderStepper(); drawGrowBoard(); drawChart(); });
 
-  // seed: the stepper gets its own zeroed table; the bulk trainer shares the same `q`
-  // so walking a few steps first makes the training run visibly "warm" — that is the point.
+  // 回放必须先有一张学好的表：加载时锁住，训练出能到终点的表后解锁
+  (function lockRun() {
+    const b = $('gTabRun');
+    if (b) { b.disabled = true; b.title = '先训练出一张表，再回来回放'; }
+  })();
   newRun(); renderWalkLog(); drawGrowBoard(); drawChart(); refreshStats();
-
-  // the training UI lives inside a collapsed <details>; redraw when it opens
   const more = $('gMore');
   if (more) more.addEventListener('toggle', () => { if (more.open) { drawGrowBoard(); drawChart(); } });
 

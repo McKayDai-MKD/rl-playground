@@ -140,6 +140,19 @@ details.fix .fixbody p{margin:0 0 8px}
 details.fix .fixbody code{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--surface-2);padding:1px 5px;border-radius:4px}
 
 
+/* demo1 分幕开关：① 训练（边试边记） ② 回放（只用表，不改表） */
+.phasebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.phasebar .ph{font:inherit;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--text-2);cursor:pointer;display:flex;flex-direction:column;gap:2px;line-height:1.35;transition:border-color .15s,background .15s}
+.phasebar .ph b{font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:var(--text)}
+.phasebar .ph span{font-size:12px;color:var(--text-3)}
+.phasebar .ph:hover:not(:disabled){border-color:var(--line-2)}
+.phasebar .ph.on{border-color:var(--acc);background:rgba(255,90,60,.07)}
+.phasebar .ph.on b{color:var(--acc-2)}
+.phasebar .ph.on span{color:var(--text-2)}
+.phasebar .ph:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:560px){.phasebar{grid-template-columns:1fr}}
+
 /* explain block + stepper: the "read me first" panel every lab needs */
 .explain{border-left:2px solid var(--acc);padding:2px 0 2px 18px;margin:0 0 18px}
 .explain h3{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}
@@ -408,8 +421,17 @@ a.card:hover .cgo{opacity:1}
       </details>
     </div>
 
+    <div class="phasebar" id="gPhaseBar" role="tablist" aria-label="演示分成两幕">
+      <button class="ph on" id="gTabTrain" role="tab" aria-selected="true" type="button">
+        <b>① 训练</b><span>从一张空表开始，边试边记</span>
+      </button>
+      <button class="ph" id="gTabRun" role="tab" aria-selected="false" type="button" disabled title="先训练出一张表，再回来回放">
+        <b>② 回放</b><span>用学好的表干跑一遍，一个数都不改</span>
+      </button>
+    </div>
+
     <div class="stepper" id="gStep">
-      <canvas id="gBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，三个陷阱格"></canvas>
+      <canvas id="gBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，两个陷阱格"></canvas>
       <div class="stepper-side">
         <div class="what" id="gWhat" aria-live="polite"></div>
         <div class="statrow">
@@ -428,16 +450,16 @@ a.card:hover .cgo{opacity:1}
         <details class="next" id="gNextTip">
           <summary>单步做完，然后呢？</summary>
           <div class="nextbody">
-            <p>你刚一步步看完了公式怎么改一个格子。现在是空的表、从零开始——其实只有一件事没看过：<b>当它不再只走一个方向、而是每一格都试过之后，整张表会变成一张地图。</b>下面把上面的表直接拿去做「整轮训练」，看 100 趟之内它能不能绕开三个陷阱走到终点。</p>
-            <div class="btns" style="margin-top:8px"><button class="btn" id="gGoBulk">展开「整轮训练」↓</button></div>
+            <p>你刚一步步看完了公式怎么改一个格子。现在是空的表、从零开始——其实只有一件事没看过：<b>当它不再只走一个方向、而是每一格都试过之后，整张表会变成一张地图。</b>下面把上面的表直接拿去做「整轮训练」，看 100 趟之内它能不能绕开陷阱走到终点。</p>
+            <div class="btns" style="margin-top:8px"><button class="btn" id="gGoBulk">展开「快速训练」↓</button></div>
           </div>
         </details>
       </div>
     </div>
 
     <details class="more" id="gMore">
-      <summary>看完单步，再试「整轮训练」</summary>
-      <p class="sec-sub" style="margin-top:10px">单步走明白了，再让它连跑很多趟，看上面那张表怎么长成一张完整的地图。下面还挂着三个旋钮（学习率 / 折扣 / 探索），拖完再点「跑 100 回合」。</p>
+      <summary>看完单步，再试「快速训练」</summary>
+      <p class="sec-sub" style="margin-top:10px">单步走明白了，想知道「一整张表是怎么变完整的」，就让它一口气跑很多回合。下面还挂着三个旋钮（学习率 / 折扣 / 探索），拖完再点「跑 100 回合」。</p>
     <div class="lab">
       <div class="lab-stage">
         <canvas id="gridBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，三个陷阱格"></canvas>
