@@ -4,6 +4,8 @@
 
 **在线地址**：https://rl.kernellens.dev/（占位，上线前换成实际域名）
 
+**源码仓库**：https://github.com/McKayDai-MKD/rl-playground
+
 ## 这是什么
 
 强化学习最常见的卡点是：公式看得懂，代码跑不通，跑出来也看不出学没学会。
@@ -45,7 +47,9 @@ node build.mjs
 
 - 所有计算都在浏览器本地完成（`canvas` + 纯 JS），页面不发起任何网络请求。
 - 页面带 CSP：`connect-src 'none'`，代码里没有 `fetch`。
-- 引用外部资源一律用 GitHub 上的开源仓库（见页面内「延伸阅读」与 `about` 页）。
+- 引用外部资源一律用 GitHub 上的开源仓库（见首页「延伸阅读」与 `about` 页）：
+  - 本站源码：McKayDai-MKD/rl-playground
+  - Gymnasium / CleanRL / Stable-Baselines3 / SpinningUp / HF deep-rl-class / TRL / MuJoCo
 
 ## 许可
 
