@@ -20,6 +20,7 @@ const TRUCK = (() => {
   let gens = [];
   let viewNo = null;
   let stall = 0;
+  const BAN_LABEL = { '2,0': '限行', '3,2': '限高', '4,4': '限重' };
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -98,11 +99,14 @@ const TRUCK = (() => {
           ctx.strokeStyle = banned ? 'rgba(255,90,60,.55)' : COL.line;
           ctx.lineWidth = banned ? 2.4 : 1;
           ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(G.x(c + 1), y); ctx.stroke();
-          if (banned) { // 红斜杠
+          if (banned) { // 红斜杠 + 小标签
             const mx = (x + G.x(c + 1)) / 2, my = y;
             ctx.strokeStyle = COL.acc; ctx.lineWidth = 1.6;
             ctx.beginPath(); ctx.moveTo(mx - 5, my - 5); ctx.lineTo(mx + 5, my + 5); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(mx + 5, my - 5); ctx.lineTo(mx - 5, my + 5); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,90,60,.9)'; ctx.font = '7px ui-monospace,Menlo,monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillText(BAN_LABEL[c + ',' + r], mx, my - 7);
           }
         }
         if (r < ga.rows - 1) {
@@ -153,10 +157,30 @@ const TRUCK = (() => {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('仓', G.x(ga.depot[0]), G.y(ga.depot[1]) - 12);
 
-    // 客户点 + 访问序号
+    // 客户点 + 访问序号；卡车经过时闪一圈（到站脉冲）
     perm.forEach((p, order) => {
       const c = ga.cust[p];
       const x = G.x(c.c), y = G.y(c.r);
+      if (o.truck != null) {
+        const near = segs[order];   // 这一站是 segs[order] 的终点
+        const segEnd = (function () {
+          let total = 0; for (const sg of segs) total += Math.max(0, sg.length - 1);
+          let cum = 0;
+          for (let k = 0; k < segs.length; k++) {
+            cum += Math.max(0, segs[k].length - 1);
+            if (k === order) return cum / total;   // 到站时的总进度
+          }
+          return 1;
+        })();
+        const d = Math.abs(o.truck - segEnd);
+        if (d < 0.25) {
+          const rr = 6 + (1 - d / 0.25) * 14;
+          ctx.strokeStyle = COL.ok; ctx.globalAlpha = Math.max(0, 1 - d / 0.25);
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
       ctx.fillStyle = COL.blue; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = COL.text; ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
       ctx.fillText(c.name, x, y - 14);
@@ -164,10 +188,22 @@ const TRUCK = (() => {
       ctx.fillText('第' + (order + 1), x, y + 17);
     });
 
-    // 卡车（沿路线跑）：o.truck = {segIdx, segFrom, segTo, t} 简化：按总步数插值位置
+    // 卡车（沿路线跑）：o.truck 是 0..1 的进度；同时画出车头方向箭头
     if (o.truck != null) {
       const pos = truckAt(segs, o.truck);
       if (pos) {
+        // 方向：取下一小段的方向
+        const dir = truckDir(segs, o.truck);
+        if (dir) {
+          const ax = pos.x + dir.x * 10, ay = pos.y + dir.y * 10;
+          ctx.strokeStyle = COL.warn; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - dir.x * 6 - dir.y * 4, ay - dir.y * 6 + dir.x * 4);
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - dir.x * 6 + dir.y * 4, ay - dir.y * 6 - dir.x * 4);
+          ctx.stroke();
+        }
         ctx.fillStyle = COL.warn;
         ctx.beginPath(); ctx.arc(pos.x, pos.y, 7, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#1a1206'; ctx.font = 'bold 8px ui-monospace,Menlo,monospace';
@@ -180,6 +216,25 @@ const TRUCK = (() => {
     ctx.fillStyle = COL.text2; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(`卡车 ${ev.km} 步 · 小车 ${ev.kmCar} 步 · 绕行 +${ev.detour} 步 · 适应度 ${ev.fit.toFixed(0)}`, 14, h - 6);
+  }
+
+  // 卡车当前方向（单位向量）
+  function truckDir(segs, t) {
+    let total = 0;
+    for (const s of segs) total += Math.max(0, s.length - 1);
+    let target = total * t;
+    for (const s of segs) {
+      for (let i = 1; i < s.length; i++) {
+        if (target <= 1) {
+          const a = s[i - 1], b = s[i];
+          const dx = G.x(b[0]) - G.x(a[0]), dy = G.y(b[1]) - G.y(a[1]);
+          const len = Math.hypot(dx, dy) || 1;
+          return { x: dx / len, y: dy / len };
+        }
+        target -= 1;
+      }
+    }
+    return null;
   }
 
   // 按「走过的总步数比例」求卡车当前位置

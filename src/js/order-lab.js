@@ -98,13 +98,28 @@ const ORDER = (() => {
       }
     }
 
-    // 叉车（黄色小方块）
+    // 叉车（黄色小方块）+ 叉上的货（推/拉的托盘）
     if (fork) {
       ctx.fillStyle = COL.warn;
       ctx.beginPath(); ctx.roundRect(fork.x - 12, fork.y - 9, 24, 18, 4); ctx.fill();
       ctx.fillStyle = '#1a1206'; ctx.font = 'bold 8px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('叉车', fork.x, fork.y);
+      if (fork.cargo) {
+        const cc = COLORS[fork.cargo - 1];
+        ctx.fillStyle = cc + '44';
+        ctx.beginPath(); ctx.roundRect(fork.x - 15, fork.y - 34, 30, 20, 4); ctx.fill();
+        ctx.strokeStyle = cc; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.fillStyle = COL.text; ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
+        ctx.fillText('站' + fork.cargo, fork.x, fork.y - 24);
+      }
+    }
+
+    // 叉车走过的轨迹（虚线）
+    if (o.track) {
+      ctx.strokeStyle = 'rgba(255,176,46,.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(o.track.x1, o.track.y1); ctx.lineTo(o.track.x2, o.track.y2); ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // 顶部读数
@@ -150,8 +165,8 @@ const ORDER = (() => {
     const doorX = g.doorX - 18, cy = g.cy();
     await raf(500, (t) => {
       const e = easeOut(t);
-      fork = { x: doorX + (g.cx(targetIdx) - doorX) * e, y: cy };
-      drawBoard();
+      fork = { x: doorX + (g.cx(targetIdx) - doorX) * e, y: cy, cargo: stopN };
+      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(targetIdx), y2: cy } });
     });
     // 放下货
     slot[targetIdx] = stopN;
@@ -159,7 +174,7 @@ const ORDER = (() => {
     await raf(260, (t) => {
       const e = easeOut(t);
       fork = { x: g.cx(targetIdx) + (doorX - g.cx(targetIdx)) * e, y: cy };
-      drawBoard();
+      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(targetIdx), y2: cy } });
     });
     fork = null;
     drawBoard(); refresh();
@@ -185,14 +200,14 @@ const ORDER = (() => {
     await raf(420, (t) => {
       const e = easeOut(t);
       fork = { x: doorX + (g.cx(idx) - doorX) * e, y: cy };
-      drawBoard();
+      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(idx), y2: cy } });
     });
     slot[idx] = null;
     unloaded++;
     await raf(420, (t) => {
       const e = easeOut(t);
-      fork = { x: g.cx(idx) + (doorX - g.cx(idx)) * e, y: cy };
-      drawBoard();
+      fork = { x: g.cx(idx) + (doorX - g.cx(idx)) * e, y: cy, cargo: stopN };
+      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(idx), y2: cy } });
     });
     fork = null;
     drawBoard(); refresh();
