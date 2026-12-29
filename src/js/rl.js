@@ -248,6 +248,9 @@ const G = (() => {
 
   function qText(ctx, x, y, s, cell) {
     if (grid.isWall(...grid.cell(s))) return;
+    // 第①拍正在"看四个方向"：全盘小数字让位，只留四方向标签，免得满屏数字看不清重点
+    const b5 = S.eq ? Math.min(S.eq.beat, 5) : 0;
+    if (b5 <= 2) return;   // 第①②拍：全盘小数字让位给四方向标签
     const vals = [0, 1, 2, 3].map((k) => q[s * 4 + k]);
     let top = 0;
     for (let k = 1; k < 4; k++) if (vals[k] > vals[top]) top = k;
@@ -266,7 +269,7 @@ const G = (() => {
   }
 
   /* ---------- stepper: four beats, one idea per beat ---------- */
-  const BEAT_MS = 620;
+  const BEAT_MS = 640;
 
   function stepOnce() {
     if (S.done) return false;
@@ -325,8 +328,8 @@ const G = (() => {
       drawStepperBase();
       if (t < 1) { S.anim = requestAnimationFrame(tick); }
       else {
-        if (e.beat < 3) { e.beat++; e.beatStart = performance.now(); renderStepper(); S.anim = requestAnimationFrame(tick); }
-        else { S.anim = 0; e.beat = 4; renderStepper(); }
+        if (e.beat < 4) { e.beat++; e.beatStart = performance.now(); renderStepper(); S.anim = requestAnimationFrame(tick); }
+        else { S.anim = 0; e.beat = 5; renderStepper(); }
       }
     };
     S.anim = requestAnimationFrame(tick);
@@ -340,7 +343,8 @@ const G = (() => {
     const ox = (w - cell * grid.cols) / 2;
     for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
       if (grid.isWall(r, c)) continue;
-      qText(sctx, ox + c * cell + cell / 2, ox + r * cell + cell / 2, r * grid.cols + c, cell);
+      const s0 = r * grid.cols + c;
+      qText(sctx, ox + c * cell + cell / 2, ox + r * cell + cell / 2, s0, cell);
     }
     if (S.bestPath && S.bestPath.length > 1) {
       sctx.strokeStyle = 'rgba(53,208,127,.5)'; sctx.lineWidth = 1.6; sctx.setLineDash([4, 4]);
@@ -363,7 +367,7 @@ const G = (() => {
 
     const e = S.eq;
     const now = performance.now();
-    const beat = e ? Math.min(e.beat, 4) : 0;
+    const beat = e ? Math.min(e.beat, 5) : 0;
     const bt = e ? Math.min(1, (now - e.beatStart) / BEAT_MS) : 0;
 
     const ring = (cellIdx, color, label, size) => {
@@ -389,8 +393,39 @@ const G = (() => {
       const qx = ox + c2 * cell + cell / 2, qy = ox + r2 * cell + cell / 2;
       const isRun = e.mode === 'run';
 
-      // ① 走一步: arrow
-      if (beat >= 1) {
+      // ① 看四个方向：四个方向的 Q 各写进对应相邻的格子里（拍 0 也要画：那是「正在看」的那一帧）
+      if (beat >= 0) {
+        const maxQ = Math.max.apply(null, e.cand.map((c) => c.q));
+        const D = [
+          { dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 },
+        ];
+        for (const c of e.cand) {
+          const d = D[c.a];
+          const isMax = c.q >= maxQ - 1e-9;
+          const col = !c.valid ? COL.text3 : isMax ? COL.acc2 : COL.blue;
+          const [r1, c1] = grid.cell(c.s2);
+          const tx0 = ox + c1 * cell, ty0 = ox + r1 * cell;
+          // 从当前格中心往该方向画一小段箭头
+          sctx.strokeStyle = col; sctx.lineWidth = isMax ? 2 : 1.2;
+          sctx.beginPath();
+          sctx.moveTo(px + d.dx * cell * 0.30, py + d.dy * cell * 0.30);
+          sctx.lineTo(px + d.dx * cell * 0.46, py + d.dy * cell * 0.46);
+          sctx.stroke();
+          // 标签：占相邻格中心，带底框和描边，所以不会跟别的数字混
+          const label = c.q.toFixed(2);
+          sctx.font = '600 10px ui-monospace,Menlo,Consolas,monospace';
+          const tw = sctx.measureText(label).width + 8;
+          const tx = tx0 + cell / 2 - tw / 2;
+          const ty = ty0 + cell / 2 - 7;
+          sctx.fillStyle = 'rgba(10,11,14,.88)';
+          sctx.fillRect(tx, ty, tw, 14);
+          sctx.strokeStyle = col; sctx.lineWidth = 1; sctx.strokeRect(tx, ty, tw, 14);
+          sctx.fillStyle = col; sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+          sctx.fillText(label, tx + tw / 2, ty + 7);
+        }
+      }
+      // ② 走一步: arrow
+      if (beat >= 2) {
         const dir = DIR[a];
         if (moved) {
           const ax = px + dir[0] * cell * 0.18, ay = py + dir[1] * cell * 0.18;
@@ -404,8 +439,8 @@ const G = (() => {
         }
         candDots(sctx, e.cand, a, ox, 14, cell, grid);
       }
-      // ② 拿分: ring landed cell + reward
-      if (beat >= 2) {
+      // ③ 拿分: ring landed cell + reward
+      if (beat >= 3) {
         const isGoal = grid.isGoal(r2, c2), isTrap = grid.isTrap(r2, c2);
         ring(e.s2, isGoal ? COL.ok : isTrap ? COL.trap : COL.warn, '', 0.40);
         sctx.fillStyle = isGoal ? COL.ok : isTrap ? COL.trap : COL.warn;
@@ -413,8 +448,8 @@ const G = (() => {
         sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
         sctx.fillText((e.r >= 0 ? '+' : '') + e.r.toFixed(2), qx, qy + cell * 0.62);
       }
-      // ③: only the TRAINING act rewrites the table
-      if (beat >= 3 && !isRun) {
+      // ④ 改表: only the TRAINING act rewrites the table
+      if (beat >= 4 && !isRun) {
         ring(e.s, COL.acc2, '', 0.46);
         const lx = px + cell * 0.5, ly = py - cell * 0.5;
         sctx.fillStyle = 'rgba(10,11,14,.85)';
@@ -424,12 +459,12 @@ const G = (() => {
         sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
         sctx.fillText(e.newQ.toFixed(2), lx, ly);
       }
-      // ④ run: highlight the value the table is reading; train: next-direction crown
-      if (beat >= 4 && isRun) {
+      // ⑤ run: highlight the value the table is reading; train: next-direction crown
+      if (beat >= 5 && isRun) {
         // in run mode the table is a lookup, not a lesson — show the value being read
         ring(e.s, COL.blue, '', 0.42);
       }
-      if (beat >= 4 && !isRun) {
+      if (beat >= 5 && !isRun) {
         const dir = DIR[a];
         const tx = px + dir[0] * cell * 0.66, ty = py + dir[1] * cell * 0.66;
         sctx.fillStyle = COL.acc2;
@@ -479,8 +514,8 @@ const G = (() => {
             '<br><span class="hint">没有随机、没有学习、一个数都不改。所以每次回放结果都一样。</span>'
           : '<span class="big">它现在什么都不会</span>' +
             '表里全是 0，四个方向一样（所以它会先随便走一步）。<b>按「下一步」</b>，一次只看一件事：' +
-            '<span class="beats">① 走一步 → ② 拿分 → ③ 改表 → ④ 决定下一步</span>' +
-            '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。</span>';
+            '<span class="beats">① 看四个方向 → ② 走一步 → ③ 拿分 → ④ 改表 → ⑤ 决定下一步</span>' +
+            '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。<b>Q-learning 每次更新前，先把当前格四个方向的 Q 都读一遍，挑最大的那个当「下一格最好」。</b></span>';
       }
     } else {
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
@@ -490,7 +525,7 @@ const G = (() => {
         : e.r < -0.5 ? '踩到陷阱：−1'
         : '得分 ' + e.r.toFixed(2);
       const oldQ = e.oldQ.toFixed(2), newQ = e.newQ.toFixed(2);
-      const cur = Math.min(e.beat, 4);
+      const cur = Math.min(e.beat, 5);
 
       let lines;
       if (isRun) {
@@ -502,17 +537,19 @@ const G = (() => {
           `<b>④ 不改表</b>　回放阶段只读不写 —— 这个格子还是 <code>${oldQ}</code>`
         ];
       } else {
+        const qTxt = e.cand.map((c) => `${NAME[c.a]} <b>${c.q.toFixed(2)}</b>`).join(' · ');
         lines = [
-          `<b>① 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
-          `<b>② 拿分</b>　${rewardLine}`,
-          `<b>③ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
-          `<b>④ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
+          `<b>① 看四个方向</b>　当前格 (${sr0 + 1},${sc0 + 1}) 的四个候选：${qTxt}　<span class="mini">四个都算了，挑最大的那个</span>`,
+          `<b>② 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
+          `<b>③ 拿分</b>　${rewardLine}`,
+          `<b>④ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
+          `<b>⑤ 决定下一步</b>　表里往${NAME[e.a]}记的是 <code>${newQ}</code>，四个方向里最高 → 下次还往这走`
         ];
       }
       const shown = lines.slice(0, Math.max(1, isRun ? Math.min(cur, 3) : cur));
       what.innerHTML = `<span class="big">${isRun ? '回放 · ' : ''}第 ${S.moves} 步</span>` +
         shown.join('<br>') +
-        (!isRun && cur >= 3 ? `<div class="hint">目标值 = ${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)} × ${e.nextMax.toFixed(2)} = ${e.target.toFixed(2)}（得分 + 折扣 × 下一格最好）</div>` : '');
+        (!isRun && cur >= 4 ? `<div class="hint">目标值 = ${e.r.toFixed(2)} + ${(+$('gGam').value).toFixed(2)} × ${e.nextMax.toFixed(2)} = ${e.target.toFixed(2)}（得分 + 折扣 × 下一格最好）</div>` : '');
     }
     $('gMoves').textContent = String(S.moves);
     $('gTot').textContent = S.total.toFixed(2);
@@ -573,7 +610,7 @@ const G = (() => {
       if (S.done) { $('gAuto').textContent = '自动走'; S.autoTimer = null; renderStepper(); return; }
       if (!stepOnce()) { $('gAuto').textContent = '自动走'; S.autoTimer = null; renderStepper(); return; }
       renderStepper(); playBeats();
-      S.autoTimer = setTimeout(tick, BEAT_MS * 4 + 400);
+      S.autoTimer = setTimeout(tick, BEAT_MS * 5 + 400);
     };
     tick();
   }
