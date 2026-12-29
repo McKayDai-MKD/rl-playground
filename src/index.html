@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
-<meta property="og:description" content="六个强化学习实验 + 两个遗传算法实验 + 七个物流应用实验，全部在浏览器里跑。拖超参、点几下，看见策略自己长出来。全程本地计算。">
+<meta property="og:description" content="六个强化学习实验 + 两个遗传算法实验 + 五个神经网络实验 + 七个物流应用实验，全部在浏览器里跑。拖超参、点几下，看见策略自己长出来。全程本地计算。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
@@ -357,6 +357,7 @@ a.card:hover .cgo{opacity:1}
       <a href="/" class="on">实验台</a>
       <a href="/rl/">RL 实验</a>
       <a href="/ga/">遗传算法</a>
+      <a href="/nn/">神经网络</a>
       <a href="/logistics/">物流应用</a>
       <a href="/wiki/">知识库</a>
       <a href="/path/">学习路径</a>
@@ -367,8 +368,8 @@ a.card:hover .cgo{opacity:1}
   <section class="hero">
     <span class="kicker">强化学习实验台 · 中文</span>
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
-    <p>因为中间少了一步：跑起来，看它学。六个强化学习实验 + 两个遗传算法实验 + 七个物流应用实验，打开就能玩。</p>
-    <p class="tri">十五个实验，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、物流应用 7 个（配板、路线、AGV、分拣、禁行、装卸）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p>因为中间少了一步：跑起来，看它学。六个强化学习实验 + 两个遗传算法实验 + 五个神经网络实验 + 七个物流应用实验，打开就能玩。</p>
+    <p class="tri">二十个实验，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、神经网络 5 个（神经元 / XOR / 反向传播 / 卷积 / 过拟合）、物流应用 7 个（配板、路线、AGV、分拣、禁行、装卸）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>进入任一实验后，右上角有个「数学符号」开关——打开公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="/rl/" style="text-decoration:none">进入强化学习实验 <span class="arr">→</span></a>
@@ -385,7 +386,7 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="labs">
     <div class="sec-h">
       <span class="sec-n">实验目录</span>
-      <h2>三条路线，十五个实验，打开就能玩</h2>
+      <h2>四条路线，二十个实验，打开就能玩</h2>
     </div>
     <p class="sec-sub">每个实验都在浏览器里跑、都能点能拖能回看。<b>先选一条路线进去</b>，或者直接挑一个最想看的。</p>
 
@@ -409,6 +410,15 @@ a.card:hover .cgo{opacity:1}
         <h3>物流应用：装一车货，是一道出了真事的题</h3>
         <p>车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口、卡车禁行、装卸顺序——同一个业务问题，遗传算法和强化学习各出一招。</p>
         <span class="rc-go">进入物流应用 →</span>
+      </a>
+    </div>
+
+    <div class="route-cards" style="margin-top:14px">
+      <a class="route-card" href="/nn/" style="grid-column:1/-1">
+        <span class="rc-kicker">路线 D · 五个实验</span>
+        <h3>神经网络：一条线画不出整个世界</h3>
+        <p>从「一个神经元 = 一条线」，到 XOR 必须加隐藏层、反向传播怎么算梯度、卷积核怎么扫图像、过拟合长什么样——五个实验，实时训练。</p>
+        <span class="rc-go">进入神经网络实验 →</span>
       </a>
     </div>
 
@@ -449,6 +459,11 @@ a.card:hover .cgo{opacity:1}
       <a class="li" href="/logistics/#sortlab"><span class="ln">13</span><b>分拣格口</b><span class="ld">包裹该进哪个口 · 边分边学</span></a>
       <a class="li" href="/logistics/#trucklab"><span class="ln">14</span><b>卡车路线</b><span class="ld">禁行路网 · 大车绕路</span></a>
       <a class="li" href="/logistics/#orderlab"><span class="ln">15</span><b>装卸顺序</b><span class="ld">先装进去的最后出来 · LIFO</span></a>
+      <a class="li" href="/nn/#nn16"><span class="ln">16</span><b>一个神经元</b><span class="ld">一条线怎么分两类 · 梯度下降</span></a>
+      <a class="li" href="/nn/#nn17"><span class="ln">17</span><b>XOR</b><span class="ld">一条线分不开 · 需要隐藏层</span></a>
+      <a class="li" href="/nn/#nn18"><span class="ln">18</span><b>反向传播</b><span class="ld">误差倒着传给每个权重</span></a>
+      <a class="li" href="/nn/#nn19"><span class="ln">19</span><b>卷积核</b><span class="ld">3×3 滤镜在图上扫</span></a>
+      <a class="li" href="/nn/#nn20"><span class="ln">20</span><b>过拟合</b><span class="ld">训练越来越准 · 测试却变差</span></a>
     </div>
   </section>
 
@@ -459,7 +474,7 @@ a.card:hover .cgo{opacity:1}
     </div>
     <p class="sec-sub">本站的代码同样开源在 GitHub；下面这些是行业里公认的替代方案与参考实现，<b>全部是仓库地址，不是文档站</b>。</p>
     <div class="refs">
-      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本站源码：十五个实验的模拟引擎与页面</span></a>
+      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本站源码：二十个实验的模拟引擎与页面</span></a>
       <a href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="rr">Farama-Foundation / Gymnasium</span><span class="rd">RL 标准环境接口（reset / step），CartPole、FrozenLake 等</span></a>
       <a href="https://github.com/vwxyzjn/cleanrl" target="_blank" rel="noopener"><span class="rr">vwxyzjn / CleanRL</span><span class="rd">单文件算法实现，每个算法一个文件，适合读源码</span></a>
       <a href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="rr">DLR-RM / stable-baselines3</span><span class="rd">最常用的 RL 训练库：PPO / DQN / SAC，一行 model.learn()</span></a>
@@ -473,7 +488,7 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="more">
     <div class="sec-h">
       <span class="sec-n">继续读</span>
-      <h2>这只是十五个实验。词和路线都单独成页。</h2>
+      <h2>这只是二十个实验。词和路线都单独成页。</h2>
     </div>
     <div class="cards">
       <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：18 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……18 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
@@ -486,7 +501,7 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="path">
     <div class="sec-h">
       <span class="sec-n">下一步</span>
-      <h2>这十五个实验通关，才算进了门</h2>
+      <h2>这二十个实验通关，才算进了门</h2>
     </div>
     <div class="cards">
       <a class="card" href="/rl/#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
@@ -499,13 +514,13 @@ a.card:hover .cgo{opacity:1}
   <footer class="foot">
     <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
     <span class="footnav">
-      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/nn/">神经网络</a> · <a href="/logistics/">物流应用</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
     </span>
   </footer>
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"十五个浏览器内可运行的实验：六个强化学习实验（Q-learning 网格世界、多臂老虎机、动态定价、空调、风扇、GRPO）+ 两个遗传算法实验 + 七个物流应用实验（配板、路线配载、装车序贯、AGV、分拣、卡车禁行、装卸顺序）。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
+{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"二十个浏览器内可运行的实验：六个强化学习实验 + 两个遗传算法实验 + 五个神经网络实验 + 七个物流应用实验。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 </body>

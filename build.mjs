@@ -25,6 +25,7 @@ const PAGES = [
   { file: 'index.html', out: 'index.html', url: '/', title: '强化学习实验台' },
   { file: 'rl.html', out: 'rl/index.html', url: '/rl/', title: '强化学习实验' },
   { file: 'ga.html', out: 'ga/index.html', url: '/ga/', title: '遗传算法' },
+  { file: 'nn.html', out: 'nn/index.html', url: '/nn/', title: '神经网络' },
   { file: 'logistics.html', out: 'logistics/index.html', url: '/logistics/', title: '物流应用' },
   { file: 'wiki.html', out: 'wiki/index.html', url: '/wiki/', title: '知识库' },
   { file: 'path.html', out: 'path/index.html', url: '/path/', title: '学习路径' },
@@ -39,7 +40,7 @@ for (const p of PAGES) {
 }
 
 // copy assets (js)
-for (const f of ['sims.js', 'rl-core.js', 'rl-lab.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js']) {
+for (const f of ['sims.js', 'rl-core.js', 'rl-lab.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'nn-math.js', 'nn-lab.js']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }
 
@@ -76,6 +77,6 @@ writeFileSync(resolve(DIST, '404.html'), `<!DOCTYPE html>
 <body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">rl.kernellens.dev</a></p></div></body></html>`);
 
 console.log('built ->', DIST);
-for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'logistics/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'assets/sched-lab.js', 'assets/pack-lab.js', 'assets/route-lab.js', 'assets/load-lab.js', 'assets/agv-lab.js', 'assets/sort-lab.js', 'assets/truck-lab.js', 'assets/order-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
+for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'nn/index.html', 'logistics/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'assets/sched-lab.js', 'assets/pack-lab.js', 'assets/route-lab.js', 'assets/load-lab.js', 'assets/agv-lab.js', 'assets/sort-lab.js', 'assets/truck-lab.js', 'assets/order-lab.js', 'assets/nn-math.js', 'assets/nn-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
   console.log(' ', f, statSync(resolve(DIST, f)).size, 'bytes');
 }
