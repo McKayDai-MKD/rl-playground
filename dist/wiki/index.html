@@ -284,11 +284,36 @@ body.show-math .sym{display:inline}
 
   <footer class="foot">
     <span>知识库 · 不收集数据、不写 cookie、不联网</span>
-    <span><a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub · rl-playground</a></span>
+    <span class="footnav">
+      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+    </span>
   </footer>
 </div>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"EntryPoint","url":"https://rl.kernellens.dev/wiki/","name":"强化学习知识库","description":"强化学习的 12 个核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+</script>
+<script>
+/* 数学符号开关：知识库有自己的 details.math，所以这里单独绑定（与 rl-core.js 同款逻辑） */
+(function () {
+  var btn = document.getElementById('modeBtn');
+  if (!btn) return;
+  var KEY = 'rl-math-on';
+  var on = false;
+  try { on = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  function apply() {
+    document.body.classList.toggle('show-math', on);
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '数学符号：开' : '数学符号：关';
+    Array.prototype.forEach.call(document.querySelectorAll('details.math'), function (d) { if (on) d.open = true; });
+  }
+  btn.addEventListener('click', function () {
+    on = !on;
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+    apply();
+  });
+  apply();
+})();
 </script>
 </body>
 </html>

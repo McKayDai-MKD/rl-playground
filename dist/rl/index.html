@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>强化学习实验 · 不用装环境，拖一下超参就能看见它学</title>
-<meta name="description" content="强化学习（RL）入门最常见的卡点是：公式看得懂，代码跑不通，跑出来也看不出学没学会。这个页面把 Q-learning 与多臂老虎机搬进浏览器，拖超参、点几下，就能看见策略怎么长出来。全程本地计算，不上传、不联网。">
+<meta name="description" content="六个浏览器内可跑的强化学习实验：Q-learning 网格世界、多臂老虎机、定价、风扇、空调、GRPO。每步都能回看、公式会一项项亮起来。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
-<meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
-<meta property="og:description" content="把 Q-learning 与多臂老虎机搬进浏览器。拖超参、点几下，看见策略怎么长出来。全程本地计算。">
+<meta property="og:title" content="强化学习实验 · 六个实验，看它自己学出来">
+<meta property="og:description" content="六个强化学习实验，全部在浏览器里跑：Q-learning、老虎机、定价、风扇、空调、GRPO。全程本地计算。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/rl/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
@@ -316,6 +316,16 @@ a.card:hover .cgo{opacity:1}
 .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
 .reveal.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important;transition:none!important}.hero .kicker,.hero h1,.hero p,.hero .tri,.sec-h,.sec-sub{animation:none!important}}
+
+/* 路线卡（另一条路线 / 回首页 跨页引导用） */
+.route-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 6px}
+@media(max-width:640px){.route-cards{grid-template-columns:1fr}}
+.route-card{display:block;border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.route-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.route-card .rc-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:8px}
+.route-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;color:var(--text)}
+.route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
+.route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -342,7 +352,7 @@ a.card:hover .cgo{opacity:1}
     <p class="tri">从最基本的 Q-learning 网格世界，到老虎机、定价、空调、风扇，再到 2026 前沿的 GRPO——<b>全部在浏览器里跑，不用装 Python、不用 GPU、不上传任何数据。</b></p>
     <div class="hero-cta">
       <a class="btn primary" href="#gridlab" style="text-decoration:none">从实验 01 开始 <span class="arr">↓</span></a>
-      <a class="chips" href="/ga/"><i>→</i>看遗传算法那条路线</a>
+      <span class="chips"><a href="/ga/"><i>→</i>看遗传算法那条路线</a></span>
     </div>
   </section>
 
@@ -935,7 +945,7 @@ uint8_t pick_action(float temp, float feel) {
     </div>
     <p class="sec-sub">本站的代码同样开源在 GitHub；下面这些是行业里公认的替代方案与参考实现，<b>全部是仓库地址，不是文档站</b>。</p>
     <div class="refs">
-      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本页源码：五个实验的模拟引擎与页面</span></a>
+      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本页源码：六个强化学习实验的模拟引擎与页面</span></a>
       <a href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="rr">Farama-Foundation / Gymnasium</span><span class="rd">RL 标准环境接口（reset / step），CartPole、FrozenLake 等</span></a>
       <a href="https://github.com/vwxyzjn/cleanrl" target="_blank" rel="noopener"><span class="rr">vwxyzjn / CleanRL</span><span class="rd">单文件算法实现，每个算法一个文件，适合读源码</span></a>
       <a href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="rr">DLR-RM / stable-baselines3</span><span class="rd">最常用的 RL 训练库：PPO / DQN / SAC，一行 model.learn()</span></a>
@@ -947,16 +957,38 @@ uint8_t pick_action(float temp, float feel) {
   </section>
 
 
+
+  <section class="sec" id="cross">
+    <div class="sec-h">
+      <span class="sec-n">看完去哪</span>
+      <h2>六个都点过一遍了？还有一条完全是另一路的</h2>
+    </div>
+    <div class="route-cards">
+      <a class="route-card" href="/ga/">
+        <span class="rc-kicker">另一条路线</span>
+        <h3>遗传算法：不会学，只会传</h3>
+        <p>没有 Q 表、没有梯度。选择、交叉、变异四拍慢放，看一群 01 串怎么一代代靠近答案。</p>
+        <span class="rc-go">进入遗传算法实验 →</span>
+      </a>
+      <a class="route-card" href="/">
+        <span class="rc-kicker">回到底层</span>
+        <h3>实验台首页</h3>
+        <p>七个实验的完整目录，可以从头挑一个，也可以从这里去知识库、学习路径、前沿。</p>
+        <span class="rc-go">回实验台 →</span>
+      </a>
+    </div>
+  </section>
+
   <footer class="foot">
     <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
     <span class="footnav">
-      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
     </span>
   </footer>
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"四个浏览器内可运行的强化学习实验：Q-learning 网格世界、多臂老虎机、动态定价、空调控制。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/rl/","name":"强化学习实验","description":"六个浏览器内可跑的强化学习实验：Q-learning 网格世界、多臂老虎机、定价、风扇、空调、GRPO。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/rl-lab.js"></script>

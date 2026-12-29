@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>强化学习实验台 · 不用装环境，拖一下超参就能看见它学</title>
-<meta name="description" content="强化学习（RL）入门最常见的卡点是：公式看得懂，代码跑不通，跑出来也看不出学没学会。这个页面把 Q-learning 与多臂老虎机搬进浏览器，拖超参、点几下，就能看见策略怎么长出来。全程本地计算，不上传、不联网。">
+<meta name="description" content="七个浏览器内可跑的强化学习实验 + 遗传算法：从 Q-learning 网格世界到 GRPO，再到遗传算法。每一步能回看、公式会一项项亮起来。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
-<meta property="og:description" content="把 Q-learning 与多臂老虎机搬进浏览器。拖超参、点几下，看见策略怎么长出来。全程本地计算。">
+<meta property="og:description" content="六个强化学习实验 + 一个遗传算法，全部在浏览器里跑。拖超参、点几下，看见策略自己长出来。全程本地计算。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
@@ -341,7 +341,6 @@ a.card:hover .cgo{opacity:1}
   <header class="hdr">
     <a class="brand" href="/" style="text-decoration:none">RL<i>·</i>Playground</a>
     <span class="tag">不用装环境 · 不联网 · 不上传</span>
-    <button class="mode" id="modeBtn" aria-pressed="false" title="默认用日常的话讲；打开后显示数学符号">数学符号：关</button>
     <nav>
       <a href="/" class="on">实验台</a>
       <a href="/rl/">RL 实验</a>
@@ -357,13 +356,13 @@ a.card:hover .cgo{opacity:1}
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
     <p>因为中间少了一步：跑起来，看它学。六个强化学习实验 + 一个遗传算法，打开就能玩。</p>
     <p class="tri">六个强化学习实验 + 一个遗传算法，全在浏览器里跑：基础机制、日常应用、"表格法走到头"、2026 前沿、还有一条完全不同的进化路线。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
-    <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>想看点符号，右上角有个「数学符号」开关，随时开——公式会一项一项亮起来给你看，不是一堆死字。</p>
+    <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>进入任一实验后，右上角有个「数学符号」开关——打开公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="/rl/" style="text-decoration:none">进入强化学习实验 <span class="arr">→</span></a>
       <span class="chips">
         <a href="/rl/"><i>A</i>强化学习六实验</a>
         <a href="/ga/"><i>B</i>遗传算法</a>
-        <a href="/wiki/"><i>·</i>12 个概念</a>
+        <a href="/wiki/"><i>·</i>16 个概念</a>
         <a href="/path/"><i>·</i>学习路径</a>
         <a href="/trends/"><i>·</i>2026 前沿</a>
       </span>
@@ -410,7 +409,7 @@ a.card:hover .cgo{opacity:1}
     </div>
     <p class="sec-sub">本站的代码同样开源在 GitHub；下面这些是行业里公认的替代方案与参考实现，<b>全部是仓库地址，不是文档站</b>。</p>
     <div class="refs">
-      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本页源码：五个实验的模拟引擎与页面</span></a>
+      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本站源码：七个实验的模拟引擎与页面</span></a>
       <a href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="rr">Farama-Foundation / Gymnasium</span><span class="rd">RL 标准环境接口（reset / step），CartPole、FrozenLake 等</span></a>
       <a href="https://github.com/vwxyzjn/cleanrl" target="_blank" rel="noopener"><span class="rr">vwxyzjn / CleanRL</span><span class="rd">单文件算法实现，每个算法一个文件，适合读源码</span></a>
       <a href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="rr">DLR-RM / stable-baselines3</span><span class="rd">最常用的 RL 训练库：PPO / DQN / SAC，一行 model.learn()</span></a>
@@ -427,7 +426,7 @@ a.card:hover .cgo{opacity:1}
       <h2>这只是七个实验。词和路线都单独成页。</h2>
     </div>
     <div class="cards">
-      <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：12 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……12 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
+      <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：16 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……16 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
       <a class="card" href="/path/"><span class="n">路径</span><h4>学习路径：四个阶段</h4><p>不按书单，按"会做"排。每一关都有"做到就算过"的硬标准，从看懂 Q 表到 RLHF。</p><span class="cgo">看学习路径 →</span></a>
       <a class="card" href="/trends/"><span class="n">前沿</span><h4>2026 年的 RL 长什么样</h4><p>RLHF→DPO→GRPO→RLVR→Agentic RL，加世界模型与 sim2real。每个方向都给了 GitHub 开源仓库。</p><span class="cgo">看前沿 →</span></a>
       <a class="card" href="/about/"><span class="n">关于</span><h4>这个站为什么做这个</h4><p>不卖课、不收集数据、不承诺包就业。只有一个目标：让"学不会"不成为你的错。</p><span class="cgo">看关于 →</span></a>
@@ -450,13 +449,13 @@ a.card:hover .cgo{opacity:1}
   <footer class="foot">
     <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
     <span class="footnav">
-      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
     </span>
   </footer>
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"四个浏览器内可运行的强化学习实验：Q-learning 网格世界、多臂老虎机、动态定价、空调控制。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
+{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"七个浏览器内可运行的实验：六个强化学习实验（Q-learning 网格世界、多臂老虎机、动态定价、空调、风扇、GRPO）+ 一个遗传算法。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 </body>

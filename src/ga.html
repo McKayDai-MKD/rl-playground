@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>遗传算法 · 强化学习实验台</title>
-<meta name="description" content="强化学习（RL）入门最常见的卡点是：公式看得懂，代码跑不通，跑出来也看不出学没学会。这个页面把 Q-learning 与多臂老虎机搬进浏览器，拖超参、点几下，就能看见策略怎么长出来。全程本地计算，不上传、不联网。">
+<meta name="description" content="遗传算法：一群 01 串，每代「选好的 → 配对 → 偶尔变异」。选择、交叉、变异四拍慢放，连跑多代看适应度往上爬。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
-<meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
-<meta property="og:description" content="把 Q-learning 与多臂老虎机搬进浏览器。拖超参、点几下，看见策略怎么长出来。全程本地计算。">
+<meta property="og:title" content="遗传算法 · 不会学，只会传">
+<meta property="og:description" content="用选择、交叉、变异四拍慢放一代遗传算法，连跑多代看适应度往上爬。全程本地计算。">
 <meta property="og:site_name" content="强化学习实验台">
-<link rel="canonical" href="https://rl.kernellens.dev/">
+<link rel="canonical" href="https://rl.kernellens.dev/ga/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
 <style>
 :root{
@@ -316,6 +316,16 @@ a.card:hover .cgo{opacity:1}
 .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
 .reveal.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important;transition:none!important}.hero .kicker,.hero h1,.hero p,.hero .tri,.sec-h,.sec-sub{animation:none!important}}
+
+/* 路线卡（另一条路线 / 回首页 跨页引导用） */
+.route-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 6px}
+@media(max-width:640px){.route-cards{grid-template-columns:1fr}}
+.route-card{display:block;border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.route-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.route-card .rc-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:8px}
+.route-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;color:var(--text)}
+.route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
+.route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -342,14 +352,14 @@ a.card:hover .cgo{opacity:1}
     <p class="tri">让好的留下、坏的淘汰，再让好的互相配对、偶尔出错。<b>没有梯度、没有 Q 表，只有选择与遗传。</b></p>
     <div class="hero-cta">
       <a class="btn primary" href="#galab" style="text-decoration:none">从一代开始 <span class="arr">↓</span></a>
-      <a class="chips" href="/rl/"><i>→</i>看强化学习那条路线</a>
+      <span class="chips"><a href="/rl/"><i>→</i>看强化学习那条路线</a></span>
     </div>
   </section>
 
   <section class="sec" id="galab">
     <div class="sec-h">
       <span class="sec-n">实验 07 · 另一条路</span>
-      <h2>遗传算法：不会"学"，只会"传"</h2>
+      <h2>遗传算法：不会“学”，只会“传”</h2>
     </div>
     <p class="sec-sub">Q-learning 是「走一步、改一个数」；遗传算法完全不改数——它只有一群候选答案，<b>让好的留下、坏的淘汰，再让好的互相配对、偶尔出错</b>。你会看到一群 01 串是怎么一代代靠近答案的。</p>
 
@@ -452,16 +462,38 @@ a.card:hover .cgo{opacity:1}
   </section>
 
 
+
+  <section class="sec" id="cross">
+    <div class="sec-h">
+      <span class="sec-n">看完去哪</span>
+      <h2>一条路走完了？去看看另一条</h2>
+    </div>
+    <div class="route-cards">
+      <a class="route-card" href="/rl/">
+        <span class="rc-kicker">另一条路线</span>
+        <h3>强化学习：走一步、改一个数</h3>
+        <p>从 Q-learning 网格世界到 GRPO，六个实验，每一步都能看见表格怎么长出来。</p>
+        <span class="rc-go">进入强化学习实验 →</span>
+      </a>
+      <a class="route-card" href="/">
+        <span class="rc-kicker">回到底层</span>
+        <h3>实验台首页</h3>
+        <p>七个实验的完整目录，可以从头挑一个，也可以从这里去知识库、学习路径、前沿。</p>
+        <span class="rc-go">回实验台 →</span>
+      </a>
+    </div>
+  </section>
+
   <footer class="foot">
     <span>不收集数据、不写 cookie、不联网。拖超参不会上传任何东西。</span>
     <span class="footnav">
-      <a href="/">实验台</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
+      <a href="/">实验台</a> · <a href="/rl/">RL 实验</a> · <a href="/ga/">遗传算法</a> · <a href="/wiki/">知识库</a> · <a href="/path/">学习路径</a> · <a href="/trends/">前沿</a> · <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub</a>
     </span>
   </footer>
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"四个浏览器内可运行的强化学习实验：Q-learning 网格世界、多臂老虎机、动态定价、空调控制。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/ga/","name":"遗传算法实验","description":"遗传算法：一群 01 串，每代选择、交叉、变异，一代代靠近答案。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/ga-lab.js"></script>
