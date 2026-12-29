@@ -32,7 +32,10 @@ const LOAD = (() => {
   }
 
   /* ---------- 画布 ---------- */
-  function drawBoard() {
+  // o.fly = {pi, fromSlot(列表序号), toSlot(位子号), t:0..1} —— 托盘从清单飞到空位
+  // o.ripple = {a, ok, t} —— 落位后的绿/红 ripple + 抖动
+  function drawBoard(o) {
+    o = o || {};
     const [w, h] = sizeCanvas(board);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
@@ -56,7 +59,9 @@ const LOAD = (() => {
       const sl = rl.slots[a];
       const cx = boxX + 14 + sl.x * (boxW - 28);
       const cy = boxY + boxH / 2;
-      const placed = (s & (1 << a)) !== 0;
+      // 飞行中的托盘：这个位子先不画「已放」，等它落地
+      const flying = o.fly && o.fly.toSlot === a;
+      const placed = ((s & (1 << a)) !== 0) && !flying;
       ctx.fillStyle = 'rgba(255,255,255,.03)';
       ctx.strokeStyle = placed ? COL.line2 : COL.line;
       ctx.lineWidth = 1;
@@ -85,6 +90,18 @@ const LOAD = (() => {
       ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillText('位' + (a + 1), cx, cy + sbh / 2 + 4);
+
+      // ripple：落地反馈（绿=合规，红=违规 + 抖动）
+      if (o.ripple && o.ripple.a === a) {
+        const rt = o.ripple.t != null ? o.ripple.t : 1;
+        const ok = o.ripple.ok;
+        const rr = sbw / 2 + 8 + rt * 26;
+        ctx.strokeStyle = ok ? COL.ok : COL.acc;
+        ctx.globalAlpha = Math.max(0, 1 - rt);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
 
     // 待装托盘清单（车厢下方）：让读者一开始就知道「要放的是什么」
@@ -120,6 +137,42 @@ const LOAD = (() => {
       ctx.textAlign = 'right';
       ctx.fillText(lastReward > 0 ? '这步 +1 合规' : '这步 −1 违规', w - boxX, 24);
     }
+
+    // 达标徽章：一车放完且无违规
+    if (o.done) {
+      const bw = 110, bh = 26, bx3 = w / 2 - bw / 2, by3 = h - 30;
+      ctx.fillStyle = `rgba(53,208,127,${0.92 * o.done})`;
+      ctx.beginPath(); ctx.roundRect(bx3, by3, bw, bh, 13); ctx.fill();
+      ctx.fillStyle = '#06210f'; ctx.font = 'bold 12px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✓ 一车放完 · 无违规', w / 2, by3 + bh / 2 + 1);
+    }
+
+    // 飞行中的托盘：从清单里那张卡的位置 → 空位中心（缓动 + 阴影 + 缩放）
+    if (o.fly) {
+      const fl = o.fly;
+      const t = fl.t != null ? fl.t : 1;
+      const e = 1 - Math.pow(1 - t, 3);
+      const fromX = lx0 + fl.pi * (lw + 8) + lw / 2;
+      const fromY = listY + 7;
+      const toX = boxX + 14 + rl.slots[fl.toSlot].x * (boxW - 28);
+      const toY = boxY + boxH / 2;
+      const x = fromX + (toX - fromX) * e;
+      const y = fromY + (toY - fromY) * e;
+      const w0 = lw * (1 - e) + sbw * 0.9 * e;
+      const h0 = 26 * (1 - e) + sbh * 0.9 * e;
+      // 影子
+      ctx.fillStyle = 'rgba(0,0,0,.30)';
+      ctx.beginPath(); ctx.roundRect(x - w0 / 2 + 3, y - h0 / 2 + 4, w0, h0, 6); ctx.fill();
+      // 托盘本体
+      ctx.fillStyle = 'rgba(90,162,255,.30)';
+      ctx.beginPath(); ctx.roundRect(x - w0 / 2, y - h0 / 2, w0, h0, 6); ctx.fill();
+      ctx.strokeStyle = COL.blue; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(x - w0 / 2, y - h0 / 2, w0, h0, 6); ctx.stroke();
+      ctx.fillStyle = COL.text; ctx.font = 'bold 13px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('P' + (fl.pi + 1), x, y);
+    }
   }
 
   function refresh() {
@@ -147,9 +200,23 @@ const LOAD = (() => {
     });
   }
 
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  function raf(ms, drawFn) {
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - t0) / ms);
+        drawFn(t);
+        if (t < 1) requestAnimationFrame(tick); else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
   /* ---------- 走一步 ---------- */
-  function step() {
+  async function step() {
     if (busy) return;
+    busy = true;
     if (viewNo != null) {
       const last = steps[steps.length - 1];
       s = last.s; d = last.d; total = last.total; bad = last.bad; done = last.done;
@@ -165,6 +232,7 @@ const LOAD = (() => {
     const pi = rl.nextPallet(s, d);
     const upd = rl.update(s, d, a, r2);   // {before, after, target}
     stepSeq.push({ a, r: r2, pi });
+    const sBefore = s, dBefore = d;
     s |= (1 << a);
     d |= (1 << pi);
     total += r2;
@@ -177,9 +245,20 @@ const LOAD = (() => {
       `（奖励 ${r2 > 0 ? '+1' : '−1'} 加上下一格的最好值 × 0.9，再挪 30%）</span>` +
       `<br><span class="mini">每走一步，就按这一格的奖励更新 Q 表——下次同一局面会更倾向好位子。</span>`;
     steps.push({ s, d, total, bad, done, stepSeq: stepSeq.slice(), lastReward });
-    drawBoard();
+    // 飞托盘动画：从清单 → 空位（约 420ms），再落位 + ripple（约 300ms）
+    await raf(420, (t) => {
+      s = sBefore; d = dBefore;   // 画布上先保持「还没落地」
+      drawBoard({ fly: { pi, toSlot: a, t: easeOut(t) }, ripple: { a, ok: r2 > 0, t: 0 } });
+    });
+    s = sBefore | (1 << a); d = dBefore | (1 << pi);
+    await raf(320, (t) => drawBoard({ ripple: { a, ok: r2 > 0, t } }));
+    // 一车放完且无违规 → 达标徽章
+    const fullDone = d === (NP - 1) && bad === 0;
+    if (fullDone) await raf(500, (t) => drawBoard({ done: Math.sin(t * Math.PI) }));
+    drawBoard(fullDone ? { done: 1 } : {});
     refresh();
     renderSteps();
+    busy = false;
   }
 
   /* ---------- 连放一车（放完到 满，训练完整一车）---------- */

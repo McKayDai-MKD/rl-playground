@@ -26,7 +26,9 @@ const SORT = (() => {
   }
 
   /* ---------- 画布 ---------- */
-  function drawBoard() {
+  // o.drop = {b, t} 包裹落入格口 b；o.flash = {b, t} 满格闪清空；o.peakFlash = t 高峰黄闪
+  function drawBoard(o) {
+    o = o || {};
     const [w, h] = sizeCanvas(board);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
@@ -60,10 +62,31 @@ const SORT = (() => {
       ctx.fillStyle = load[b] >= cap ? COL.acc : COL.text2;
       ctx.font = '10px ui-monospace,Menlo,monospace';
       ctx.fillText(load[b] + ' / ' + cap, x + boxW / 2, y + 16);
+
+      // 满格闪清空：整格闪一下
+      if (o.flash && o.flash.b === b) {
+        const t = o.flash.t != null ? o.flash.t : 1;
+        ctx.fillStyle = `rgba(255,90,60,${0.35 * (1 - t)})`;
+        ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 8); ctx.fill();
+      }
+      // 包裹落入：一个亮色小方块从上方掉进格口
+      if (o.drop && o.drop.b === b) {
+        const t = o.drop.t != null ? o.drop.t : 1;
+        const e = 1 - Math.pow(1 - t, 3);
+        const dx = x + boxW / 2;
+        const dy = y - 20 + e * (boxH * 0.5);
+        ctx.fillStyle = 'rgba(255,176,46,.95)';
+        ctx.beginPath(); ctx.roundRect(dx - 7, dy - 7, 14, 14, 3); ctx.fill();
+        ctx.strokeStyle = COL.warn; ctx.lineWidth = 1.4; ctx.stroke();
+      }
     }
 
-    // 顶部状态
+    // 顶部状态（高峰黄闪）
     const peak = so.lastPeak;
+    if (o.peakFlash) {
+      ctx.fillStyle = `rgba(255,176,46,${0.10 * (1 - o.peakFlash)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.fillStyle = peak ? COL.warn : COL.text2;
     ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -77,6 +100,16 @@ const SORT = (() => {
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillText('3 个格口 = 3 台老虎机 · 装满算「中奖」', w / 2, h - 8);
+
+    // 达标徽章：60 个分完
+    if (o.done) {
+      const bw = 100, bh = 24, bx5 = w / 2 - bw / 2, by5 = 18;
+      ctx.fillStyle = `rgba(53,208,127,${0.92 * o.done})`;
+      ctx.beginPath(); ctx.roundRect(bx5, by5, bw, bh, 12); ctx.fill();
+      ctx.fillStyle = '#06210f'; ctx.font = 'bold 11px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✓ 60 个分完', w / 2, by5 + bh / 2 + 1);
+    }
   }
 
   function refresh() {
@@ -108,7 +141,20 @@ const SORT = (() => {
     });
   }
 
-  function oneStep() {
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  function raf(ms, drawFn) {
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - t0) / ms);
+        drawFn(t);
+        if (t < 1) requestAnimationFrame(tick); else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function oneStep() {
     if (viewNo != null) {
       const last = history[history.length - 1];
       so.restore(last.load, last.n);
@@ -116,28 +162,35 @@ const SORT = (() => {
       $('sortReward').textContent = String(last.total);
       viewNo = null;
     }
+    const beforePeak = so.isPeak();
     const res = so.step();
     if (res.r > 0) totalReward += 1; else { totalReward -= 1; badCount++; }
     $('sortReward').textContent = String(totalReward);
     $('sortWhat').innerHTML = `第 <b>${so.n}</b> 个包裹 → 格口 <b>${res.a + 1}</b>：${res.r > 0 ? '<span style="color:var(--ok)">装得下 +1</span>' : '<span style="color:var(--acc)">塞满了 −1</span>（这格清空重来）'}` +
       `<br><span class="mini">${so.isPeak() ? '⚡ 现在是高峰期：格口容量变小，策略得跟着变。' : '平峰：按现在的容量装。'}</span>`;
     history.push({ load: so.load().slice(), n: so.n, total: totalReward, bad: badCount });
-    drawBoard();
+    // 动画：包裹落入（若塞满则闪一下清空）
+    const wasFull = res.r < 0;
+    await raf(260, (t) => drawBoard({ drop: { b: res.a, t: easeOut(t) } }));
+    if (wasFull) await raf(320, (t) => drawBoard({ flash: { b: res.a, t } }));
+    // 高峰切换：黄闪
+    if (beforePeak !== so.isPeak()) await raf(320, (t) => drawBoard({ peakFlash: t }));
+    // 60 个分完 → 达标徽章
+    const allDone = so.n >= 60;
+    if (allDone) await raf(500, (t) => drawBoard({ done: Math.sin(t * Math.PI) }));
+    drawBoard(allDone ? { done: 1 } : {});
     refresh();
     renderHistory();
   }
 
-  function autoRun() {
+  async function autoRun() {
     if (busy) return;
     busy = true;
     let guard = 0;
-    const tick = () => {
-      if (guard++ > 200) { busy = false; return; }
-      oneStep();
-      if (so.n < 60) setTimeout(tick, 200);
-      else busy = false;
-    };
-    tick();
+    while (guard++ < 200 && so.n < 60) {
+      await oneStep();
+    }
+    busy = false;
   }
 
   function reset() {
