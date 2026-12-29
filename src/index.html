@@ -202,6 +202,33 @@ details.more summary::before{content:"补充实验 ";font-family:var(--mono);fon
 .pic .bl{animation:breathe 2.4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.pic .bl{animation:none}}
 
+
+/* 动态公式面板：公式里的每一项是一个"令牌"，按顺序亮起；
+   结果会以"飞入卡片"的方式出现——让公式看起来是"在动"的，不是一堆死字。 */
+.fx-panel{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.fx-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-family:var(--mono);font-size:15px;letter-spacing:-.01em;line-height:1.5}
+.fx-tok{display:inline-flex;align-items:center;padding:3px 7px;border-radius:6px;border:1px solid var(--line);
+  color:var(--text);background:var(--surface);opacity:0;transform:translateY(4px);
+  transition:opacity .28s ease,transform .28s ease,border-color .28s ease,background .28s ease,color .28s ease}
+.fx-tok.on{opacity:1;transform:none;border-color:var(--acc-line);background:var(--acc-dim);color:var(--acc-2)}
+.fx-op{color:var(--text-3);font-family:var(--mono);font-size:15px;opacity:0;transition:opacity .28s ease}
+.fx-op.on{opacity:1}
+.fx-note{font-size:12px;color:var(--text-3);line-height:1.6;font-family:var(--sans)}
+.fx-note b{color:var(--text-2)}
+.fx-result{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.fx-card{border:1px solid var(--line-2);border-radius:8px;padding:7px 10px;background:var(--surface);min-width:92px;
+  opacity:0;transform:translateY(8px) scale(.98);transition:opacity .35s ease,transform .35s cubic-bezier(.2,.7,.2,1),border-color .35s}
+.fx-card.on{opacity:1;transform:none;border-color:var(--acc)}
+.fx-card b{display:block;font-family:var(--mono);font-size:16px;color:var(--text);letter-spacing:-.01em}
+.fx-card i{display:block;font-style:normal;font-size:10px;color:var(--text-3);font-family:var(--mono);margin-top:2px}
+.fx-card.hot{border-color:var(--acc);background:rgba(255,90,60,.08)}
+.fx-card.hot b{color:var(--acc-2)}
+.fx-play{font:inherit;font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer}
+.fx-play:hover{border-color:var(--acc);color:var(--acc-2)}
+@media(prefers-reduced-motion:reduce){
+  .fx-tok,.fx-op,.fx-card{opacity:1!important;transform:none!important;transition:none!important}
+}
+
 /* chart */
 .chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 
@@ -270,7 +297,7 @@ a.card:hover .cgo{opacity:1}
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
     <p>因为中间少了一步：跑起来，看它学。六个实验，打开就能玩。</p>
     <p class="tri">六个实验直接在浏览器里跑：两个基础机制、两个日常应用、一个"表格法走到头"、一个 2026 前沿算法。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
-    <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>想看点符号，右上角有个「数学符号」开关，随时开。</p>
+    <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>想看点符号，右上角有个「数学符号」开关，随时开——公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="#gridlab" style="text-decoration:none">从第一个实验开始 <span class="arr">↓</span></a>
       <span class="chips">
@@ -338,11 +365,28 @@ a.card:hover .cgo{opacity:1}
       <p><b>③ 怎么选下一步？</b>大概率挑当前值最高的方向（利用），小概率随机乱走（探索）。</p>
       </div>
       <details class="math" id="m1">
-        <summary class="mx"><b>数学版</b>：把上面三句话写成公式</summary>
-        <div class="mx">
-          <span>Q(s,a) ← Q(s,a) + α · [ r + γ · max Q(s′,·) − Q(s,a) ]</span>
-          <span>r = 这一步的得分　γ = 折扣　α = 学习率　Q = 这张表里一格的值</span>
-          <span>棋盘上每个格子的四个小数，就是 Q(s,a) 的四个值（刚改过的那格会显示全部）</span>
+        <summary class="mx"><b>数学版</b>：把上面三句话写成一行公式（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="qlearn">
+          <div class="fx-row" aria-label="Q-learning 更新公式">
+            <span class="fx-tok">Q(s,a)</span><span class="fx-op">←</span>
+            <span class="fx-tok">Q(s,a)</span><span class="fx-op">+</span>
+            <span class="fx-tok">α</span><span class="fx-op">·</span>
+            <span class="fx-op">[</span>
+            <span class="fx-tok">r</span><span class="fx-op">+</span>
+            <span class="fx-tok">γ</span><span class="fx-op">·</span>
+            <span class="fx-tok">max<sub>a′</sub>Q(s′)</span>
+            <span class="fx-op">−</span>
+            <span class="fx-tok">Q(s,a)</span>
+            <span class="fx-op">]</span>
+          </div>
+          <div class="fx-result">
+            <span class="fx-card"><b id="fxq-old">0.00</b><i>旧值</i></span>
+            <span class="fx-card"><b id="fxq-r">-0.04</b><i>这一步得分 r</i></span>
+            <span class="fx-card"><b id="fxq-t">-0.04</b><i>目标 = r + γ·max</i></span>
+            <span class="fx-card hot"><b id="fxq-new">-0.01</b><i>新值 · 挪一点点</i></span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：先看旧值 → 用「这一步得分 + 折扣 × 下一格最好」拼出目标 → 朝目标挪 α 那么多 → 得到新值。棋盘上每个格子的四个小数就是 Q 的四个值。</div>
+          <div><button class="fx-play" type="button" data-play="qlearn">▶ 播放</button></div>
         </div>
       </details>
     </div>
@@ -446,10 +490,20 @@ a.card:hover .cgo{opacity:1}
       <p><b>③ 这就是「探索与利用」。</b>两种做法：<b>ε-greedy</b>（以固定概率随便试一臂，否则挑当前平均分最高的）；<b>UCB</b>（给"没怎么拉过的机器"额外加分，靠不确定性来选）。</p>
       </div>
       <details class="math" id="m2">
-        <summary class="mx"><b>数学版</b>：两种策略各一行</summary>
-        <div class="mx">
-          <span>ε-greedy：以概率 ε 随机试一臂，否则拉当前平均分最高的</span>
-          <span>UCB：平均分 + c · √( ln 总次数 ÷ 该臂次数 )　拉得少的臂会被加分</span>
+        <summary class="mx"><b>数学版</b>：两种策略各一行（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="bandit">
+          <div class="fx-row">
+            <span class="fx-tok">以概率 ε</span><span class="fx-op">→</span><span class="fx-tok">随机试一臂</span>
+            <span class="fx-op">否则</span><span class="fx-tok">拉平均分最高的</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">平均分</span><span class="fx-op">+</span>
+            <span class="fx-tok">c</span><span class="fx-op">·</span>
+            <span class="fx-tok">√( ln 总次数 ÷ 该臂次数 )</span>
+            <span class="fx-note">← 拉得少 → 这一项大 → 会被优先试</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：第一行是 ε-greedy（随机试 / 挑最好的）；第二行是 UCB（给"没怎么拉过的臂"加分）。</div>
+          <div><button class="fx-play" type="button" data-play="bandit">▶ 播放</button></div>
         </div>
       </details>
     </div>
@@ -503,11 +557,25 @@ a.card:hover .cgo{opacity:1}
       <p><b>③ 为什么要看两种奖励？</b>因为"什么叫利润"有两种写法：一种只管卖，一种连"货压着"也算钱。<b>奖励写错，它会学出一个「越卖越干净」的假聪明策略。</b></p>
       </div>
       <details class="math" id="m3">
-        <summary class="mx"><b>数学版</b>：奖励怎么写</summary>
-        <div class="mx">
-          <span>奖励 = 当天卖货收入 − 货压着的成本　（正常）</span>
-          <span>奖励 = 当天卖货收入　（写漏了成本）</span>
-          <span>Q(状态, 动作) ← Q + α · [ 当天奖励 + γ · max Q(下一状态, ·) − Q ]</span>
+        <summary class="mx"><b>数学版</b>：奖励怎么写（两条式子只差一项，结果差很多）</summary>
+        <div class="fx-panel" data-fx="pricing">
+          <div class="fx-row">
+            <span class="fx-tok">奖励</span><span class="fx-op">=</span>
+            <span class="fx-tok">当天卖货收入</span><span class="fx-op">−</span>
+            <span class="fx-tok">货压着的成本</span>
+            <span class="fx-note">← 正常写法</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">奖励</span><span class="fx-op">=</span>
+            <span class="fx-tok">当天卖货收入</span>
+            <span class="fx-note">← 写漏了成本（负项被删掉）</span>
+          </div>
+          <div class="fx-result">
+            <span class="fx-card"><b>498</b><i>正常写法：真实利润</i></span>
+            <span class="fx-card"><b>101</b><i>写漏成本：真实利润</i></span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：上面两行少了一个减项，学出来的定价策略就完全相反——这正是「奖励写错，算法会给你一个正确的错误答案」。</div>
+          <div><button class="fx-play" type="button" data-play="pricing">▶ 播放</button></div>
         </div>
       </details>
     </div>
@@ -573,10 +641,22 @@ a.card:hover .cgo{opacity:1}
       <p><b>③ 笨的规则为什么不行？</b>阈值控制只有开/关——一到 27° 就开最大，体感一下掉到 20°，过冷又关掉，来回拉锯。学到的策略是<b>分档微调</b>：从没动过到低档，再到中档、高档，一步一步来。</p>
       </div>
       <details class="math" id="m4">
-        <summary class="mx"><b>数学版</b>：奖励与状态</summary>
-        <div class="mx">
-          <span>奖励 = −偏差 − 电费　　（偏差 = 体感离 24° 的距离，超过舒适区才算）</span>
-          <span>状态 = 室温档 × 体感档，两个数都来自传感器</span>
+        <summary class="mx"><b>数学版</b>：奖励与状态（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="fan">
+          <div class="fx-row">
+            <span class="fx-tok">奖励</span><span class="fx-op">=</span>
+            <span class="fx-tok">−偏差</span><span class="fx-op">−</span>
+            <span class="fx-tok">电费</span>
+            <span class="fx-note">偏差 = 体感离 24° 的距离，超出舒适区才算</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">状态</span><span class="fx-op">=</span>
+            <span class="fx-tok">室温档</span><span class="fx-op">×</span>
+            <span class="fx-tok">体感档</span>
+            <span class="fx-note">两个数都来自传感器，各 9 档</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：第一行是它每一时刻拿到的分数；第二行是它"看到"的东西——两个传感器读数。</div>
+          <div><button class="fx-play" type="button" data-play="fan">▶ 播放</button></div>
         </div>
       </details>
     </div>
@@ -682,10 +762,21 @@ uint8_t pick_action(float temp, float feel) {
       <p><b>③ 跟前面有什么不同？</b>这里温度是连续的（不是格子），表只能按"温度档"来存，一档里所有温度被当成同一个状态。想再准，就得把表换成函数——这就是 DQN 的理由。</p>
       </div>
       <details class="math" id="m5">
-        <summary class="mx"><b>数学版</b>：这一关的式子</summary>
-        <div class="mx">
-          <span>Q(温度档, 动作) ← Q + α · [ −|室温 − 22°| − 0.05 + γ · max Q(下一档, ·) − Q ]</span>
-          <span>中间那项就是"离目标多远扣多少"——所以它既要快，又不能过冲</span>
+        <summary class="mx"><b>数学版</b>：这一关的式子（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="cool">
+          <div class="fx-row">
+            <span class="fx-tok">Q(温度档, 动作)</span><span class="fx-op">←</span>
+            <span class="fx-tok">Q</span><span class="fx-op">+</span>
+            <span class="fx-tok">α</span><span class="fx-op">·</span>
+            <span class="fx-op">[</span>
+            <span class="fx-tok">−|室温 − 22°|</span><span class="fx-op">−</span>
+            <span class="fx-tok">0.05</span><span class="fx-op">+</span>
+            <span class="fx-tok">γ · max Q(下一档)</span>
+            <span class="fx-op">−</span>
+            <span class="fx-tok">Q</span><span class="fx-op">]</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：中间那两项（−|室温−22°| − 0.05）就是"离目标多远扣多少"——所以它既要快，又不能过冲。括号里最后再减去旧值，是"朝目标挪一点"。</div>
+          <div><button class="fx-play" type="button" data-play="cool">▶ 播放</button></div>
         </div>
       </details>
     </div>
@@ -750,10 +841,21 @@ uint8_t pick_action(float temp, float feel) {
       <p><b>③ 坑在哪？</b>一组全对或全错 → 组标准差是 0 → 优势全是 0 → <b>这批样本不产生任何梯度</b>。你花的采样钱白花了。DAPO 的动态采样就是来补这个的。</p>
       </div>
       <details class="math" id="m6">
-        <summary class="mx"><b>数学版</b>：为什么全对全错就归零</summary>
-        <div class="mx">
-          <span>A = (r − 组均值) ÷ 组标准差</span>
-          <span>组内全 0 或全 1 → 标准差 = 0 → A 全为 0</span>
+        <summary class="mx"><b>数学版</b>：为什么全对全错就归零（点右侧「播放」看它一步步长出来）</summary>
+        <div class="fx-panel" data-fx="grpo">
+          <div class="fx-row">
+            <span class="fx-tok">A</span><span class="fx-op">=</span>
+            <span class="fx-tok">( r</span><span class="fx-op">−</span>
+            <span class="fx-tok">组均值 )</span><span class="fx-op">÷</span>
+            <span class="fx-tok">组标准差</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">组内全 0 或全 1</span><span class="fx-op">→</span>
+            <span class="fx-tok">标准差 = 0</span><span class="fx-op">→</span>
+            <span class="fx-tok">A 全为 0</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：优势 = 比组里平均好多少（除以离散程度）。所有答案一样时，"比平均好"就不存在了，A 全为 0，这批样本白采。</div>
+          <div><button class="fx-play" type="button" data-play="grpo">▶ 播放</button></div>
         </div>
       </details>
     </div>

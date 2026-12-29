@@ -12,6 +12,58 @@ const COL = {
 };
 const FONT = "12px ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace";
 
+/* ================================================================ fx ==
+   The formula is not a block of text — it is performed. Each token lights
+   up in order (so the eye follows: 旧值 → 目标 → 新值), then the result
+   cards fly in one by one. Same animation every time the panel is opened,
+   so the reader learns the rhythm. "播放" replays it.
+   ========================================================================= */
+const FX = (() => {
+  const panels = Array.from(document.querySelectorAll('.fx-panel'));
+  const timers = new WeakMap();
+
+  function play(panel) {
+    const toks = Array.from(panel.querySelectorAll('.fx-tok, .fx-op'));
+    const cards = Array.from(panel.querySelectorAll('.fx-card'));
+    // reset
+    if (timers.get(panel)) { timers.get(panel).forEach(clearTimeout); }
+    toks.forEach((el) => el.classList.remove('on'));
+    cards.forEach((el) => el.classList.remove('on'));
+    const ts = [];
+    let delay = 140;
+    // reveal tokens one-by-one; an operator lights up with the token before it
+    // (a lone "←" hanging in space reads like a glitch)
+    toks.forEach((el, i) => {
+      ts.push(setTimeout(() => {
+        el.classList.add('on');
+        const prev = el.previousElementSibling;
+        if (prev && prev.classList.contains('fx-op')) prev.classList.add('on');
+      }, delay + i * 70));
+    });
+    const tail = delay + toks.length * 70 + 90;
+    cards.forEach((el, i) => {
+      ts.push(setTimeout(() => el.classList.add('on'), tail + i * 180));
+    });
+    timers.set(panel, ts);
+  }
+
+  panels.forEach((panel) => {
+    const btn = panel.querySelector('[data-play]');
+    if (btn) btn.addEventListener('click', (e) => { e.preventDefault(); play(panel); });
+    // opening the <details> plays it (the user asked to see the formula)
+    const det = panel.closest('details');
+    if (det) det.addEventListener('toggle', () => { if (det.open) play(panel); });
+  });
+
+  // if the page loads with panels already open (remembered math preference),
+  // play them once after layout so they are not frozen at opacity 0
+  requestAnimationFrame(() => {
+    panels.forEach((panel) => { const d = panel.closest('details'); if (d && d.open) play(panel); });
+  });
+
+  return { play };
+})();
+
 /* ================================================================ mode ==
    "everyday words" is the default: no math symbols on screen. The button
    turns the math layer on (classes ending in `math`), and remembers the
