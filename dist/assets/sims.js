@@ -1192,3 +1192,134 @@ export function makeSort(overrides) {
     get n() { return n; }, get caps() { return caps; }, get eps() { return eps; }, set eps(v) { eps = v; },
     get Q() { return Q; }, get lastPeak() { return lastPeak; } };
 }
+
+/*---------------------------------------------------------------------------
+   GA · 卡车路线 + 禁行（实验 14）
+   内嵌一个小型示意路网（网格状城市道路），部分路段对卡车禁行（限行时段/限高）。
+   基因 = 客户访问顺序；适应度 = 里程（绕开禁行会变长）− 违规惩罚。
+   地图用网格坐标表达：节点 (c,r)，边走「相邻节点」；一条边若被标为禁行，卡车不能走。
+   卡车路线必须绕开禁行边；小车（对比）可以直接穿。
+--------------------------------------------------------------------------- */
+export const GA_TRUCK = {
+  pop: 12, elite: 2, crossRate: 0.8, mutRate: 0.25,
+  cols: 6, rows: 5,
+  depot: [0, 0],
+  customers: [
+    { c: 5, r: 0, name: 'A' },
+    { c: 5, r: 4, name: 'B' },
+    { c: 0, r: 4, name: 'C' },
+    { c: 3, r: 2, name: 'D' },
+    { c: 2, r: 0, name: 'E' },
+    { c: 4, r: 4, name: 'F' },
+  ],
+  // 禁行边：'x1,y1-x2,y2'（无序），卡车不能走
+  banned: [
+    '2,0-3,0',    // 顶部主干道一段限行
+    '3,2-3,3',    // 中间竖向一段禁行
+    '4,4-5,4',    // 右下角一段
+  ],
+};
+
+export function makeGaTruck(overrides) {
+  const cfg = Object.assign({}, GA_TRUCK, overrides || {});
+  const cust = cfg.customers;
+  const n = cust.length;
+  const rnd = rng(71);
+  const cols = cfg.cols, rows = cfg.rows;
+  const banned = cfg.banned || [];
+  const isBanned = (ax, ay, bx, by) => {
+    const k1 = ax + ',' + ay + '-' + bx + ',' + by;
+    const k2 = bx + ',' + by + '-' + ax + ',' + ay;
+    return banned.includes(k1) || banned.includes(k2);
+  };
+  // 曼哈顿距离（网格步数）；卡车路线需绕开禁行：用 BFS 求最短路
+  function bfsDist(sx, sy, tx, ty) {
+    const W = cols, H = rows;
+    const seen = new Set(); const q = [[sx, sy, 0]];
+    seen.add(sx + ',' + sy);
+    while (q.length) {
+      const [x, y, d] = q.shift();
+      if (x === tx && y === ty) return d;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        if (isBanned(x, y, nx, ny)) continue;
+        const k = nx + ',' + ny;
+        if (seen.has(k)) continue;
+        seen.add(k); q.push([nx, ny, d + 1]);
+      }
+    }
+    return Infinity;
+  }
+  // 只算「曼哈顿距离」，不计禁行（用来对比小车）
+  function manhattan(ax, ay, bx, by) { return Math.abs(ax - bx) + Math.abs(ay - by); }
+  function routeDist(perm, withBan) {
+    const dist = withBan
+      ? (ax, ay, bx, by) => bfsDist(ax, ay, bx, by)
+      : (ax, ay, bx, by) => manhattan(ax, ay, bx, by);
+    let d = 0;
+    let px = cfg.depot[0], py = cfg.depot[1];
+    for (const p of perm) {
+      const c = cust[p];
+      d += dist(px, py, c.c, c.r);
+      px = c.c; py = c.r;
+    }
+    d += dist(px, py, cfg.depot[0], cfg.depot[1]);
+    return d;
+  }
+  function evaluate(perm) {
+    const d = routeDist(perm, true);            // 卡车（绕禁行）
+    const dm = routeDist(perm, false);          // 小车（可穿禁行）
+    const fit = Math.max(0, 400 - d);
+    return { fit, km: d, kmCar: dm, detour: d - dm };
+  }
+  function randomChromosome() {
+    const a = []; for (let i = 0; i < n; i++) a.push(i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  return { cfg, n, cust, depot: cfg.depot, cols, rows, isBanned, bfsDist, manhattan, evaluate, randomChromosome, rnd };
+}
+
+export function gaTruckNext(pop, ga, rnd) {
+  const cfg = ga.cfg, r = rnd || ga.rnd;
+  const scored = pop.map((v, i) => ({ v, f: ga.evaluate(v).fit })).sort((a, b) => b.f - a.f);
+  const next = [];
+  const elite = Math.max(1, cfg.elite || 1);
+  for (let i = 0; i < elite && i < scored.length; i++) next.push(scored[i].v.slice());
+  const pickOne = () => {
+    let best = scored[Math.floor(r() * scored.length)];
+    for (let t = 1; t < 2; t++) { const c = scored[Math.floor(r() * scored.length)]; if (c.f > best.f) best = c; }
+    return best.v;
+  };
+  const n = ga.n;
+  const cross = (a, b) => {
+    const k = 1 + Math.floor(r() * 3);
+    const child = a.slice(); const done = new Set();
+    for (let t = 0; t < k; t++) {
+      const pos = Math.floor(r() * n);
+      if (done.has(pos)) continue; done.add(pos);
+      const want = b[pos]; const at = child.indexOf(want);
+      if (at !== pos) { const tmp = child[pos]; child[pos] = child[at]; child[at] = tmp; }
+    }
+    return child;
+  };
+  const mutate = (a) => {
+    if (r() < cfg.mutRate) { const i = Math.floor(r() * n), j = Math.floor(r() * n); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  while (next.length < cfg.pop) {
+    if (r() < 0.12) { next.push(ga.randomChromosome()); continue; }
+    const p1 = pickOne().slice(), p2 = pickOne().slice();
+    let c1, c2;
+    if (r() < cfg.crossRate) { c1 = cross(p1, p2); c2 = cross(p2, p1); } else { c1 = p1.slice(); c2 = p2.slice(); }
+    mutate(c1); mutate(c2);
+    if (next.length < cfg.pop) next.push(c1);
+    if (next.length < cfg.pop) next.push(c2);
+  }
+  const evals = next.map((v) => ga.evaluate(v));
+  const fits = evals.map((e) => e.fit);
+  const best = Math.max.apply(null, fits);
+  const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
+  return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
+}

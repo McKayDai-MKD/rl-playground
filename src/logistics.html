@@ -575,6 +575,75 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <section class="sec" id="trucklab">
+    <div class="sec-h">
+      <span class="sec-n">实验 14 · 应用 · GA</span>
+      <h2>卡车路线 + 禁行：有些路，大车走不了</h2>
+    </div>
+    <p class="sec-sub">一张 <b>6×5 的示意路网</b>（不是真地图，不用联网）：<b>红色斜杠 = 卡车禁行</b>（限行 / 限高 / 限重）。小车能穿，<b>卡车必须绕</b>。你只能改一件事：<b>先送谁、后送谁</b>——让遗传算法找一条又短又合规的卡车路线。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 基因是什么？</b>一条 6 位的排列——第 i 位是「第 i 个去的客户」，一共 6! = 720 种路线。</p>
+      <p><b>② 适应度怎么算？</b><b>400 − 卡车里程</b>。卡车里程用 BFS 绕开禁行边算；小车里程对比着看（绕行 +N 步）。</p>
+      <p><b>③ 和实验 10 的区别？</b>10 是「直线距离」随便走；14 是<b>网格路网 + 禁行</b>，卡车得绕路——真实业务里「禁行」是硬约束。</p>
+      </div>
+    </div>
+    <div class="stepper" id="truckStep">
+      <div class="ga-left">
+        <canvas id="truckBoard" class="board" width="420" height="420" role="img" aria-label="卡车路线：6×5 示意路网，红色斜杠为卡车禁行边，连线为路线"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="truckWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前代数</span><span class="v" id="truckGen">0</span></div>
+          <div class="stat"><span class="k">卡车里程</span><span class="v" id="truckKm">—</span></div>
+          <div class="stat"><span class="k">适应度</span><span class="v" id="truckFit">—</span></div>
+        </div>
+        <div class="steplist" id="truckGens" aria-label="每一代的记录，点一下回看"></div>
+        <div class="stepctl">
+          <button class="btn primary" id="truckNext">下一代</button>
+          <button class="btn" id="truckAuto">连跑多代</button>
+          <button class="btn" id="truckReset">重新开始</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="orderlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 15 · 应用</span>
+      <h2>装车顺序 + 卸车顺序：先装进去的，最后才出来</h2>
+    </div>
+    <p class="sec-sub">车厢像一根管子：<b>先装进去的在最里面，最后装的靠在车门</b>（LIFO）。所以「<b>后送的先装、先送的后装</b>」——到第一个站点就能把门口的货直接卸掉。点「装车」看叉车推进去，点「卸车」看一个站点一个站点地把货卸掉。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 装车顺序？</b>叉车从车门把托盘推进车厢深处——最后一个送的（最远的站）先装，放最里面。</p>
+      <p><b>② 卸车顺序？</b>到站时，司机卸「靠车门」的那一批（最先送的那站），不用挪动里面的货。</p>
+      <p><b>③ 为什么重要？</b>顺序装反了，第一个站就得把半个车厢的货搬出来再放回去——时间、压损、投诉全来了。</p>
+      </div>
+    </div>
+    <div class="stepper" id="orderStep">
+      <div class="ga-left">
+        <canvas id="orderBoard" class="board" width="420" height="420" role="img" aria-label="装车与卸车顺序：车厢里 6 个货位，叉车逐个推进、到站逐个卸下"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="orderWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">已装</span><span class="v" id="orderIn">0 / 6</span></div>
+          <div class="stat"><span class="k">已卸</span><span class="v" id="orderOut">0 / 6</span></div>
+          <div class="stat"><span class="k">现在到</span><span class="v" id="orderStop">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="orderLoad">装车（叉车推进）</button>
+          <button class="btn" id="orderUnload">卸车（到站卸货）</button>
+          <button class="btn" id="orderReset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="cross">
     <div class="sec-h">
       <span class="sec-n">看完去哪</span>
@@ -613,5 +682,7 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/load-lab.js"></script>
 <script type="module" src="/assets/agv-lab.js"></script>
 <script type="module" src="/assets/sort-lab.js"></script>
+<script type="module" src="/assets/truck-lab.js"></script>
+<script type="module" src="/assets/order-lab.js"></script>
 </body>
 </html>
