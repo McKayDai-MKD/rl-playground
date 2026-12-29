@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
-<meta property="og:description" content="六个强化学习实验 + 一个遗传算法，全部在浏览器里跑。拖超参、点几下，看见策略自己长出来。全程本地计算。">
+<meta property="og:description" content="六个强化学习实验 + 两个遗传算法实验 + 七个物流应用实验，全部在浏览器里跑。拖超参、点几下，看见策略自己长出来。全程本地计算。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
@@ -332,6 +332,18 @@ a.card:hover .cgo{opacity:1}
 .lab-index .ln{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--acc)}
 .lab-index b{font-size:13px;color:var(--text);font-weight:600}
 .lab-index .ld{font-size:12px;color:var(--text-3);margin-left:auto;text-align:right;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 物流一条链 */
+.chain{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0 4px;background:var(--surface)}
+.chain-title{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--acc);margin-bottom:12px}
+.chain-body{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.chain-node{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;background:var(--surface-2);color:inherit;text-decoration:none;min-width:92px}
+.chain-node:hover{border-color:var(--acc)}
+.chain-node b{font-size:13px;color:var(--text)}
+.chain-node span{font-size:11px;color:var(--text-3)}
+.chain-arrow{font-size:14px;color:var(--text-3);font-style:normal}
+.chain-note{font-size:12.5px;color:var(--text-2);margin:12px 0 0;line-height:1.6}
+.chain-note b{color:var(--text)}
+@media(max-width:560px){.chain-arrow{display:none}.chain-body{gap:6px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -355,15 +367,15 @@ a.card:hover .cgo{opacity:1}
   <section class="hero">
     <span class="kicker">强化学习实验台 · 中文</span>
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
-    <p>因为中间少了一步：跑起来，看它学。六个强化学习实验 + 一个遗传算法，打开就能玩。</p>
-    <p class="tri">六个强化学习实验 + 一个遗传算法，全在浏览器里跑：基础机制、日常应用、"表格法走到头"、2026 前沿、还有一条完全不同的进化路线。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p>因为中间少了一步：跑起来，看它学。六个强化学习实验 + 两个遗传算法实验 + 七个物流应用实验，打开就能玩。</p>
+    <p class="tri">十五个实验，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、物流应用 7 个（配板、路线、AGV、分拣、禁行、装卸）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>进入任一实验后，右上角有个「数学符号」开关——打开公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="/rl/" style="text-decoration:none">进入强化学习实验 <span class="arr">→</span></a>
       <span class="chips">
         <a href="/rl/"><i>A</i>强化学习六实验</a>
         <a href="/ga/"><i>B</i>遗传算法</a>
-        <a href="/wiki/"><i>·</i>16 个概念</a>
+        <a href="/wiki/"><i>·</i>18 个概念</a>
         <a href="/path/"><i>·</i>学习路径</a>
         <a href="/trends/"><i>·</i>2026 前沿</a>
       </span>
@@ -395,9 +407,30 @@ a.card:hover .cgo{opacity:1}
       <a class="route-card" href="/logistics/" style="grid-column:1/-1">
         <span class="rc-kicker">路线 C · 七个实验</span>
         <h3>物流应用：装一车货，是一道出了真事的题</h3>
-        <p>车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口——同一个业务问题，遗传算法和强化学习各出一招。</p>
+        <p>车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口、卡车禁行、装卸顺序——同一个业务问题，遗传算法和强化学习各出一招。</p>
         <span class="rc-go">进入物流应用 →</span>
       </a>
+    </div>
+
+    <!-- 物流一条链：把 09–15 串成一条真实发货流程 -->
+    <div class="chain">
+      <div class="chain-title">一条真实的发货流程 —— 七个实验怎么串起来</div>
+      <div class="chain-body">
+        <a class="chain-node" href="/logistics/#sortlab"><b>13 分拣</b><span>包裹分到格口</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#packlab"><b>09 配板</b><span>托盘摆进位板</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#orderlab"><b>15 装卸顺序</b><span>叉车按 LIFO 装车</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#trucklab"><b>14 卡车路线</b><span>绕开禁行去送货</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#agvlab"><b>12 AGV</b><span>仓内小车搬运</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#routelab"><b>10 路线配载</b><span>多站配送顺序</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#loadlab"><b>11 装车 RL</b><span>边放边学</span></a>
+      </div>
+      <p class="chain-note">同一条链上，<b>GA 管「一群方案挑好的」</b>（09/10/14），<b>RL 管「放一步看后果改一次表」</b>（11/12/13），15 是顺带的手艺活。</p>
     </div>
 
     <div class="lab-index">
@@ -443,7 +476,7 @@ a.card:hover .cgo{opacity:1}
       <h2>这只是十五个实验。词和路线都单独成页。</h2>
     </div>
     <div class="cards">
-      <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：16 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……16 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
+      <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：18 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……18 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
       <a class="card" href="/path/"><span class="n">路径</span><h4>学习路径：四个阶段</h4><p>不按书单，按"会做"排。每一关都有"做到就算过"的硬标准，从看懂 Q 表到 RLHF。</p><span class="cgo">看学习路径 →</span></a>
       <a class="card" href="/trends/"><span class="n">前沿</span><h4>2026 年的 RL 长什么样</h4><p>RLHF→DPO→GRPO→RLVR→Agentic RL，加世界模型与 sim2real。每个方向都给了 GitHub 开源仓库。</p><span class="cgo">看前沿 →</span></a>
       <a class="card" href="/about/"><span class="n">关于</span><h4>这个站为什么做这个</h4><p>不卖课、不收集数据、不承诺包就业。只有一个目标：让"学不会"不成为你的错。</p><span class="cgo">看关于 →</span></a>
@@ -472,7 +505,7 @@ a.card:hover .cgo{opacity:1}
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"七个浏览器内可运行的实验：六个强化学习实验（Q-learning 网格世界、多臂老虎机、动态定价、空调、风扇、GRPO）+ 一个遗传算法。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
+{"@context":"https://schema.org","@type":"WebSite","url":"https://rl.kernellens.dev/","name":"强化学习实验台","description":"十五个浏览器内可运行的实验：六个强化学习实验（Q-learning 网格世界、多臂老虎机、动态定价、空调、风扇、GRPO）+ 两个遗传算法实验 + 七个物流应用实验（配板、路线配载、装车序贯、AGV、分拣、卡车禁行、装卸顺序）。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://rl.kernellens.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://rl.kernellens.dev/path/","name":"学习路径"}]}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 </body>

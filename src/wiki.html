@@ -105,7 +105,7 @@ body.show-math .sym{display:inline}
   </header>
 
   <section class="pagehead">
-    <span class="kicker">知识库 · 16 个概念</span>
+    <span class="kicker">知识库 · 18 个概念</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
     <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 16 个最常卡人的概念逐个说清——12 个经典、4 个 2023 年以后的新词——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
     <p style="font-size:13px;color:var(--text-3)">每条都先给一句话人话，公式放在需要时再展开。看不懂符号也不影响读。</p>
@@ -148,6 +148,8 @@ body.show-math .sym{display:inline}
       <a class="entry" href="#s14"><span class="en">14</span><span class="et">GRPO：把 critic 也删了<span class="sub">同题采样一组答案，用组内相对打分当优势</span></span><span class="ed">前沿</span></a>
       <a class="entry" href="#s15"><span class="en">15</span><span class="et">RLVR：奖励从"人打分"变成"程序判对错"<span class="sub">数学答案、单元测试都能当奖励——推理模型是这么练出来的</span></span><span class="ed">前沿</span></a>
       <a class="entry" href="#s16"><span class="en">16</span><span class="et">Agentic RL：几十步做完一件事，奖励最后才到<span class="sub">最热也最难：哪一步该得赏（信用分配）</span></span><span class="ed">前沿</span></a>
+      <a class="entry" href="#s17"><span class="en">17</span><span class="et">GA 为什么不保证最优<span class="sub">它是启发式：不证明、会早熟、结果带随机——工程上怎么「保证」</span></span><span class="ed">方法</span></a>
+      <a class="entry" href="#s18"><span class="en">18</span><span class="et">混合算法：工业里跑的从来不是「纯」的<span class="sub">GA+局部搜索 / 精确+启发式 / RL+规则护栏</span></span><span class="ed">方法</span></a>
     </div>
   </section>
 
@@ -270,6 +272,26 @@ body.show-math .sym{display:inline}
       <p><b>① 信用分配</b>：前 20 步全对、第 25 步错，整条轨迹被判负，前面正确的动作跟着挨罚。</p>
       <p><b>② 零方差组</b>：一组 rollout 全失败（或全成功）时组内标准差为 0，这批样本不产生梯度——最需要学习的地方恰恰信号最少。</p>
       <p><a class="lablink" href="https://github.com/RAGEN-AI/RAGEN" target="_blank" rel="noopener">GitHub · RAGEN</a></p>
+    </article>
+
+    <article class="node" id="s17">
+      <div class="nh"><span class="no">17</span><h3>GA 为什么不保证最优</h3><span class="tag">方法</span></div>
+      <p>遗传算法是<b>启发式</b>：靠概率选择、交叉、变异搜索，没有「已访问所有可能」的证明。所以它可能错过全局最优，每次跑结果还不一样（随机性）。另外它容易<b>早熟</b>——种群收敛到某个局部最优后，再也没有新基因进来。</p>
+      <p><b>能保证最优的</b>是精确算法：分支定界、整数规划、CP-SAT、动态规划——但规模一大、约束一复杂就算不起。</p>
+      <p><b>工程上怎么办</b>：① 设定达标阈值（「装载率 ≥ 95%」而不是「求全局最大」）② 多起点/多种子跑多遍取最好 ③ 混合：GA 给初始解 → 局部搜索精修 → 精确算法兜底 ④ 用上下界校验结果 ⑤ 固定种子让结果稳定。</p>
+      <p>真正的需求往往是「比现在好、且说得清为什么好」，而不是数学上的全局最优。</p>
+      <p><a class="lablink" href="/logistics/#packlab">看实验 09：GA 一代代靠近 100 分</a></p>
+    </article>
+
+    <article class="node" id="s18">
+      <div class="nh"><span class="no">18</span><h3>混合算法：工业里跑的从来不是「纯」的</h3><span class="tag">方法</span></div>
+      <p>教材分「GA 用于组合优化」「RL 用于决策」「整数规划能证明最优」——真实系统里这三者是<b>拼在一起用</b>的。混合的核心不是谁更厉害，而是<b>各取所长、互相补短板</b>。</p>
+      <p><b>① GA + 局部搜索（Memetic）</b>：GA 负责找区域（多样性），局部搜索负责在区域里挖到最好（对调两个位子、变好就留）。</p>
+      <p><b>② 精确算法 + 启发式分层</b>：上层用 GA/启发式管「派几辆车、走哪条线」，下层用 CP-SAT / 列生成解「怎么装、怎么排」。</p>
+      <p><b>③ RL + 规则护栏</b>：RL 学「在可行域里挑更好的」，外面套一层硬约束校验（轴重、重不压轻、先卸后装）。不保证最优，但保证可行 + 接近最优。</p>
+      <p><b>④ RL 当超启发式</b>：用 RL 学「哪个邻域操作更有效、下一步搜哪里」，指挥下面的局部搜索。</p>
+      <p>一句话判断：<b>精确算法管「必须对」的硬约束，启发式/RL 管「越大越好」的软目标。</b></p>
+      <p><a class="lablink" href="/logistics/#packlab">看实验 09：打开「局部搜索精修」看代际提升</a>　<a class="lablink" href="/trends/#hybrid">前沿页 · 混合算法</a></p>
     </article>
   </section>
 
