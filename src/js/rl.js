@@ -394,7 +394,8 @@ const G = (() => {
       const isRun = e.mode === 'run';
 
       // ① 看四个方向：四个方向的 Q 各写进对应相邻的格子里（拍 0 也要画：那是「正在看」的那一帧）
-      if (beat >= 0) {
+      // 只在 ①② 拍显示 —— ③ 拿分之后让位给格子自己的数字，别叠在一起
+      if (beat >= 0 && beat <= 2) {
         const maxQ = Math.max.apply(null, e.cand.map((c) => c.q));
         const D = [
           { dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 },
@@ -829,10 +830,19 @@ const B = (() => {
       if (n[a]) {
         ctx.fillStyle = COL.text; ctx.font = FONT;
         ctx.fillText(learned.toFixed(2), x + bw / 2, ly - 8);
+      } else {
+        // 还没拉过：写「未试」，因为它也会被算进候选
+        ctx.fillStyle = COL.text3; ctx.font = FONT;
+        ctx.fillText('未试', x + bw / 2, baseY - 8);
       }
     }
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText('条形 = 当前平均收益 · 灰底 = 真实均值', pad, 14);
+    // 每次选臂之前，三个臂的分数都算一遍（候选分并排显示）
+    const sc = armScores();
+    const parts = sc.map((v, i) => `臂${i + 1} ${v.toFixed(2)}`).join('  ·  ');
+    ctx.fillStyle = COL.text2; ctx.textAlign = 'right';
+    ctx.fillText('每次先算三臂：' + parts, w - pad, 14);
   }
 
   function drawChart() {
@@ -870,6 +880,18 @@ const B = (() => {
     cctx.fillText('三臂占比（绿=最优臂）', pad, 14);
     cctx.textAlign = 'right';
     cctx.fillText(String(nH), w - pad, 14);
+  }
+
+  // 每个候选臂的「当前分」：ε-greedy 用平均分，UCB 用平均分+不确定性加分
+  function armScores() {
+    const c = +$('bC').value;
+    const out = [];
+    for (let a = 0; a < mab.k; a++) {
+      const mean = n[a] ? sum[a] / n[a] : 0;
+      if (algo === 'ucb' && n[a] > 0) out.push(mean + c * Math.sqrt(Math.log(total + 1) / n[a]));
+      else out.push(mean);
+    }
+    return out;
   }
 
   function pick() {
@@ -1036,9 +1058,13 @@ const P = (() => {
     ctx.stroke();
     // labels
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
-    ctx.fillText('柱 = 定价（' + maxP + ' 最高）· 绿标 = 补货日 · 线 = 当日利润', pad, 14);
+    ctx.fillText('柱 = 定价 · 绿标 = 补货日 · 线 = 当日利润', pad, 14);
     ctx.textAlign = 'center';
     ctx.fillText('30 天', w - pad - 16, h - 10);
+    // 提醒：每一天它都在「价格 × 是否补货」的候选里挑一个（跟实验 01 的四方向同理）
+    ctx.textAlign = 'right'; ctx.fillStyle = COL.text3; ctx.font = FONT;
+    ctx.fillText('每天从 ' + env.nActions + ' 个候选里挑：' + env.nPrices + ' 种价 × 补货/不补', w - pad, 14);
+
   }
 
   function drawChart() {
@@ -1236,6 +1262,8 @@ const C = (() => {
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
     ctx.fillText('—— 室温', pad, 14);
     ctx.fillText('目标 22°', w - pad - 54, y(env.cfg.target) - 6);
+    ctx.textAlign = 'right'; ctx.fillStyle = COL.text3;
+    ctx.fillText('每步都算 3 个动作：制冷 / 不动 / 制热 → 挑最好的那个', w - pad, 14);
   }
 
   function drawChart() {
@@ -1429,6 +1457,8 @@ const F = (() => {
     }
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
     ctx.fillText('——体感  ——室温  绿带=舒适区', pad, 14);
+    ctx.textAlign = 'right';
+    ctx.fillText('每步都算 4 个档位：0/1/2/3 档 → 挑最好的那个', w - pad, 14);
   }
 
   function drawChart() {
