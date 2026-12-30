@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RL Playground · MKEO 审计报告 — 审计报告</title>
+<style>
+:root{--ink:#1F1D2B;--mut:#6B6879;--paper:#FAFAF8;--card:#fff;--line:#E6E4DC;
+      --brand:#4A43B8;--brand2:#6A63D9;--ok:#1F7A3D;--bad:#B42318;--warn:#C08A2E}
+*{box-sizing:border-box}
+body{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+     max-width:860px;margin:0 auto;padding:0 22px 56px;color:var(--ink);line-height:1.8;background:var(--paper)}
+h1,h2,h3{font-family:Georgia,"Times New Roman","Songti SC","SimSun",serif;line-height:1.32;margin:0 0 10px}
+h1{font-size:30px;margin-top:34px}
+h2{font-size:21px;margin-top:38px;padding-top:22px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin-top:22px}
+.lead{color:var(--mut);font-size:15.5px;margin:0 0 26px}
+.meta{font-size:12.5px;color:var(--mut);margin:0 0 30px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.hero{display:flex;gap:26px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);
+      border-radius:14px;padding:20px 24px;margin:0 0 8px}
+.hero .fig{flex:none}
+.hero .txt{flex:1;min-width:230px}
+.hero .txt p{margin:0 0 6px;font-size:14.5px}
+.kpi{display:flex;gap:26px;flex-wrap:wrap;margin:14px 0 0}
+.kpi div{display:flex;flex-direction:column;line-height:1.25}
+.kpi b{font-size:23px;color:var(--ink);font-family:Georgia,serif}
+.kpi span{font-size:12px;color:var(--mut);letter-spacing:.3px}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--mut);font-weight:600;letter-spacing:.3px}
+td.id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;white-space:nowrap;color:#56536B}
+.tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;font-weight:600}
+.t-pass{background:#E8F3EB;color:var(--ok)}
+.t-fail{background:#FDECEA;color:var(--bad)}
+.t-manual{background:#FFF6E5;color:#8A6116}
+.note{background:#F4F3EE;border-left:3px solid var(--brand);border-radius:0 10px 10px 0;padding:14px 16px;margin:18px 0;font-size:14.5px}
+.warn{background:#FFF8EC;border-left:3px solid var(--warn);border-radius:0 10px 10px 0;padding:14px 16px;margin:18px 0;font-size:14.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 14px}
+.card .n{font-size:11.5px;letter-spacing:1.4px;color:var(--brand2);margin-bottom:3px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{margin:0 0 8px;font-size:14.5px}
+.card .kv{font-size:13px;color:var(--mut);margin:0}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+code{background:#F1F0EA;padding:1px 5px;border-radius:4px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace}
+footer{border-top:1px solid var(--line);margin-top:46px;padding-top:16px;font-size:12px;color:var(--mut)}
+@media(max-width:640px){h1{font-size:24px}.hero{gap:16px}td.id{white-space:normal}}
+</style></head><body>
+<h1>RL Playground · MKEO 审计报告</h1>
+<p class="lead">这份报告只包含两样东西：<b>机器测出来的结果</b>，和<b>你该怎么自己复核</b>。没有评分、没有行业排名、没有预测曲线——那些东西填不出来就别写。</p>
+<p class="meta">站点 <b>https://rl.kernellens.dev/</b> · 生成于 2026-12-30 12:16 · 客户 rl.kernellens.dev · 口径 <a href="https://mkeo.io/zh/framework/">MKEO 框架</a></p>
+<div class="hero">
+<div class="fig"><svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="8 项通过、0 项不通过、8 项需人工"><path d="M 70.00 16.00 A 54 54 0 0 1 70.00 124.00 L 70.00 106.00 A 36 36 0 0 0 70.00 34.00 Z" fill="#1F7A3D" fill-rule="evenodd"/><path d="M 70.00 124.00 A 54 54 0 0 1 70.00 16.00 L 70.00 34.00 A 36 36 0 0 0 70.00 106.00 Z" fill="#C08A2E" fill-rule="evenodd"/><text x="70" y="68" text-anchor="middle" font-size="24" font-weight="700" fill="#1F1D2B">50%</text><text x="70" y="85" text-anchor="middle" font-size="9.5" fill="#6B6879">机器可判定项</text><text x="70" y="97" text-anchor="middle" font-size="9.5" fill="#6B6879">通过</text></svg></div>
+<div class="txt">
+<p><b>机器可判定项全部通过。</b>这代表机器读得到这个站——不代表模型认识它。</p>
+<div class="kpi">
+<div><b>8</b><span>通过</span></div><div><b>0</b><span>不通过</span></div><div><b>2</b><span>需人工</span></div>
+<div><b>6</b><span>仅统计</span></div>
+</div></div></div>
+<div class="warn"><b>先看这句话再往下读。</b>本报告的判定范围只有 <b>8</b> 项机器可判定检查。框架其余节点靠人读内容判断，本报告一律标「需人工」<b>不给分</b>。<b>如果谁把「全部通过」说成「全部节点达标」，那是虚报。</b><br><b>「仅统计」那 6 项</b>是测过的，只是不判通过/不通过（例如有效入链条数、支持缝隙条数）——把它们读成「没测成」是误读，读成「通过」也是误读。</b></div>
+<h2>一、逐项结果</h2>
+<div class="scroll"><table><tr><th>节点</th><th>检查</th><th>结果</th><th>观察到的</th></tr>
+<tr><td class="id">MKEO-S3-N4</td><td>有出处的论断</td><td><span class="tag t-manual">需人工</span></td><td>每个数字是否有来源——需读内容</td></tr>
+<tr><td class="id">MKEO-S2-N5</td><td>答案路径覆盖（落点是否齐全）</td><td><span class="tag t-manual">需人工</span></td><td>读者路径上有没有零落点——需读内容，落点可以是锚点</td></tr>
+<tr><td class="id">MKEO-S1-N1</td><td>抓取可达</td><td><span class="tag t-pass">通过</span></td><td>服务端渲染正文约 27317 字符</td></tr>
+<tr><td class="id">MKEO-S2-N3</td><td>段落自足性 / 语义容器</td><td><span class="tag t-pass">通过</span></td><td>有 &lt;main&gt;</td></tr>
+<tr><td class="id">MKEO-S1-N3</td><td>URL 与 sitemap 卫生</td><td><span class="tag t-pass">通过</span></td><td>sitemap 10 条</td></tr>
+<tr><td class="id">MKEO-S1-N2</td><td>索引选择（canonical）</td><td><span class="tag t-pass">通过</span></td><td>10 页均有 canonical</td></tr>
+<tr><td class="id">MKEO-S2-N1</td><td>答案单元（H1 与描述）</td><td><span class="tag t-pass">通过</span></td><td>缺 H1 0 页 / 多 H1 0 页 / 描述过短 2 页</td></tr>
+<tr><td class="id">MKEO-S1-N1-L01</td><td>两条入链（只算正文）</td><td><span class="tag t-pass">通过</span></td><td>正文入链 &lt;2 的页 0 个；其中为 0 的 0 个</td></tr>
+<tr><td class="id">MKEO-S1-N1-L02</td><td>零正文入链即孤岛</td><td><span class="tag t-pass">通过</span></td><td>0 页正文入链为 0</td></tr>
+<tr><td class="id">MKEO-S1-N1-L03</td><td>指向不存在路径的链接不是链接</td><td><span class="tag t-pass">通过</span></td><td>抽查 0 条站内指向，0 条真死链</td></tr>
+<tr><td class="id">MKEO-S1-N3-scope</td><td>审计范围</td><td><span class="tag t-manual">仅统计</span></td><td>按 sitemap 审 10 页</td></tr>
+<tr><td class="id">MKEO-S2-N5-L01</td><td>有效入链（剔除锚定页/路标页/同簇兄弟）</td><td><span class="tag t-manual">仅统计</span></td><td>9/10 页有效入链为 0</td></tr>
+<tr><td class="id">MKEO-S2-N5</td><td>同簇入链占比（&gt;70% 视为导航的延伸）</td><td><span class="tag t-manual">仅统计</span></td><td>2 页同簇占比 &gt;70%：/about/ 100%、/path/ 75%</td></tr>
+<tr><td class="id">MKEO-S2-N5-L04</td><td>正文对外引用（一手来源、链接能打开）</td><td><span class="tag t-manual">仅统计</span></td><td>7 页有正文外链，去重 39 个目标，2 个打不开：https://github.com/CyberAgentAILab/neural-combinatorial-opt (404)</td></tr>
+<tr><td class="id">MKEO-S2-N2</td><td>问题清单（可下载、带版本号）</td><td><span class="tag t-manual">仅统计</span></td><td>清单可读，版本 questions-v1，共 15 条</td></tr>
+<tr><td class="id">MKEO-S2-N5</td><td>答案路径覆盖（支持缝隙）</td><td><span class="tag t-manual">仅统计</span></td><td>支持类问题 9 条，缝隙 9 条：S-A(怎么开始)×2、S-B(出问题)×3、S-C(和谁比)×2、S-D(凭什么信)×2；清单版本 questions-v1</td></tr>
+</table></div>
+<h2>四、怎么复核这份报告</h2>
+<p>技术面这一半，任何人一条命令就能跑出同样的结果：</p>
+<div class="note"><code>curl -O https://mkeo.io/mkeo-check.py</code><br><code>python mkeo-check.py https://rl.kernellens.dev/</code></div>
+<div class="note"><b>这份报告刻意没有的东西。</b>没有总分、没有百分位排名、没有「你的得分超过 87% 同行」。原因很简单：这些数字没有可复算的来源，写上去好看，但客户拿着它做不了任何决定。<b>能被独立复核的，才叫测量。</b></div>
+<footer>由 <a href="https://mkeo.io/zh/">MKEO</a> 口径生成 · <a href="https://www.mkd-ai.com/">MKD Studio</a> · 本文件为单文件 HTML，不依赖任何外部资源，可直接转发</footer>
+</body></html>
