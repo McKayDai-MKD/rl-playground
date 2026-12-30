@@ -44,7 +44,7 @@ footer{border-top:1px solid var(--line);margin-top:46px;padding-top:16px;font-si
 </style></head><body>
 <h1>RL Playground · MKEO 审计报告</h1>
 <p class="lead">这份报告只包含两样东西：<b>机器测出来的结果</b>，和<b>你该怎么自己复核</b>。没有评分、没有行业排名、没有预测曲线——那些东西填不出来就别写。</p>
-<p class="meta">站点 <b>https://rl.kernellens.dev/</b> · 生成于 2026-12-30 12:16 · 客户 rl.kernellens.dev · 口径 <a href="https://mkeo.io/zh/framework/">MKEO 框架</a></p>
+<p class="meta">站点 <b>https://rl.kernellens.dev/</b> · 生成于 2026-12-30 12:19 · 客户 rl.kernellens.dev · 口径 <a href="https://mkeo.io/zh/framework/">MKEO 框架</a></p>
 <div class="hero">
 <div class="fig"><svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="8 项通过、0 项不通过、8 项需人工"><path d="M 70.00 16.00 A 54 54 0 0 1 70.00 124.00 L 70.00 106.00 A 36 36 0 0 0 70.00 34.00 Z" fill="#1F7A3D" fill-rule="evenodd"/><path d="M 70.00 124.00 A 54 54 0 0 1 70.00 16.00 L 70.00 34.00 A 36 36 0 0 0 70.00 106.00 Z" fill="#C08A2E" fill-rule="evenodd"/><text x="70" y="68" text-anchor="middle" font-size="24" font-weight="700" fill="#1F1D2B">50%</text><text x="70" y="85" text-anchor="middle" font-size="9.5" fill="#6B6879">机器可判定项</text><text x="70" y="97" text-anchor="middle" font-size="9.5" fill="#6B6879">通过</text></svg></div>
 <div class="txt">
@@ -62,14 +62,14 @@ footer{border-top:1px solid var(--line);margin-top:46px;padding-top:16px;font-si
 <tr><td class="id">MKEO-S2-N3</td><td>段落自足性 / 语义容器</td><td><span class="tag t-pass">通过</span></td><td>有 &lt;main&gt;</td></tr>
 <tr><td class="id">MKEO-S1-N3</td><td>URL 与 sitemap 卫生</td><td><span class="tag t-pass">通过</span></td><td>sitemap 10 条</td></tr>
 <tr><td class="id">MKEO-S1-N2</td><td>索引选择（canonical）</td><td><span class="tag t-pass">通过</span></td><td>10 页均有 canonical</td></tr>
-<tr><td class="id">MKEO-S2-N1</td><td>答案单元（H1 与描述）</td><td><span class="tag t-pass">通过</span></td><td>缺 H1 0 页 / 多 H1 0 页 / 描述过短 2 页</td></tr>
+<tr><td class="id">MKEO-S2-N1</td><td>答案单元（H1 与描述）</td><td><span class="tag t-pass">通过</span></td><td>缺 H1 0 页 / 多 H1 0 页 / 描述过短 0 页</td></tr>
 <tr><td class="id">MKEO-S1-N1-L01</td><td>两条入链（只算正文）</td><td><span class="tag t-pass">通过</span></td><td>正文入链 &lt;2 的页 0 个；其中为 0 的 0 个</td></tr>
 <tr><td class="id">MKEO-S1-N1-L02</td><td>零正文入链即孤岛</td><td><span class="tag t-pass">通过</span></td><td>0 页正文入链为 0</td></tr>
 <tr><td class="id">MKEO-S1-N1-L03</td><td>指向不存在路径的链接不是链接</td><td><span class="tag t-pass">通过</span></td><td>抽查 0 条站内指向，0 条真死链</td></tr>
 <tr><td class="id">MKEO-S1-N3-scope</td><td>审计范围</td><td><span class="tag t-manual">仅统计</span></td><td>按 sitemap 审 10 页</td></tr>
 <tr><td class="id">MKEO-S2-N5-L01</td><td>有效入链（剔除锚定页/路标页/同簇兄弟）</td><td><span class="tag t-manual">仅统计</span></td><td>9/10 页有效入链为 0</td></tr>
 <tr><td class="id">MKEO-S2-N5</td><td>同簇入链占比（&gt;70% 视为导航的延伸）</td><td><span class="tag t-manual">仅统计</span></td><td>2 页同簇占比 &gt;70%：/about/ 100%、/path/ 75%</td></tr>
-<tr><td class="id">MKEO-S2-N5-L04</td><td>正文对外引用（一手来源、链接能打开）</td><td><span class="tag t-manual">仅统计</span></td><td>7 页有正文外链，去重 39 个目标，2 个打不开：https://github.com/CyberAgentAILab/neural-combinatorial-opt (404)</td></tr>
+<tr><td class="id">MKEO-S2-N5-L04</td><td>正文对外引用（一手来源、链接能打开）</td><td><span class="tag t-manual">仅统计</span></td><td>7 页有正文外链，去重 38 个目标，1 个打不开：https://github.com/yashaet/learning-to-optimize (404)</td></tr>
 <tr><td class="id">MKEO-S2-N2</td><td>问题清单（可下载、带版本号）</td><td><span class="tag t-manual">仅统计</span></td><td>清单可读，版本 questions-v1，共 15 条</td></tr>
 <tr><td class="id">MKEO-S2-N5</td><td>答案路径覆盖（支持缝隙）</td><td><span class="tag t-manual">仅统计</span></td><td>支持类问题 9 条，缝隙 9 条：S-A(怎么开始)×2、S-B(出问题)×3、S-C(和谁比)×2、S-D(凭什么信)×2；清单版本 questions-v1</td></tr>
 </table></div>
