@@ -3,7 +3,7 @@
 五条路线、二十六个实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用）、物流应用 7 个、OR-Tools 5 个（线性规划 / 报童问题 / 配板 CP-SAT / 车辆路径 / 0-1 背包）。
 零依赖、纯本地、不联网、不上传。
 
-**在线地址**：https://rl.kernellens.dev/
+**在线地址**：https://labplay.dev/
 
 **源码仓库**：https://github.com/McKayDai-MKD/rl-playground
 

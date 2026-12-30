@@ -12,7 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const ORIGIN = 'https://rl.kernellens.dev';
+const ORIGIN = 'https://labplay.dev';
 const SRC = resolve(ROOT, 'src');
 const DIST = resolve(ROOT, 'dist');
 
@@ -94,7 +94,7 @@ writeFileSync(resolve(DIST, '_headers'), `/*
 writeFileSync(resolve(DIST, '404.html'), `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>页面不存在 · 强化学习实验台</title><style>body{background:#0a0b0e;color:#eef1f6;font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0}p a{color:#ff8368}</style></head>
-<body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">rl.kernellens.dev</a></p></div></body></html>`);
+<body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">labplay.dev</a></p></div></body></html>`);
 
 console.log('built ->', DIST);
 for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'nn/index.html', 'logistics/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'assets/sched-lab.js', 'assets/pack-lab.js', 'assets/route-lab.js', 'assets/load-lab.js', 'assets/agv-lab.js', 'assets/sort-lab.js', 'assets/truck-lab.js', 'assets/order-lab.js', 'assets/nn-math.js', 'assets/nn-lab.js', 'assets/nn-apps.js', 'assets/nav.js', 'assets/ort-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://rl.kernellens.dev/sitemap.xml
+Sitemap: https://labplay.dev/sitemap.xml
