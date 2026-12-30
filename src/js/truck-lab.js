@@ -330,6 +330,7 @@ const TRUCK = (() => {
   }
 
   function reset() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('truckAuto').textContent = '连跑多代'; }
     ga = makeGaTruck();
     pop = Array.from({ length: 12 }, () => ga.randomChromosome());
     gen = 0; busy = false; gens = []; viewNo = null; stall = 0;

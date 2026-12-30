@@ -18,6 +18,8 @@
     { href: '/path/', label: '学习路径', sub: '按「会做」排的路线', key: 'path' },
     { href: '/trends/', label: '前沿', sub: '2026 年 RL 的地图', key: 'trends' },
   ];
+  // 页脚另列：OR-Tools（在 /logistics/#ortools）
+  const EXTRA = [{ href: '/logistics/#ortools', label: 'OR-Tools 求解', key: 'ortools' }];
   const cur = ROUTES.find((r) => r.href === path) || DOCS.find((d) => d.href === path) || null;
   const isHome = path === '/' || path === '';
 
@@ -168,14 +170,14 @@
       const lis = items.map((r) => `<a class="${cur && cur.key === r.key ? 'on' : ''}" href="${r.href}">${r.label}</a>`).join('');
       return `<div class="sf-col"><span class="sf-t">${title}</span><span class="sf-l">${lis}</span></div>`;
     };
-    const docs = DOCS.map((d) => ({ href: d.href, label: d.label, key: d.key }));
+    const docs = DOCS.map((d) => ({ href: d.href, label: d.label, key: d.key })).concat(EXTRA);
     foot.innerHTML = `<div class="sfoot"><div class="sfoot-top">
       <div><div class="sf-brand"><b>RL</b><span>Playground</span><i>·</i></div>
         <p>不收集数据、不写 cookie、不联网。拖超参、点几下，全部在浏览器里算。</p></div>
       <div class="sfoot-cols">
         ${col('实验路线', ROUTES)}
         ${col('资料', docs)}
-        <div class="sf-col"><span class="sf-t">源码</span><span class="sf-l"><a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">GitHub · rl-playground</a></span></div>
+        <div class="sf-col"><span class="sf-t">联系 · 源码</span><span class="sf-l"><a href="mailto:daibinhua@gmail.com">daibinhua@gmail.com</a><a href="https://github.com/McKayDai-MKD/rl-playground/issues" target="_blank" rel="noopener">GitHub Issues</a><a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener">源码仓库</a></span></div>
       </div>
     </div></div>`;
   }

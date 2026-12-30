@@ -176,6 +176,7 @@ const ROUTE = (() => {
   }
 
   function reset() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('routeAuto').textContent = '连跑多代'; }
     ga = makeGaRoute();
     pop = Array.from({ length: 12 }, () => ga.randomChromosome());
     gen = 0; busy = false; gens = []; viewNo = null; stall = 0;
@@ -252,7 +253,7 @@ const ROUTE = (() => {
     busy = false;
   }
 
-  $('routeNext').addEventListener('click', () => { if (busy) return; stepOnce(); });
+  $('routeNext').addEventListener('click', () => { if (busy) { if ($('routeNext').dataset.busy !== '1') { $('routeNext').dataset.busy = '1'; $('routeNext').title = '上一代动画正在播放，马上就好'; } return; } stepOnce(); });
   $('routeAuto').addEventListener('click', () => {
     if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('routeAuto').textContent = '连跑多代'; return; }
     $('routeAuto').textContent = '暂停';

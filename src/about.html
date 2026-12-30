@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>关于 · 强化学习实验台</title>
-<meta name="description" content="强化学习实验台是什么、为谁做的、怎么做出来的——以及它不做什么。">
+<meta name="description" content="RL Playground 实验台是什么、为谁做的、怎么做出来的、怎么联系——以及它不做什么。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="关于 · 强化学习实验台">
-<meta property="og:description" content="七个浏览器内可运行的实验：六个强化学习实验 + 一个遗传算法，零依赖、纯本地、不上传。">
+<meta property="og:description" content="一个浏览器里能直接拖、直接看的 AI 实验台：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 7 个，再加 OR-Tools 优化求解。零依赖、纯本地、不上传。">
 <meta property="og:site_name" content="强化学习实验台">
 <link rel="canonical" href="https://rl.kernellens.dev/about/">
 <style>
@@ -72,8 +72,8 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
   <section class="pagehead">
     <span class="kicker">关于 · 为什么做这个站</span>
     <h1>因为“学不会”的锅，<br>不该由学习者来背</h1>
-    <p class="lead">强化学习的免费资料已经很多了——多到任何一个想学的人都会被淹没。缺的不是内容，是「把这件事跑一遍」。</p>
-    <p>所以这个站只做一件事：把四个最基础的强化学习概念，做成四个能在浏览器里直接拖、直接看的实验。不用装 Python，不用配环境，不用 GPU，不上传任何数据。</p>
+    <p class="lead">AI 的免费资料已经很多了——多到任何一个想学的人都会被淹没。缺的不是内容，是「把这件事跑一遍」。</p>
+    <p>所以这个站只做一件事：把算法做成能在浏览器里直接拖、直接看的实验。强化学习 6 个、遗传算法 2 个、神经网络 11 个（5 个基础 + 6 个应用）、物流应用 7 个，再加一块 OR-Tools 优化求解（给「最优解」那类问题一个直观参照）。<b>不用装 Python，不用配环境，不用 GPU，不上传任何数据。</b></p>
   </section>
 
   <h2>数学恐惧怎么办</h2>
@@ -83,19 +83,23 @@ p{color:var(--text-2);font-size:15.5px;margin:0 0 12px}
   <ul class="rules">
     <li><span class="n">01</span><span><b>不是课程，也不卖课。</b>这里没有付费内容、没有训练营、没有“包就业”。</span></li>
     <li><span class="n">02</span><span><b>不收集数据。</b>不写 cookie、不接统计、不联网。你的鼠标停在哪个滑杆上，只有你的浏览器知道。</span></li>
-    <li><span class="n">03</span><span><b>不承诺“看完就能做 RL 工程师”。</b>它是个起点，不是终点。</span></li>
+    <li><span class="n">03</span><span><b>不承诺“看完就能做 AI 工程师”。</b>它是个起点，不是终点。</span></li>
   </ul>
 
   <h2>怎么做出来的</h2>
-  <p>这些实验的算法是一套最朴素的强化学习（表格法 Q-learning）与遗传算法，每个实验只是把「状态 / 动作 / 奖励」三件套换成不同的场景。你能在实验里看到的每一个数字，都是页面本地算出来的，没有从服务器取任何东西。</p>
+  <p>这些实验的算法都是页面里自己算的：强化学习用最朴素的表格法 Q-learning，遗传算法是选择/交叉/变异的组合，神经网络是手写的小 MLP / 自编码器 / Embedding——你能在实验里看到的每一个数字，都是页面本地算出来的，没有从服务器取任何东西。</p>
   <p>代码是零依赖的静态页：一个 HTML + 一个模拟引擎脚本，没有框架、没有打包器、没有 CDN。<b>本站不引用教程、不引用文档站——所有外部引用都指向 GitHub 上的开源仓库</b>（见首页「延伸阅读」）。</p>
 
-  <h2>源代码</h2>
-  <p>本页源码开源在 GitHub：<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><b>McKayDai-MKD / rl-playground</b></a></p>
-  <p>做的是「教学脚手架」：让人先把奖励、探索、状态分档拖明白，再去看 Gymnasium / CleanRL / Stable-Baselines3 那些工程脚手架。</p>
+  <h2>代码与仓库</h2>
+  <p>模拟引擎、页面、动效全部由本站在干净的白板状态下手写（没有拷贝别人的代码，也没有用开源库源码），所以它更像一套「教学脚手架」，不是生产 SDK。语法、API 和概念来自各项目的官方文档；参考的工程项目都在首页和 <a href="/trends/">前沿</a> 页随手链到 GitHub。</p>
+  <p>如果是想把它当成一个<b>可复用的工程资产</b>，仓库是：<a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><b>McKayDai-MKD / rl-playground</b></a>。欢迎 issue / PR，尤其是发现「点了没反应」或「讲错了」。</p>
 
-  <h2>想说什么</h2>
-  <p>发现哪里讲错了、哪里算错了、哪里拖了没反应——直接在仓库里开 issue 就行。</p>
+  <h2>想说什么 · 联系方式</h2>
+  <ul class="rules">
+    <li><span class="n">✉</span><span>邮箱：<a href="mailto:daibinhua@gmail.com">daibinhua@gmail.com</a>（错别字、算错、新实验建议都可以直接发）</span></li>
+    <li><span class="n">⌘</span><span>GitHub：<a href="https://github.com/McKayDai-MKD/rl-playground/issues" target="_blank" rel="noopener">McKayDai-MKD / rl-playground · Issues</a>（发现 bug 最方便的方式）</span></li>
+  </ul>
+  <p style="font-size:13px;color:var(--text-3)">发邮件请注明「来自 rl-playground」；写错了、算错了，欢迎直接指出，我会改。</p>
 
   <footer class="site-footer" id="siteFoot"></footer>
 </div>

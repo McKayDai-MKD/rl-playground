@@ -158,6 +158,7 @@ const ORDER = (() => {
     busy = true;
     // 装车顺序：第 6 站先进（放最里面），第 1 站最后装（靠车门）
     const stopN = N - loaded;       // 6,5,4,3,2,1
+    const progress = loaded + 1;    // 第几个装（1..6）
     const targetIdx = N - stopN;    // 0,1,2,3,4,5
     const [w, h] = sizeCanvas(board);
     const g = geom(w, h);
@@ -179,7 +180,8 @@ const ORDER = (() => {
     fork = null;
     drawBoard(); refresh();
     $('orderWhat').innerHTML = `<b>装车</b>：第 <b>${loaded}</b> 个装的是 <b>站${stopN}</b>（${stops.find(s => s.n === stopN).kg}kg）——` +
-      `它是最<b>后</b>要送的，所以第一个装、放在最里面。`;
+      `送站顺序是 1→6，站${stopN} 在<b>第 ${stopN} 站</b>才卸${stopN === N ? '（最后一个卸）' : ''}，所以第 ${progress} 个装、放${targetIdx === 0 ? '最里面' : '位' + (targetIdx + 1)}` +
+      (progress === N ? '，它<b>靠车门</b>、到第 1 站就能直接卸。' : '。');
     busy = false;
   }
 
@@ -212,7 +214,7 @@ const ORDER = (() => {
     fork = null;
     drawBoard(); refresh();
     $('orderWhat').innerHTML = `<b>卸车</b>：到 <b>第 ${unloaded} 站</b>，卸掉 <b>站${stopN}</b>——` +
-      `它在最靠门的位置（位${idx + 1}），不用挪里面的货，直接拉出来。`;
+      `它在最靠门的位置（位${idx + 1}）${idx === 0 ? '，这是最后一个' : '，不用挪里面的货，直接拉出来'}。`;
     busy = false;
   }
 

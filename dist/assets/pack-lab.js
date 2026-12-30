@@ -536,6 +536,7 @@ const PACK = (() => {
 
   function reset() {
     epoch++;
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('packAuto').textContent = '连跑多代'; }
     ga = makeGaPack({ nSlots, mutRate: BEST_MUT[nSlots] });
     if ($('packMut')) { $('packMut').value = String(BEST_MUT[nSlots]); }
     if ($('packMutO')) { $('packMutO').textContent = BEST_MUT[nSlots].toFixed(2); }

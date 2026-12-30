@@ -631,6 +631,60 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <section class="sec" id="ortools">
+    <div class="sec-h">
+      <span class="sec-n">加餐 · OR-Tools</span>
+      <h2>OR-Tools：不「试」，而是「证明」</h2>
+    </div>
+    <p class="sec-sub">Google 的开源优化求解器（CP-SAT / Routing / LP），专门处理<b>「在约束下找最优解」</b>——正好对上配板、路线、排班这类题。前面 GA 和 RL 都是「启发式」：给一个够好的解，不保证最优；OR-Tools 的思路不同：<b>要么给出最优解，要么证明没有更好的</b>。这里用 8 位板配板做个缩小的对照——同一道题，三种做法跑一遍。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 它和 GA 的区别？</b>GA 靠交叉/变异「碰」，20 代也许到 99 也许到 100；全排列穷举能把 8! = 40,320 种摆法全试一遍，<b>这就叫最优</b>。</p>
+      <p><b>② 分支定界在干嘛？</b>一边摆一边算「上界」：如果这条分支最好也只能 86 分，而你已经见过 100，<b>整枝剪掉不看</b>——同样的答案，只算一小部分。</p>
+      <p><b>③ CP-SAT 是什么？</b>OR-Tools 的约束求解器：把「位子、托盘、约束」写成整数变量 + 约束，它用分支 + 传播（剪枝）找最优。这里用小规模演示它「剪枝」的那一面。</p>
+      </div>
+      <details class="math" id="mORT">
+        <summary class="mx"><b>数学版</b>：在约束下求最大值 — 为什么需要「最优性证明」</summary>
+        <div class="fx-panel" data-fx="ort">
+          <div class="fx-row">
+            <span class="fx-tok">max</span><span class="fx-op">Σ</span>
+            <span class="fx-tok">适应度(摆法)</span>
+            <span class="fx-note">s.t. 每个位子放且只放一个托盘</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">上界</span><span class="fx-op">&lt;</span>
+            <span class="fx-tok">当前最好</span><span class="fx-op">⇒</span>
+            <span class="fx-tok">剪枝</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：GA 只会在「试探」里转，OR-Tools 会先算每一支的<b>上界</b>——上界比不过已经找到的最好解，就把整整一支剪掉。剪到最后剩下的，就是数学意义上的最优。</div>
+          <div><button class="fx-play" type="button" data-play="ort">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="stepper" id="ortStep">
+      <div class="ga-left">
+        <canvas id="ortBoard" class="board" width="420" height="420" role="img" aria-label="OR-Tools：8 位板配板最优解，以及遗传算法、穷举、分支定界三种方法的结果对照"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="ortWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">遗传算法</span><span class="v" id="ortGa">—</span></div>
+          <div class="stat"><span class="k">穷举最优</span><span class="v" id="ortEnum">—</span></div>
+          <div class="stat"><span class="k">分支定界</span><span class="v" id="ortBb">—</span></div>
+        </div>
+        <div class="cap" id="ortVars" style="font-family:var(--mono)"></div>
+        <div class="stepctl">
+          <button class="btn primary" id="ortSolve">求解：三种做法跑一遍</button>
+          <button class="btn" id="ortReset">重来</button>
+        </div>
+        <div class="cap" id="ortGaNote"></div>
+        <div class="cap" id="ortEnumNote"></div>
+        <div class="cap" id="ortBbNote"></div>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="cross">
     <div class="sec-h">
       <span class="sec-n">看完去哪</span>
@@ -667,5 +721,6 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/sort-lab.js"></script>
 <script type="module" src="/assets/truck-lab.js"></script>
 <script type="module" src="/assets/order-lab.js"></script>
+<script type="module" src="/assets/ortools-lab.js"></script>
 </body>
 </html>
