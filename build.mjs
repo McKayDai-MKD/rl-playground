@@ -52,11 +52,19 @@ Allow: /
 Sitemap: ${ORIGIN}/sitemap.xml
 `);
 
-// sitemap
+// sitemap —— lastmod 取每页源文件的 git 最后提交日期（没有 git 时退回今天）
+// 为什么：全部写成「今天」会被爬虫当成假 lastmod 直接忽略（MKEO-S1-N3）。
+import { execSync } from 'node:child_process';
 const today = new Date().toISOString().slice(0, 10);
+function lastmodOf(file) {
+  try {
+    const d = execSync(`git log -1 --format=%cs -- src/${file}`, { cwd: ROOT, encoding: 'utf8' }).trim();
+    return d || today;
+  } catch (e) { return today; }
+}
 writeFileSync(resolve(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.map((p) => `  <url><loc>${ORIGIN}${p.url}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>${p.url === '/' ? '1.0' : '0.8'}</priority></url>`).join('\n')}
+${PAGES.map((p) => `  <url><loc>${ORIGIN}${p.url}</loc><lastmod>${lastmodOf(p.file)}</lastmod><changefreq>monthly</changefreq><priority>${p.url === '/' ? '1.0' : '0.8'}</priority></url>`).join('\n')}
 </urlset>
 `);
 
