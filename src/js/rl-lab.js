@@ -231,6 +231,7 @@ const G = (() => {
       mode: S.mode,
       qsnap: q.slice(),   // 当时的整张表 —— 回看时看到的是"那时的它"
     });
+    liveQ = q.slice();    // live 表的快照（回看后回到 live 用它还原）
     renderSteps();
     return true;
   }
@@ -427,13 +428,14 @@ const G = (() => {
           `<br><b>按「下一步」开始第 ${S.walkNo} 趟</b>，看它这次会不会绕开。`;
       } else {
         what.innerHTML = isRun
-          ? '<span class="big">现在只用表，不改表</span>表已经学好了。这一趟它只做一件事：<b>看当前格的四个数，挑最大的那个走</b>；四个一样大时，按 上→右→下→左 取第一个。' +
+          ? '<span class="big">现在只用表，不改表</span>表已经学好了。这一趟它只做一件事：<b>看当前格的四个数，挑最大的那个走</b>；四个一样大时，按 上→右→下→左 取第一个。<b>这里没有随机（ε = 0）</b>——所以每次回放结果都一样。' +
             '<span class="beats">① 查表 → ② 走一步 → ③ 拿分</span>' +
             '<br><span class="hint">没有随机、没有学习、一个数都不改。所以每次回放结果都一样。</span>'
           : '<span class="big">它现在什么都不会</span>' +
             '表里全是 0，四个方向一模一样——<b>并列时有一套固定规矩：按 上 → 右 → 下 → 左 的顺序，取第一个</b>（这叫「平局取靠前」，不是随便挑，也不掷骰子）。所以它会先往上走。<b>按「下一步」</b>，一次只看一件事：' +
             '<span class="beats">① 看四个方向 → ② 走一步 → ③ 拿分 → ④ 改表 → ⑤ 决定下一步</span>' +
-            '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。<b>Q-learning 每次更新前，先把当前格四个方向的 Q 都读一遍，挑最大的那个当「下一格最好」。</b></span>';
+            '<br><span class="hint">每走一步固定扣 0.04（走路费），踩到陷阱 −1，走到终点 +1。<b>Q-learning 每次更新前，先把当前格四个方向的 Q 都读一遍，挑最大的那个当「下一格最好」。</b></span>' +
+            '<br><span class="hint"><b>什么时候随机、什么时候取最大？</b>每一步先「掷骰子」：有 20%（探索 ε = 0.20）的概率<b>不看表、四个方向随便抽一个</b>（随机试错，为了发现新路）；剩下 80% 才<b>看表挑最大的那个</b>（利用）。所以你会看到有的步是「随机试的」，但表一样在学。</span>';
       }
     } else {
       const [sr0, sc0] = grid.cell(e.s), [sr2, sc2] = grid.cell(e.s2);
@@ -473,8 +475,9 @@ const G = (() => {
         } else {
           how = `四个都算了，挑最大的那个 → 「${NAME[e.a]}」`;
         }
+        const die = e.explore ? '🎲 随机（探索）' : '📊 取最大（利用）';
         lines = [
-          `<b>① 看四个方向</b>　当前格 (${sr0 + 1},${sc0 + 1}) 的四个候选：${qTxt}　<span class="mini">${how}</span>`,
+          `<b>① 看四个方向</b>　当前格 (${sr0 + 1},${sc0 + 1}) 的四个候选：${qTxt}　<span class="mini">${die} · ${how}</span>`,
           `<b>② 走一步</b>　${moved ? `往${NAME[e.a]}走一格，到 (${sr2 + 1},${sc2 + 1})` : '撞墙了，原地不动（也扣走路费）'}${e.explore ? '<span class="mini">（这次是随机试的）</span>' : ''}`,
           `<b>③ 拿分</b>　${rewardLine}`,
           `<b>④ 改表</b>　(起点格里往${NAME[e.a]}那一格) 原来 <code>${oldQ}</code> → 现在 <code>${newQ}</code>　<span class="mini">只挪了 ${(+$('gAlpha').value).toFixed(2)}，没一步到 ${e.target.toFixed(2)}</span>`,
@@ -525,6 +528,59 @@ const G = (() => {
         `<span class="wret">${w.ret >= 0 ? '+' : ''}${w.ret.toFixed(2)}</span>` +
         `</div>`;
     }).join('');
+  }
+
+  /* ---------- ③ 学到的表：把整张 Q 表摊开看 ---------- */
+  const Q_NAME = ['上', '右', '下', '左'];
+  let tableBuilt = false;
+  function renderQTable(reveal) {
+    const box = $('gQCard');
+    if (!box) return;
+    box.hidden = false;
+    // 先建骨架（只在第一次或重置后）
+    let cells = box.querySelectorAll('.qc');
+    if (cells.length !== grid.n * 4) {
+      let html = '<div class="qcard-h"><b>③ 学到的表 · 每一格的四个数（Q 值）</b><i>橙 = 这一步该往哪走</i></div><div class="qg">';
+      for (let sIdx = 0; sIdx < grid.n; sIdx++) {
+        const [r, c] = grid.cell(sIdx);
+        const cls = grid.isGoal(r, c) ? ' go' : grid.isTrap(r, c) ? ' tr' : grid.isWall(r, c) ? ' wl' : '';
+        const title = grid.isGoal(r, c) ? '终' : grid.isTrap(r, c) ? '陷' : grid.isWall(r, c) ? '墙' : (r + 1) + ',' + (c + 1);
+        html += `<div class="qc${cls}" data-cell="${sIdx}"><b>${title}</b>`;
+        for (let k = 0; k < 4; k++) html += `<i data-k="${k}">${Q_NAME[k]} <em>—</em></i>`;
+        html += '</div>';
+      }
+      html += '</div><div class="qfoot">每一格有 4 个数：往 上 / 右 / 下 / 左 走各值多少。橙色的那个是这一格会选的（最大的）；<b>四个差不多 = 这条路还没走通</b>。<button type="button" id="gQClose">收起</button></div>';
+      box.innerHTML = html;
+      const close = box.querySelector('#gQClose');
+      if (close) close.addEventListener('click', () => { box.hidden = true; });
+    }
+    // 填数
+    box.querySelectorAll('.qc').forEach((el) => {
+      const sIdx = +el.dataset.cell;
+      if (grid.isWall(...grid.cell(sIdx))) return;
+      const a = bestA(sIdx);
+      el.querySelectorAll('i').forEach((it) => {
+        const k = +it.dataset.k;
+        const v = q[sIdx * 4 + k];
+        const em = it.querySelector('em');
+        em.textContent = Math.abs(v) < 0.005 ? '0' : (v > 0 ? '+' : '') + v.toFixed(2);
+        em.classList.toggle('mx', k === a && Math.abs(v) >= 0.005);
+      });
+    });
+    // 错峰浮入
+    if (reveal !== false) {
+      const els = [...box.querySelectorAll('.qc')];
+      els.forEach((el) => el.classList.remove('show'));
+      let i = 0;
+      const step = () => {
+        if (i >= els.length) { tableBuilt = true; return; }
+        els[i].classList.add('show'); i++;
+        setTimeout(step, 26);
+      };
+      setTimeout(step, 30);
+    } else {
+      box.querySelectorAll('.qc').forEach((el) => el.classList.add('show'));
+    }
   }
 
   function newRun() {
@@ -581,6 +637,7 @@ const G = (() => {
     S.eq = snap.eq;
     S.trail = S.stepLog.slice(0, no).map((x) => x.state);
     // 用当时的表展示（不是现在的表）
+    if (!liveQ) liveQ = q.slice();
     if (snap.qsnap) q.set(snap.qsnap);
     renderSteps();
     renderStepper();
@@ -589,15 +646,20 @@ const G = (() => {
 
   // 回看一个早期步骤之后想继续走：把整份状态还原回"最新那一步"
   // （只把 q 换回去不行——位置/步数/总分还停在回看的那一步，会从中间接着走）
+  // 最新那一步的「表」快照 —— 由 stepOnce 维护（批量训练的 q 不能写进 stepLog）
+  let liveQ = null;
+
   function backToLive() {
     if (S.viewNo == null) return;
     const last = S.stepLog[S.stepLog.length - 1];
     if (last) {
       S.state = last.state; S.moves = last.no; S.total = last.total;
       S.done = last.done; S.eq = last.eq;
-      if (last.qsnap) q.set(last.qsnap);
       S.trail = S.stepLog.map((x) => x.state);
     }
+    // 回看的表 = 那时那一步的快照；回到 live 要回到「那一刻的真实表」，
+    // 否则批量训练学到的值会被一份旧快照盖掉（BUG：学完 100 回合回看一步，表被清回旧值）
+    if (liveQ) q.set(liveQ);
     S.viewNo = null;
   }
 
@@ -705,7 +767,7 @@ const G = (() => {
     if (live) live.textContent = episodes === 0 ? '准备就绪 — 点「跑 100 回合」看它学'
       : !win ? '它还在试错：' + episodes + ' 回合了，还没走到终点'
         : '它找到了通往终点的路（已跑 ' + episodes + ' 回合）';
-    if (win) unlockRun();
+    if (win) { unlockRun(); if ($('gQCard') && $('gQCard').hidden) { $('gQCard').hidden = false; renderQTable(true); } }
   }
 
   function unlockRun() {
@@ -713,6 +775,10 @@ const G = (() => {
     trained = true;
     const btn = $('gTabRun');
     if (btn) { btn.disabled = false; btn.removeAttribute('title'); }
+    const tb = $('gTabTable');
+    if (tb) { tb.disabled = false; tb.removeAttribute('title'); }
+    const hint = $('gTabHint');
+    if (hint) hint.textContent = '表已经学到路了 —— 「② 回放」让它照表走一遍看结果，「③ 学到的表」把每个格子的四个数摊开看。';
   }
 
   function run(n) {
@@ -729,9 +795,12 @@ const G = (() => {
     q.fill(0); episodes = 0; history = [];
     trained = false;
     // 清空重来：回看状态和步表也一起作废
-    S.viewNo = null; S.stepLog = [];
+    S.viewNo = null; S.stepLog = []; liveQ = null;
     renderSteps();
-    const b = $('gTabRun'); if (b) { b.disabled = true; b.title = '先训练出一张表，再回来回放'; }
+    const b = $('gTabRun'); if (b) { b.disabled = true; b.title = '先展开「快速训练」跑几回合，再回来回放'; }
+    const tb = $('gTabTable'); if (tb) { tb.disabled = true; tb.title = '先展开「快速训练」跑几回合，再回来看看学到的表'; }
+    const qc = $('gQCard'); if (qc) qc.hidden = true;
+    const hint = $('gTabHint'); if (hint) hint.textContent = '「回放」和「学到的表」还是灰的 —— 先到下面展开「快速训练」跑几个回合，等表学到路，它们才会亮。';
     drawGrowBoard(); drawChart(); refreshStats();
     if (S.mode === 'run') setMode('train');
   }
@@ -754,6 +823,14 @@ const G = (() => {
   });
   $('gTabTrain').addEventListener('click', () => setMode('train'));
   $('gTabRun').addEventListener('click', () => setMode('run'));
+  $('gTabTable').addEventListener('click', () => {
+    if (!trained) return;
+    setMode('train');
+    const qc = $('gQCard');
+    if (qc) qc.hidden = false;
+    renderQTable(true);
+    if (qc) qc.scrollIntoView({ block: 'nearest' });
+  });
   $('gRun').addEventListener('click', () => run(100));
   $('gReset').addEventListener('click', resetBulk);
   $('gAlpha').addEventListener('input', (e) => { $('gAlphaO').textContent = (+e.target.value).toFixed(2); });
@@ -764,7 +841,9 @@ const G = (() => {
   // 回放必须先有一张学好的表：加载时锁住，训练出能到终点的表后解锁
   (function lockRun() {
     const b = $('gTabRun');
-    if (b) { b.disabled = true; b.title = '先训练出一张表，再回来回放'; }
+    if (b) { b.disabled = true; b.title = '先展开「快速训练」跑几回合，再回来回放'; }
+    const tb = $('gTabTable');
+    if (tb) { tb.disabled = true; tb.title = '先展开「快速训练」跑几回合，再回来看看学到的表'; }
   })();
   newRun(); renderWalkLog(); drawGrowBoard(); drawChart(); refreshStats();
   const more = $('gMore');

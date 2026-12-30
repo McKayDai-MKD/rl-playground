@@ -191,6 +191,23 @@ details.next .nextbody b{color:var(--text)}
 .steplist .st .bad{color:var(--acc-2)}
 .steplist .st .good{color:var(--ok)}
 .steplist .sep{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+.qcard{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px 10px 8px;background:rgba(13,16,20,.6)}
+.qcard-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-3);margin-bottom:8px}
+.qcard-h b{color:var(--text-2);font-weight:600}
+.qcard-h i{font-style:normal;font-family:var(--mono);font-size:10px;letter-spacing:.04em}
+.qg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.qc{border:1px solid var(--line);border-radius:6px;padding:3px 2px 2px;text-align:center;min-height:58px;position:relative;background:var(--surface);opacity:0;transform:translateY(6px);transition:opacity .28s ease,transform .28s ease}
+.qc.show{opacity:1;transform:none}
+.qc b{display:block;font-family:var(--mono);font-size:9px;color:var(--text-3);font-weight:500;margin-bottom:1px}
+.qc i{display:block;font-style:normal;font-size:10px;line-height:1.35;font-family:var(--mono);color:var(--text-3)}
+.qc i em{font-style:normal;color:var(--text-2)}
+.qc i em.mx{color:var(--acc-2);font-weight:700}
+.qc.go{border-color:var(--line-2)} .qc.go b{color:var(--ok)}
+.qc.tr{border-color:rgba(255,90,60,.4)} .qc.tr b{color:var(--acc-2)}
+.qc.wl{opacity:.28;border-style:dashed}
+.qcard .qfoot{margin-top:8px;font-size:11px;color:var(--text-3);line-height:1.6}
+.qcard .qfoot button{font:inherit;font-family:var(--mono);font-size:10px;color:var(--acc-2);background:none;border:1px solid var(--acc-line);border-radius:6px;padding:2px 8px;cursor:pointer;margin-left:6px}
+.qcard .qfoot button:hover{border-color:var(--acc)}
 
 /* 每趟的记录：第1趟踩陷阱 / 第2趟绕开 / 第3趟到终点 */
 .walklog{display:flex;flex-direction:column;gap:6px}
@@ -433,10 +450,14 @@ a.card:hover .cgo{opacity:1}
       <button class="ph on" id="gTabTrain" role="tab" aria-selected="true" type="button">
         <b>① 训练</b><span>从一张空表开始，边试边记</span>
       </button>
-      <button class="ph" id="gTabRun" role="tab" aria-selected="false" type="button" disabled title="先训练出一张表，再回来回放">
+      <button class="ph" id="gTabRun" role="tab" aria-selected="false" type="button" disabled title="先展开「快速训练」跑几回合，再回来回放">
         <b>② 回放</b><span>用学好的表干跑一遍，一个数都不改</span>
       </button>
+      <button class="ph" id="gTabTable" role="tab" aria-selected="false" type="button" disabled title="先展开「快速训练」跑几回合，再回来看看学到的表">
+        <b>③ 学到的表</b><span>把整张表的值摊开看</span>
+      </button>
     </div>
+    <div class="cap" id="gTabHint" style="margin:6px 0 2px;color:var(--text-3);font-size:12px">「回放」和「学到的表」还是灰的 —— 先到下面展开「快速训练」跑几个回合，等表学到路，它们才会亮。</div>
 
     <div class="stepper" id="gStep">
       <canvas id="gBoard" class="board" width="360" height="360" role="img" aria-label="5x5 网格世界：起点在左下角，终点在右上角，两个陷阱格"></canvas>
@@ -455,6 +476,7 @@ a.card:hover .cgo{opacity:1}
           <span class="kbd">或按 → 键</span>
         </div>
         <div class="steplist" id="gSteps" aria-label="每一步的记录，点一下回看"></div>
+        <div class="qcard" id="gQCard" hidden aria-live="off"></div>
         <div class="walklog" id="gWalkLog" aria-live="polite"></div>
         <details class="next" id="gNextTip">
           <summary>单步做完，然后呢？</summary>
