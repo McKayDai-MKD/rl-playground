@@ -12,14 +12,15 @@
     { href: '/ga/', label: '遗传算法', ico: 'M12 4 C7 8 7 16 12 20 M12 4 C17 8 17 16 12 20 M6 12 H18', key: 'ga' },
     { href: '/nn/', label: '神经网络', ico: 'M5 12 C8 6 16 18 19 12 M5 12 L19 7 M5 12 L19 17', key: 'nn' },
     { href: '/logistics/', label: '物流应用', ico: 'M3 7 H14 V17 H3 Z M14 10 H18 L21 13 V17 H14 M7 17 A2 2 0 1 0 7 21 A2 2 0 1 0 7 17 M17 17 A2 2 0 1 0 17 21 A2 2 0 1 0 17 17', key: 'logistics' },
+    { href: '/ortools/', label: 'OR-Tools', ico: 'M4 18 H20 M4 18 V6 M7 15 L11 10 L14 13 L19 6', key: 'ortools' },
   ];
   const DOCS = [
-    { href: '/wiki/', label: '知识库', sub: '18 个概念说成人话', key: 'wiki' },
+    { href: '/wiki/', label: '知识库', sub: '19 个概念说成人话', key: 'wiki' },
     { href: '/path/', label: '学习路径', sub: '按「会做」排的路线', key: 'path' },
     { href: '/trends/', label: '前沿', sub: '2026 年 RL 的地图', key: 'trends' },
   ];
   // 页脚另列：OR-Tools（在 /logistics/#ortools）
-  const EXTRA = [{ href: '/logistics/#ortools', label: 'OR-Tools 求解', key: 'ortools' }];
+  const EXTRA = [];
   const cur = ROUTES.find((r) => r.href === path) || DOCS.find((d) => d.href === path) || null;
   const isHome = path === '/' || path === '';
 
@@ -36,26 +37,26 @@
 .snav-brand b{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;border-radius:8px;
   background:linear-gradient(145deg,var(--acc),#ff7a52);color:#160b07;font-size:11px;font-weight:800;font-family:var(--mono);letter-spacing:0}
 .snav-brand i{color:var(--acc);font-style:normal}
-.snav-link{font-size:13px;color:var(--text-2);text-decoration:none;padding:6px 9px;border-radius:8px;border:1px solid transparent;white-space:nowrap;transition:color .2s,border-color .2s,background .2s}
+.snav-link{font-size:13px;color:var(--text-2);text-decoration:none;padding:6px 8px;border-radius:8px;border:1px solid transparent;white-space:nowrap;transition:color .2s,border-color .2s,background .2s}
 .snav-link:hover{color:var(--text);text-decoration:none}
 .snav-link.on{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-dim)}
-.snav .mode{margin-left:0;border-radius:999px;padding:6px 12px;font-size:10px;letter-spacing:.08em}
+.snav .mode{margin-left:0;border-radius:999px;padding:6px 10px;font-size:10px;letter-spacing:.06em;flex:0 0 auto}
 .snav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
 .snav-k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);margin-right:2px}
 .snav-docs{display:flex;gap:8px;font-size:13px;flex-wrap:wrap}
 .snav-docs{display:flex;gap:6px;font-size:13px;flex-wrap:nowrap}
-.snav-docs a{display:inline-flex;flex-direction:column;line-height:1.2;padding:5px 10px;border-radius:9px;color:var(--text-2);text-decoration:none;border:1px solid var(--line);white-space:nowrap;transition:border-color .2s,color .2s,background .2s}
+.snav-docs a{display:inline-flex;flex-direction:column;line-height:1.2;padding:5px 9px;border-radius:9px;color:var(--text-2);text-decoration:none;border:1px solid var(--line);white-space:nowrap;transition:border-color .2s,color .2s,background .2s}
 .snav-docs a small{display:block}
-.snav-docs a small{font-size:10px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em}
+.snav-docs a small{font-size:10px;color:var(--text-3);font-family:var(--mono);letter-spacing:.02em}
 .snav-docs a:hover{border-color:var(--line-2);color:var(--text);text-decoration:none}
 .snav-docs a.on{border-color:var(--acc-line);background:var(--acc-dim)}
 .snav-docs a.on span{color:var(--acc-2)}
 .snav-docs a.on small{color:var(--text-3)}
-.snav-gh{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--text-2);text-decoration:none;padding:6px 10px;border-radius:999px;border:1px solid var(--line);transition:border-color .2s,color .2s}
+.snav-gh{display:inline-flex;align-items:center;gap:0;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--text-2);text-decoration:none;padding:7px 8px;border-radius:999px;border:1px solid var(--line);flex:0 0 auto;transition:border-color .2s,color .2s}
 .snav-gh:hover{color:var(--text);border-color:var(--line-2);text-decoration:none}
 .snav-burger{display:none;margin-left:auto;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
 .snav-mobile{display:none}
-@media(max-width:980px){
+@media(max-width:1279px){
   .snav-k,.snav-docs,.snav-gh{display:none}
   .snav-burger{display:inline-flex;align-items:center;gap:6px}
   .snav .mode{margin-left:0}
@@ -124,7 +125,7 @@
   </div>
 </div>`;
     // 窄屏下隐藏实验路线横向链接，避免拥挤
-    const mq = window.matchMedia('(max-width:980px)');
+    const mq = window.matchMedia('(max-width:1279px)');
     const routes = hdr.querySelector('.snav-routes');
     const applyMq = () => { if (routes) routes.style.display = mq.matches ? 'none' : 'flex'; };
     if (mq.addEventListener) mq.addEventListener('change', applyMq); else if (mq.addListener) mq.addListener(applyMq);

@@ -1,6 +1,6 @@
 # 强化学习实验台 · RL Playground
 
-二十六个能在浏览器里直接拖、直接看的实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用）、物流应用 7 个；外加一块 OR-Tools 最优解对照（在 /logistics/#ortools）。
+五条路线、二十六个实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用）、物流应用 7 个、OR-Tools 5 个（线性规划 / 报童问题 / 配板 CP-SAT / 车辆路径 / 0-1 背包）。
 零依赖、纯本地、不联网、不上传。
 
 **在线地址**：https://rl.kernellens.dev/
@@ -67,6 +67,7 @@ rl-playground/
 │   ├── rl.html             强化学习 01–06
 │   ├── ga.html             遗传算法 07–08
 │   ├── logistics.html      物流应用 09–15
+│   ├── ortools.html        OR-Tools（LP / 报童 / CP-SAT / VRP / 0-1 背包）
 │   ├── nn.html            神经网络 16–26（基础 + 普通应用）
 │   ├── wiki.html           知识库
 │   ├── path.html           学习路径（六阶段 + 过关标准）
@@ -89,7 +90,8 @@ rl-playground/
 │       ├── nn-math.js      神经网络引擎（基础 5 个 + 应用 6 个：MLP/自编码/Embedding/模仿学习）
 │       ├── nn-lab.js       16–20 的页面接线
 │       ├── nn-apps.js      21–26 的页面接线
-│       └── ortools-lab.js  OR-Tools 最优解对照（GA vs 穷举 vs 分支定界）
+│       ├── ort-lab.js      OR-Tools 五个实验的页面接线
+
 ├── build.mjs               零依赖构建，产物到 dist/
 └── dist/                   可直接部署的静态站（构建生成）
 ```

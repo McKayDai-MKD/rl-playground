@@ -80,7 +80,7 @@ body.show-math .sym{display:inline}
   <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
-    <span class="kicker">学习路径 · 六个阶段</span>
+    <span class="kicker">学习路径 · 七个阶段</span>
     <h1>不按书单，按"<em style="font-style:normal;color:var(--acc)">会做</em>"排</h1>
     <p>大多数人的问题不是资源不够，是不知道现在这一步该干嘛、做到什么算过关。下面按阶段给路线，每一关都有一条「做到就算过」的硬标准。</p>
   </section>
@@ -203,6 +203,20 @@ body.show-math .sym{display:inline}
       <p class="a">在 <a href="/logistics/#orderlab">实验 15 装卸顺序</a> 里，能用 LIFO 解释「为什么先装进去的最后才出来」。</p>
       <p class="pass"><b>✓ 过关标准</b>：能说出「哪些题用 GA、哪些题用 RL、哪些题该混着用」。</p>
       <p><a href="/logistics/#packlab">去实验 09 车厢配板</a>　<a href="/logistics/">物流应用全部 7 个实验</a>　<a href="/wiki/#s17">读知识库 §17</a></p>
+    </div>
+  </section>
+
+  <section class="stage" id="s5d">
+    <span class="num">阶段 5d · 先走到「最优」</span>
+    <h2>OR-Tools：什么时候该用「证明」而不是「碰运气」</h2>
+    <p class="goal">目标：<b>能说出「哪些题交给 OR-Tools，哪些题留给 GA / RL」。</b>一个能证明最优的求解器，比一个很快的启发式算法更值钱——前提是你写得出约束。</p>
+    <div class="card">
+      <p class="q">做到就算过</p>
+      <p class="a">在 <a href="/ortools/#ort0">线性规划</a> 里，说清「为什么最优解总在角上」——先做完「连走到最优」。</p>
+      <p class="a">在 <a href="/ortools/#ort1">报童问题</a> 里，说出临界比 0.5 和「中位数 15」的关系。</p>
+      <p class="a">在 <a href="/ortools/#ort2">配板 CP-SAT</a> 里，说清分支定界为什么只算了 7 个完整排列就拿到了和穷举一样的 99.7。</p>
+      <p class="pass"><b>✓ 过关标准</b>：举一个你工作里「能写成约束、又必须最优」的题，并说出它该交给谁。</p>
+      <p><a href="/ortools/">去 OR-Tools 实验</a>　<a href="/wiki/#s19">读知识库 §19</a></p>
     </div>
   </section>
 

@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OR-Tools · 强化学习实验台</title>
+<meta name="description" content="OR-Tools（Google Optimization Tools）：线性规划（单纯形法怎么走）、报童问题（随机需求下的最优订货量）、CP-SAT 配板（GA、穷举、分支定界对照）。三个浏览器内手推的实验。零依赖、纯本地、不上传。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OR-Tools · 不「试」，而是「证明」">
+<meta property="og:description" content="线性规划、报童问题、CP-SAT 配板：三个浏览器内手推的优化求解实验。">
+<meta property="og:site_name" content="强化学习实验台">
+<link rel="canonical" href="https://rl.kernellens.dev/ortools/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a0b0e%27/%3E%3Cpath d=%27M7 21 L13 13 L18 18 L25 8%27 stroke=%27%23ff5a3c%27 stroke-width=%272.6%27 fill=%27none%27/%3E%3Ccircle cx=%2725%27 cy=%278%27 r=%272.6%27 fill=%27%23ff5a3c%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
+  --line:#262d3a; --line-2:#3a4353;
+  --text:#eef1f6; --text-2:#9aa4b4; --text-3:#646d7d;
+  --acc:#ff5a3c; --acc-2:#ff8368; --acc-dim:rgba(255,90,60,.10); --acc-line:rgba(255,90,60,.30);
+  --ok:#35d07f; --warn:#ffb02e;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.008em}
+body::before{content:"";position:fixed;top:-32vh;left:50%;width:130vw;height:75vh;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(255,90,60,.055),transparent 60%);pointer-events:none;z-index:0}
+::selection{background:rgba(255,90,60,.28);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+@media(max-width:680px){.wrap{padding:0 20px}}
+a{color:var(--acc-2);text-decoration:none}
+a:hover{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.mono{font-family:var(--mono);font-size:.78em;letter-spacing:.06em;text-transform:uppercase}
+
+/* header */
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:26px 0 20px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text)}
+.brand i{color:var(--acc);font-style:normal}
+.hdr .meta{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.hdr nav{display:flex;gap:18px;font-size:13px;color:var(--text-2);flex-wrap:wrap;margin-left:18px}
+.hdr nav a{color:var(--text-2)}
+.hdr nav a.on{color:var(--acc)}
+.hdr .tag{color:var(--text-3);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-left:auto}
+@media(max-width:900px){.hdr .tag{display:none}}
+/* mode switch: "everyday words" (default) vs "math on" */
+.mode{font:inherit;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  background:transparent;color:var(--text-3);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.mode:hover{border-color:var(--acc);color:var(--acc-2)}
+.mode.on{border-color:var(--acc);color:var(--acc)}
+body:not(.show-math) .math{display:none}
+body.show-math .math{display:block;margin:10px 0 4px;border-left:2px solid var(--line-2);padding-left:12px}
+.math summary{cursor:pointer;list-style:none}
+.math summary::-webkit-details-marker{display:none}
+.math summary::before{content:"▸ ";color:var(--acc);font-family:var(--mono);font-size:10px}
+.math[open] summary::before{content:"▾ "}
+.math .mx{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--text-2);margin-top:6px}
+.math .mx span{display:block}
+.math .mx b{color:var(--text)}
+.sym{display:none}
+body.show-math .sym{display:inline}
+
+/* hero */
+.hero{padding:64px 0 40px}
+.hero .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:20px}
+.hero h1{font-size:clamp(34px,6vw,58px);line-height:1.06;letter-spacing:-.035em;margin:0 0 22px;max-width:16em;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero p{color:var(--text-2);font-size:19px;max-width:38em;margin:0 0 14px}
+.hero .tri{color:var(--text-3);font-size:14px;max-width:34em}
+.hero .tri b{color:var(--text-2);font-weight:600}
+.hero .nomath{margin-top:14px;font-size:14px;color:var(--text-2);border-left:2px solid var(--acc);padding-left:12px;max-width:44em}
+.hero .nomath b{color:var(--text)}
+
+.hero-cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+.hero-cta .btn{font-size:14px;padding:10px 18px}
+.hero-cta .arr{display:inline-block;margin-left:4px;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.chips{display:flex;gap:14px;flex-wrap:wrap}
+.chips a{font-size:12px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em;border-bottom:1px dotted var(--line-2);padding-bottom:1px}
+.chips a i{font-style:normal;color:var(--acc);margin-right:4px}
+.chips a:hover{color:var(--text-2);text-decoration:none;border-bottom-color:var(--acc)}
+
+/* section */
+.sec{padding:44px 0;border-top:1px solid var(--line)}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;flex-wrap:wrap}
+.sec-n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--acc);white-space:nowrap;margin-right:2px}
+.sec-h h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.025em;margin:0;font-weight:700;line-height:1.2}
+.sec-sub{color:var(--text-2);font-size:15px;margin:0 0 24px;max-width:42em}
+
+/* lab shell */
+.lab{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:start}
+.lab.stack{grid-template-columns:1fr}
+.lab.stack .board.wide{max-width:660px}
+.lab.stack .lab-side{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px;align-items:start}
+.lab.stack .lab-side .statrow,.lab.stack .lab-side .seg,.lab.stack .lab-side .ctl{grid-column:1/-1}
+@media(max-width:820px){.lab.stack .lab-side{grid-template-columns:1fr}}
+@media(max-width:820px){.lab{grid-template-columns:1fr}}
+.lab-stage{display:flex;flex-direction:column;gap:12px}
+.board{display:block;width:100%;max-width:360px;height:auto;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.board.wide{max-width:100%;aspect-ratio:3/1}
+.cap{color:var(--text-3);font-size:12px;font-family:var(--mono);letter-spacing:.02em}
+.lab-side{min-width:0;display:flex;flex-direction:column;gap:14px}
+.statrow{display:flex;gap:22px;flex-wrap:wrap}
+.stat{min-width:96px}
+.stat .k{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:4px}
+.stat .v{font-family:var(--mono);font-size:22px;letter-spacing:-.01em;color:var(--text);font-variant-numeric:tabular-nums}
+.stat .v.ok{color:var(--ok)}
+
+/* controls */
+.ctl{border-top:1px solid var(--line);padding-top:14px}
+.ctl .row{display:grid;grid-template-columns:104px 1fr 62px;gap:12px;align-items:center;margin-bottom:12px}
+.ctl label{font-size:13px;color:var(--text-2)}
+.ctl output{font-family:var(--mono);font-size:12px;color:var(--text);text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line-2);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc);margin-top:-6px;border:none}
+input[type=range]::-moz-range-track{height:2px;background:var(--line-2)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:var(--acc)}
+.ctl .lab-note{font-size:12px;color:var(--text-3);margin:2px 0 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{font:inherit;font-size:13px;padding:8px 14px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer;transition:.12s}
+.btn:hover{border-color:var(--acc);color:var(--acc-2)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#160b07;font-weight:600}
+.btn.primary:hover{background:var(--acc-2);color:#160b07}
+.btn:active{transform:translateY(1px)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.seg button{font:inherit;font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer}
+.seg button.on{border-color:var(--acc);color:var(--acc)}
+button:focus-visible, input:focus-visible, a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+details.fix{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+details.fix summary{cursor:pointer;color:var(--text-2);font-size:13px;list-style:none}
+details.fix summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.fix[open] summary::before{content:"- "}
+details.fix .fixbody{padding-top:10px;font-size:13px;color:var(--text-2)}
+details.fix .fixbody p{margin:0 0 8px}
+details.fix .fixbody code{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+
+
+/* demo1 分幕开关：① 训练（边试边记） ② 回放（只用表，不改表） */
+.phasebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.phasebar .ph{font:inherit;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--text-2);cursor:pointer;display:flex;flex-direction:column;gap:2px;line-height:1.35;transition:border-color .15s,background .15s}
+.phasebar .ph b{font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:var(--text)}
+.phasebar .ph span{font-size:12px;color:var(--text-3)}
+.phasebar .ph:hover:not(:disabled){border-color:var(--line-2)}
+.phasebar .ph.on{border-color:var(--acc);background:rgba(255,90,60,.07)}
+.phasebar .ph.on b{color:var(--acc-2)}
+.phasebar .ph.on span{color:var(--text-2)}
+.phasebar .ph:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:560px){.phasebar{grid-template-columns:1fr}}
+
+/* explain block + stepper: the "read me first" panel every lab needs */
+.explain{border-left:2px solid var(--acc);padding:2px 0 2px 18px;margin:0 0 18px}
+.explain h3{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}
+.explain p{margin:0 0 6px;color:var(--text-2);font-size:14px;max-width:46em}
+.explain p:last-child{margin-bottom:0}
+.explain b{color:var(--text)}
+.explain .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 30px}
+@media(max-width:640px){.explain .grid2{grid-template-columns:1fr}}
+.fml{display:block;font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:10px 0 4px;overflow-x:auto;white-space:nowrap}
+.fml i{color:var(--acc);font-style:normal}
+
+.stepper{display:flex;gap:20px;align-items:flex-start;margin:8px 0 18px}
+.stepper .board{max-width:340px}
+details.next{margin-top:2px;border-top:1px dashed var(--line);padding-top:8px}
+details.next summary{cursor:pointer;color:var(--text-2);font-size:12px;list-style:none}
+details.next summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.next[open] summary::before{content:"− "}
+details.next .nextbody{padding-top:8px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+details.next .nextbody b{color:var(--text)}
+.stepper-side{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
+.ga-left{flex:0 0 auto;max-width:420px}
+.ga-left .board{max-width:420px;width:100%}
+@media(max-width:720px){.ga-left{max-width:100%}}
+
+/* 步骤时间线：每走一步留一个可点的小方块，点回去重看那一拍 */
+.steplist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:0}
+.steplist:empty{display:none}
+.steplist .st{font:inherit;font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:5px;
+  border:1px solid var(--line);background:transparent;color:var(--text-3);cursor:pointer;line-height:1.2}
+.steplist .st:hover{border-color:var(--line-2);color:var(--text-2)}
+.steplist .st.on{border-color:var(--acc);color:var(--acc-2);background:rgba(255,90,60,.10)}
+.steplist .st b{font-weight:600}
+.steplist .st .bad{color:var(--acc-2)}
+.steplist .st .good{color:var(--ok)}
+.steplist .sep{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+
+/* 每趟的记录：第1趟踩陷阱 / 第2趟绕开 / 第3趟到终点 */
+.walklog{display:flex;flex-direction:column;gap:6px}
+.walklog:empty{display:none}
+.walklog .wl{display:flex;align-items:baseline;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--surface)}
+.walklog .wl .wn{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--acc)}
+.walklog .wl .wpath{font-family:var(--mono);font-size:11px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.walklog .wl .wret{font-family:var(--mono);font-size:12px;color:var(--text)}
+.walklog .wl.ok{border-color:rgba(53,208,127,.5)}
+.walklog .wl.ok .wret{color:var(--ok)}
+.walklog .wl .wtag{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:1px 6px;border-radius:4px;background:rgba(255,90,60,.12);color:var(--acc-2)}
+.walklog .wl.ok .wtag{background:rgba(53,208,127,.12);color:var(--ok)}
+.walklog .wl .wbest{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+.what{font-size:14px;color:var(--text-2);min-height:42px;line-height:1.55}
+.what b{color:var(--text)}
+.what .fx{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.what .fx-i{display:inline-flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:6px;padding:5px 9px;background:var(--surface)}
+.what .fx-i b{font-family:var(--mono);font-size:15px;letter-spacing:-.01em;color:var(--text)}
+.what .fx-i i{font-style:normal;font-size:10px;color:var(--text-3);font-family:var(--mono)}
+.what .fx-i.hot{border-color:var(--acc);background:rgba(255,90,60,.07)}
+.what .fx-i.hot b{color:var(--acc-2)}
+.what .fx-a{font-family:var(--mono);font-size:13px;color:var(--text-3)}
+.what .rw{color:var(--acc-2);font-weight:600}
+.what .beats{display:block;font-family:var(--mono);font-size:12px;color:var(--acc-2);letter-spacing:.02em;margin-top:6px}
+.what .mini{color:var(--text-3);font-size:12px}
+.what .hint{display:block;margin-top:6px;color:var(--text-3);font-size:12px;border-top:1px dashed var(--line);padding-top:6px}
+.what code{font-family:var(--mono);font-size:12.5px;color:var(--text);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+.what .big{font-family:var(--mono);font-size:17px;letter-spacing:-.01em;display:block;margin-bottom:4px}
+.trace{font-family:var(--mono);font-size:12px;color:var(--text-3);line-height:1.8;max-height:108px;overflow:auto;border:1px dashed var(--line);border-radius:6px;padding:8px 10px}
+.trace .ln b{color:var(--acc-2)}
+.stepctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stepctl .btn{padding:7px 12px;font-size:12px}
+.stepctl .kbd{font-family:var(--mono);font-size:11px;color:var(--text-3);margin-left:6px}
+details.more summary{cursor:pointer;color:var(--text-2);font-size:13px;list-style:none;margin-top:10px}
+details.more summary::before{content:"补充实验 ";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--text-3)}
+@media(max-width:720px){.stepper{flex-direction:column}.stepper .board{max-width:100%}}
+
+
+/* references: every external link is a GitHub repo */
+.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 26px;margin-top:6px}
+.refs a{display:block;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.refs a:hover{text-decoration:none}
+.refs .rr{font-family:var(--mono);font-size:12.5px;color:var(--text);letter-spacing:-.01em;display:block}
+.refs a:hover .rr{color:var(--acc-2)}
+.refs .rd{font-size:12px;color:var(--text-3);display:block;margin-top:2px}
+
+
+/* "一眼看懂" 小图：每张图只回答一个问题，用形状说话 */
+.pic{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 2px}
+.pic .p{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);min-width:150px;flex:1}
+@media(max-width:520px){.pic .p{min-width:0;flex:1 1 100%}}
+.pic .p .cap2{font-size:11px;color:var(--text-3);font-family:var(--mono);letter-spacing:.04em;margin-bottom:6px}
+.pic svg{display:block;width:100%;height:auto}
+.pic .txt{font-size:12px;color:var(--text-2);line-height:1.5}
+.pic .txt b{color:var(--text)}
+/* 动效：小图里的元素按需呼吸 */
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:1}}
+.pic .bl{animation:breathe 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.pic .bl{animation:none}}
+
+
+/* 动态公式面板：公式里的每一项是一个"令牌"，按顺序亮起；
+   结果会以"飞入卡片"的方式出现——让公式看起来是"在动"的，不是一堆死字。 */
+.fx-panel{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.fx-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-family:var(--mono);font-size:15px;letter-spacing:-.01em;line-height:1.5}
+.fx-tok{display:inline-flex;align-items:center;padding:3px 7px;border-radius:6px;border:1px solid var(--line);
+  color:var(--text);background:var(--surface);opacity:0;transform:translateY(4px);
+  transition:opacity .28s ease,transform .28s ease,border-color .28s ease,background .28s ease,color .28s ease}
+.fx-tok.on{opacity:1;transform:none;border-color:var(--acc-line);background:var(--acc-dim);color:var(--acc-2)}
+.fx-op{color:var(--text-3);font-family:var(--mono);font-size:15px;opacity:0;transition:opacity .28s ease}
+.fx-op.on{opacity:1}
+.fx-note{font-size:12px;color:var(--text-3);line-height:1.6;font-family:var(--sans)}
+.fx-note b{color:var(--text-2)}
+.fx-result{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.fx-card{border:1px solid var(--line-2);border-radius:8px;padding:7px 10px;background:var(--surface);min-width:92px;
+  opacity:0;transform:translateY(8px) scale(.98);transition:opacity .35s ease,transform .35s cubic-bezier(.2,.7,.2,1),border-color .35s}
+.fx-card.on{opacity:1;transform:none;border-color:var(--acc)}
+.fx-card b{display:block;font-family:var(--mono);font-size:16px;color:var(--text);letter-spacing:-.01em}
+.fx-card i{display:block;font-style:normal;font-size:10px;color:var(--text-3);font-family:var(--mono);margin-top:2px}
+.fx-card.hot{border-color:var(--acc);background:rgba(255,90,60,.08)}
+.fx-card.hot b{color:var(--acc-2)}
+.fx-play{font:inherit;font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer}
+.fx-play:hover{border-color:var(--acc);color:var(--acc-2)}
+@media(prefers-reduced-motion:reduce){
+  .fx-tok,.fx-op,.fx-card{opacity:1!important;transform:none!important;transition:none!important}
+}
+
+/* chart */
+.chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.tbl th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);font-weight:500;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);color:var(--text-2);vertical-align:top}
+.tbl td:first-child{color:var(--text)}
+.tbl b{color:var(--text)}
+
+/* verdict + cards */
+.verdict{border:1px solid var(--acc-line);background:linear-gradient(180deg,rgba(255,90,60,.06),transparent);border-radius:12px;padding:20px 22px;margin-top:8px}
+.verdict h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
+.verdict p{margin:0;color:var(--text-2);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--surface)}
+.card .n{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--acc);display:block;margin-bottom:8px}
+.card h4{margin:0 0 6px;font-size:15px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--text-2);font-size:13px}
+a.card{display:block;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+a.card:hover{border-color:var(--acc);color:inherit;text-decoration:none;transform:translateY(-2px)}
+a.card:hover h4{color:var(--acc-2)}
+.card .cgo{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc);opacity:.85}
+a.card:hover .cgo{opacity:1}
+
+/* footer */
+.foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:var(--text-2)}
+.footnav{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+
+/* motion: page enter + reveal */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.hero .kicker,.hero h1,.hero p,.hero .tri{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+.hero .kicker{animation-delay:.02s}.hero h1{animation-delay:.08s}.hero p:nth-of-type(1){animation-delay:.16s}.hero .tri{animation-delay:.24s}
+.sec-h,.sec-sub{animation:rise .5s both}
+.board,.chart{transition:border-color .3s}
+.live{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);animation:pulse 1.2s infinite;margin-right:8px;vertical-align:middle}
+.btn .sp{display:inline-block;margin-left:6px}
+.btn.primary:not(:disabled) .sp{animation:pulse 2.4s infinite}
+.btn:disabled{opacity:.55;cursor:default}
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important;transition:none!important}.hero .kicker,.hero h1,.hero p,.hero .tri,.sec-h,.sec-sub{animation:none!important}}
+
+/* 路线卡（另一条路线 / 回首页 跨页引导用） */
+.route-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 6px}
+@media(max-width:640px){.route-cards{grid-template-columns:1fr}}
+.route-card{display:block;border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.route-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.route-card .rc-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);display:block;margin-bottom:8px}
+.route-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;color:var(--text)}
+.route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
+.route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site-header" id="siteNav"></header>
+
+  <section class="hero">
+    <span class="kicker">实验台 · OR-Tools</span>
+    <h1>不「试」，<br><em>而是「证明」</em>。</h1>
+    <p>Google 的 OR-Tools 是专门做「在约束下找最优解」的求解器（CP-SAT / Routing / LP）。它跟强化学习、遗传算法的思路不同：<b>GA 和 RL 给你一个「够好的解」，OR-Tools 给你「最优解」——或者证明没有更好的。</b></p>
+    <p class="tri">五个能在浏览器里手推的实验：<b>线性规划（单纯形法，一行行转）→ 报童问题（随机需求下订多少最划算）→ 配板 CP-SAT（GA vs 穷举 vs 分支定界）→ 车辆路径（Routing：贪心 vs 最优）→ 整数规划（x、y 必须是整数：0-1 背包）</b>。全部不联网、不上传，每一步都能看它怎么算。</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="#ort0" style="text-decoration:none">从线性规划开始 <span class="arr">↓</span></a>
+      <span class="chips"><a href="/logistics/"><i>→</i>物流应用</a><a href="/ga/"><i>→</i>遗传算法</a></span>
+    </div>
+  </section>
+
+  <section class="sec" id="ort0">
+    <div class="sec-h">
+      <span class="sec-n">OR-Tools · 线性规划（LP）</span>
+      <h2>先求最简单的：两块料，怎么裁最省？</h2>
+    </div>
+    <p class="sec-sub">一家家具厂要把一批板材裁成 <b>桌子（Table）</b> 和 <b>椅子（Chair）</b>。每张桌子利润 <b>30</b>，每把椅子利润 <b>20</b>。桌子用 2 份木料 + 1 份工，椅子用 1 份木料 + 2 份工——木料只有 18 份、工只有 16 份。<b>各做多少，总利润最大？</b>这就是线性规划：一条直线交出一条角，角就是最优解。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 这题在算什么？</b>让 30·x + 20·y 最大，约束是 2x + y ≤ 18、x + 2y ≤ 16、x,y ≥ 0。每个不等式把可行域切一刀，所有刀叠起来还剩一块多边形。</p>
+      <p><b>② 为什么最优解总在「角上」？</b>利润是线性的（一条斜着的直线），把它从右下往左上推，最后离开可行域的那个点就是答案——它一定是某个角（顶点）。</p>
+      <p><b>③ 单纯形法是什么？</b>「从原点出发，每次沿着最有利的方向挪到相邻的角，挪到不能再挪为止」。这里一格格顺着它走。</p>
+      </div>
+      <details class="math" id="mORT0">
+        <summary class="mx"><b>数学版</b>：max 30x + 20y，s.t. 2x + y ≤ 18，x + 2y ≤ 16，x,y ≥ 0</summary>
+        <div class="fx-panel" data-fx="ort0">
+          <div class="fx-row">
+            <span class="fx-tok">max</span><span class="fx-op"> </span>
+            <span class="fx-tok">30x</span><span class="fx-op">+</span>
+            <span class="fx-tok">20y</span>
+            <span class="fx-note">利润</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok" data-role="c1">2x + y ≤ 18</span><span class="fx-op"> </span>
+            <span class="fx-tok" data-role="c2">x + 2y ≤ 16</span><span class="fx-op"> </span>
+            <span class="fx-tok">x, y ≥ 0</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：两条约束线把可行域切成一个四边形；利润线 30x+20y 往外推，最后碰到 (6.67, 4.67) → 利润 <b>293.3</b>。这就是单纯形法一步步摸到的那个角。</div>
+          <div><button class="fx-play" type="button" data-play="ort0">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="stepper" id="ort0Step">
+      <div class="ga-left">
+        <canvas id="ort0Board" class="board" width="420" height="420" role="img" aria-label="线性规划：两条约束切出可行域，利润线推出最优角和单纯形法走过的路径"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="ort0What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前角</span><span class="v" id="ort0Corner">(0, 0)</span></div>
+          <div class="stat"><span class="k">利润 30x+20y</span><span class="v" id="ort0Profit">0</span></div>
+          <div class="stat"><span class="k">步数</span><span class="v" id="ort0Steps">0</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="ort0Walk">走一步（单纯形）</button>
+          <button class="btn" id="ort0Auto">连走到最优</button>
+          <button class="btn" id="ort0Reset">重来</button>
+        </div>
+        <div class="steplist" id="ort0List" aria-label="走过的角，点一下回看"></div>
+        <div class="cap" id="ort0Fml" style="font-family:var(--mono)"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="ort1">
+    <div class="sec-h">
+      <span class="sec-n">OR-Tools · 报童问题</span>
+      <h2>每天卖多少报纸？订多了砸手里，订少了错过生意</h2>
+    </div>
+    <p class="sec-sub">报纸早上订、晚上卖，卖不完的只能废纸价处理。订多少份最划算？这叫<b>报童问题</b>——每个需求都有概率，所有可能需求的总和就是「期望收益」。拖一拖订货量，看期望收益什么时候最高。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 两个代价在打架：</b>订多了 → 每份成本 2 元、卖不掉只能处理价 0，<b>亏 2 元</b>；订少了 → 本来能赚 5−2 = 3 元却卖不了，<b>少赚 3 元</b>。<b>临界比 = 3 / (3 + 2) = 0.6</b>。</p>
+      <p><b>② 怎么算期望？</b>需求有 0~30 份等概率（均匀分布）。对每个可能的需求算「今天赚多少」，再加权平均——就是期望收益。</p>
+      <p><b>③ 最优订货量：</b>就是「累积概率刚好跨过临界比 0.6」的那个数：均匀分布 0~30 下是 <b>18 份</b>。这就是 OR-Tools 里用规划模型会给出的那个答案。</p>
+      </div>
+      <details class="math" id="mORT1">
+        <summary class="mx"><b>数学版</b>：订货量 Q 的期望 = Σ P(需求=d) × [ (3−2)·min(Q,d) − 1·max(0, Q−d) ]</summary>
+        <div class="fx-panel" data-fx="ort1">
+          <div class="fx-row">
+            <span class="fx-tok">E[利润]</span><span class="fx-op">=</span>
+            <span class="fx-tok">卖掉的利润</span><span class="fx-op">−</span>
+            <span class="fx-tok">砸手里的损失</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">临界比</span><span class="fx-op">=</span>
+            <span class="fx-tok">少赚的 3 元</span><span class="fx-op">/</span>
+            <span class="fx-tok">(3 + 多订的 2 元)</span><span class="fx-op">=</span>
+            <span class="fx-tok">0.6</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：临界比 0.6 的意思是「累积概率 60% 的那个需求量」就是最优订货量。均匀分布 0~30 下是 18 份。</div>
+          <div><button class="fx-play" type="button" data-play="ort1">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="stepper" id="ort1Step">
+      <div class="ga-left">
+        <canvas id="ort1Board" class="board" width="420" height="420" role="img" aria-label="报童问题：不同订货量下的期望收益曲线，最高点是最优订货量"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="ort1What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">你订的</span><span class="v" id="ort1Q">10 份</span></div>
+          <div class="stat"><span class="k">期望收益</span><span class="v" id="ort1E">—</span></div>
+          <div class="stat"><span class="k">最优</span><span class="v" id="ort1Best">—</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="ort1QSlider">订货量 Q</label><input id="ort1QSlider" type="range" min="0" max="30" step="1" value="10"><output id="ort1QO">10</output></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn" id="ort1Wave">看 17 → 18 → 19 的差别</button>
+          <button class="btn" id="ort1Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="ort2">
+    <div class="sec-h">
+      <span class="sec-n">OR-Tools · CP-SAT</span>
+      <h2>分支定界：为什么能保证「最优」</h2>
+    </div>
+    <p class="sec-sub">还是 8 位板配板：8 张托盘摆 8 个位子，共 <b>40,320</b> 种摆法。遗传算法只能「碰运气」凑到 99.7；穷举能给出最优，但要老老实实试 40,320 次。<b>CP-SAT 的剪枝</b>：一边摆一边算「这一支最多能得多少分」——比不过已知的最好解，就<b>整枝剪掉</b>不看。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 上界怎么算？</b>已经放了一半的托盘，剩下的重量最多能把左右偏载「补平」——所以偏载还能收回多少有个下限；再算剩下托盘的违规下界。两者合起来就是「这一支最好能到几分」。</p>
+      <p><b>② 剪枝省了多少？</b>实测：只算了 <b>7 个完整排列</b>（约 200 个节点、剪掉 143 支）就拿到了和穷举一样的 <b>99.7</b>——省了 99.98%。</p>
+      <p><b>③ CP-SAT 是什么？</b>OR-Tools 的约束求解器：把「位子 × 托盘」写成 0/1 变量，约束用「每行每列恰好一个 1」表示，它靠<b>分支 + 传播（剪枝）</b>找最优并给出证明。这里用小规模演示它「剪枝」的那一面。</p>
+      </div>
+      <details class="math" id="mORT2">
+        <summary class="mx"><b>数学版</b>：max 适应度(摆法)，s.t. 每个位子放且只放一个托盘；上界 &lt; 当前最好 ⇒ 剪枝</summary>
+        <div class="fx-panel" data-fx="ort2">
+          <div class="fx-row">
+            <span class="fx-tok">max</span><span class="fx-op">Σ</span>
+            <span class="fx-tok">y(i,j)</span><span class="fx-op">·</span>
+            <span class="fx-tok">score(i,j)</span>
+            <span class="fx-note">每个位子放一个托盘</span>
+          </div>
+          <div class="fx-row">
+            <span class="fx-tok">上界</span><span class="fx-op">&lt;</span>
+            <span class="fx-tok">当前最好</span><span class="fx-op">⇒</span>
+            <span class="fx-tok">剪枝</span>
+          </div>
+          <div class="fx-note"><b>怎么读</b>：GA 只会在「试探」里转，CP-SAT 会先算每一支的<b>上界</b>——上界比不过已经找到的最好解，就把整整一支剪掉。剪到最后剩下的，就是数学意义上的最优。</div>
+          <div><button class="fx-play" type="button" data-play="ort2">▶ 播放</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="stepper" id="ort2Step">
+      <div class="ga-left">
+        <canvas id="ortBoard" class="board" width="420" height="420" role="img" aria-label="CP-SAT：8 位板最优解，以及遗传算法、穷举、分支定界三种方法的结果对照"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="ortWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">遗传算法</span><span class="v" id="ortGa">—</span></div>
+          <div class="stat"><span class="k">穷举最优</span><span class="v" id="ortEnum">—</span></div>
+          <div class="stat"><span class="k">分支定界</span><span class="v" id="ortBb">—</span></div>
+        </div>
+        <div class="cap" id="ortVars" style="font-family:var(--mono)"></div>
+        <div class="stepctl">
+          <button class="btn primary" id="ortSolve">求解：三种做法跑一遍</button>
+          <button class="btn" id="ortReset">重来</button>
+        </div>
+        <div class="cap" id="ortGaNote"></div>
+        <div class="cap" id="ortEnumNote"></div>
+        <div class="cap" id="ortBbNote"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="ort3">
+    <div class="sec-h">
+      <span class="sec-n">OR-Tools · Routing（车辆路径）</span>
+      <h2>多送一车货：6 个客户怎么排，里程最短</h2>
+    </div>
+    <p class="sec-sub">仓库出发要送 <b>6 个客户</b>，再回仓库。<b>不同顺序，里程差很大</b>：从左往右一路送是「顺路」，东一下西一下是绕路。这就是 OR-Tools 的 <b>Routing</b> 库干的活（Vehicle Routing Problem）——路线求解器。这里把 6! = 720 条路线全比一遍，看最短的那条。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 为什么不能贪心？</b>「每次都去最近的没去过客户」经常拐进死胡同——最后一段回仓库会特别长。所以要比较<b>所有可能的顺序</b>。</p>
+      <p><b>② Routing 怎么做的？</b>小规模：把 6! 全枚举（720 种）；大规模：Routing 用「启发式造初解 + 局部搜索（2-opt 交换边）」——和 GA 不同，它专门针对路径结构。</p>
+      <p><b>③ 和实验 10 的区别？</b>实验 10 用 GA 同时管「路线+装载」；这里只看路线本身，直接给<b>最优</b>。</p>
+      </div>
+    </div>
+    <div class="stepper" id="ort3Step">
+      <div class="ga-left">
+        <canvas id="ort3Board" class="board" width="420" height="420" role="img" aria-label="车辆路径：6 个客户，贪心路线 vs 最优路线的对照"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="ort3What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">贪心路线里程</span><span class="v" id="ort3Greedy">—</span></div>
+          <div class="stat"><span class="k">最优里程</span><span class="v" id="ort3Best">—</span></div>
+          <div class="stat"><span class="k">省了</span><span class="v" id="ort3Save">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="ort3Run">比较：贪心 vs 最优（720 条全比）</button>
+          <button class="btn" id="ort3Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="ort4">
+    <div class="sec-h">
+      <span class="sec-n">OR-Tools · 整数规划（MIP · 0-1 背包）</span>
+      <h2>整数约束：只能拿或不拿，不能拿半个</h2>
+    </div>
+    <p class="sec-sub">一个 10kg 的背包，5 件商品（重量、价值如下）。每件要么拿、要么不拿（<b>x ∈ {0,1}</b>），怎么装价值最大？<b>分数规划</b>会拿「半个」——2.4 个物品；现实里不行。这就是 OR-Tools <b>CP-SAT / MIP</b> 和普通线性规划的区别：<b>要整数</b>。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 为什么不能按单位价值贪心？</b>按「每 kg 最值钱」先装，装到第 3 件会卡住，剩下的空间装不下第 4 件——结果可能比另一个组合差。</p>
+      <p><b>② 整数规划怎么解？</b>把「拿不拿」写成 0/1 变量，约束 ∑ 重量 ≤ 10；求解器在分支上「拿/不拿」，剪掉不可能的支。这里直接枚举 32 种组合看你比它差在哪。</p>
+      <p><b>③ 和 LP 的关系？</b>LP 可以连续（半件也行）；MIP 要求整数——代价是求解慢一点，但答案能落地。</p>
+      </div>
+    </div>
+    <div class="stepper" id="ort4Step">
+      <div class="ga-left">
+        <canvas id="ort4Board" class="board" width="420" height="420" role="img" aria-label="0-1 背包：5 件商品的重量与价值，贪心解 vs 最优整数解"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="ort4What" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">贪心价值</span><span class="v" id="ort4Greedy">—</span></div>
+          <div class="stat"><span class="k">最优整数解</span><span class="v" id="ort4Best">—</span></div>
+          <div class="stat"><span class="k">LP 上界（可拿半件）</span><span class="v" id="ort4Lp">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="ort4Run">比较：贪心 vs 最优（32 种全比）</button>
+          <button class="btn" id="ort4Reset">重来</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="ort5">
+    <div class="sec-h">
+      <span class="sec-n">延伸阅读</span>
+    <div class="sec-h">
+      <span class="sec-n">延伸阅读</span>
+      <h2>OR-Tools 真的长什么样</h2>
+    </div>
+    <p class="sec-sub">本站三个实验是「手写小规模等价物」；真的 OR-Tools 是好几个库的组合，Python 一行安装，几行代码就能建模求解。下面这些仓库就是它的真身。</p>
+    <div class="refs">
+      <a href="https://github.com/google/or-tools" target="_blank" rel="noopener"><span class="rr">google / or-tools</span><span class="rd">官方仓库：CP-SAT、Routing、LP/MPSolver，C++/Python 等</span></a>
+      <a href="https://github.com/google/or-tools/tree/stable/examples/python" target="_blank" rel="noopener"><span class="rr">or-tools / examples · python</span><span class="rd">官方 Python 示例：线性规划、车辆路径、排班、装箱</span></a>
+      <a href="https://developers.google.com/optimization" target="_blank" rel="noopener"><span class="rr">Google Optimization 文档</span><span class="rd">从 LP 到 CP-SAT 的官方教程（含建模思路）</span></a>
+    </div>
+  </section>
+
+  <section class="sec" id="cross">
+    <div class="sec-h">
+      <span class="sec-n">看完去哪</span>
+      <h2>把「最优解」放回它的位置</h2>
+    </div>
+    <div class="route-cards">
+      <a class="route-card" href="/logistics/">
+        <span class="rc-kicker">同一道题的后半段</span>
+        <h3>物流应用：约束多、要质量、还要能回看</h3>
+        <p>配板、路线、AGV、分拣、禁行、装卸——同一个业务问题，GA 和 RL 各出一招。</p>
+        <span class="rc-go">进入物流应用 →</span>
+      </a>
+      <a class="route-card" href="/ga/">
+        <span class="rc-kicker">对照着看</span>
+        <h3>遗传算法：一群候选，好的留下</h3>
+        <p>GA 不保证最优，但几代就能给出一个「够好」的解——和 OR-Tools 互补。</p>
+        <span class="rc-go">进入遗传算法实验 →</span>
+      </a>
+    </div>
+  </section>
+
+  <footer class="site-footer" id="siteFoot"></footer>
+</div>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","url":"https://rl.kernellens.dev/ortools/","name":"OR-Tools 实验","description":"Google OR-Tools 的三块实验：线性规划（单纯形法）、报童问题（随机需求下的最优订货量）、CP-SAT 配板（GA、穷举、分支定界对照）。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://rl.kernellens.dev/"}}
+</script>
+<script type="module" src="/assets/nav.js"></script>
+<script type="module" src="/assets/rl-core.js"></script>
+<script type="module" src="/assets/ort-lab.js"></script>
+</body>
+</html>

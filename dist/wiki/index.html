@@ -93,9 +93,9 @@ body.show-math .sym{display:inline}
   <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
-    <span class="kicker">知识库 · 18 个概念</span>
+    <span class="kicker">知识库 · 19 个概念</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
-    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 18 个最常卡人的概念逐个说清——12 个经典、4 个 2023 年以后的新词、2 个方法——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
+    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 19 个最常卡人的概念逐个说清——12 个经典、4 个 2023 年以后的新词、3 个方法——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
     <p style="font-size:13px;color:var(--text-3)">每条都先给一句话人话，公式放在需要时再展开。看不懂符号也不影响读。</p>
   </section>
 
@@ -118,7 +118,7 @@ body.show-math .sym{display:inline}
   </section>
 
   <section class="sec" id="map">
-    <div class="sec-h"><span class="sec-n">01</span><h2>十六个概念，按顺序读</h2></div>
+    <div class="sec-h"><span class="sec-n">01</span><h2>十九个概念，按顺序读</h2></div>
     <div class="entries" id="entries">
       <a class="entry" href="#s1"><span class="en">01</span><span class="et">状态、动作、奖励：问题的三件套<span class="sub">RL 的问题长什么样，和"有标准答案"的题有什么区别</span></span><span class="ed">实验 01</span></a>
       <a class="entry" href="#s2"><span class="en">02</span><span class="et">策略：它在选什么<span class="sub">"看到局面→选动作"的规则，也就是你要学的东西</span></span><span class="ed">实验 01</span></a>
@@ -280,6 +280,13 @@ body.show-math .sym{display:inline}
       <p><b>④ RL 当超启发式</b>：用 RL 学「哪个邻域操作更有效、下一步搜哪里」，指挥下面的局部搜索。</p>
       <p>一句话判断：<b>精确算法管「必须对」的硬约束，启发式/RL 管「越大越好」的软目标。</b></p>
       <p><a class="lablink" href="/logistics/#packlab">看实验 09：打开「局部搜索精修」看代际提升</a>　<a class="lablink" href="/trends/#hybrid">前沿页 · 混合算法</a></p>
+    </article>
+
+    <article class="node" id="s19">
+      <div class="nh"><span class="no">19</span><h3>OR-Tools：不「试」，而是「证明」</h3><span class="tag">方法</span></div>
+      <p>Google 的开源优化求解器（CP-SAT / Routing / LP）。它和 GA、RL 的关系不是替代，而是<b>分工</b>：GA/RL 给「够好的解」，OR-Tools 给「最优解 + 最优性证明」——上界剪枝（分支定界）是它的核心动作。</p>
+      <p>什么时候用它：约束能写清楚、规模不大（几万变量以内）、<b>要求最优</b>的排班/配载/路径；什么时候不用：变量太多、约束说不清、要快出近似解。</p>
+      <p><a class="lablink" href="/ortools/">去 OR-Tools 实验：线性规划 · 报童问题 · 配板 CP-SAT</a></p>
     </article>
   </section>
 
