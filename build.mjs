@@ -41,6 +41,7 @@ for (const p of PAGES) {
 }
 
 // copy assets (js)
+writeFileSync(resolve(DIST, 'assets', 'favicon.svg'), readFileSync(resolve(SRC, 'favicon.svg')));
 for (const f of ['sims.js', 'rl-core.js', 'rl-lab.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'nn-math.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-lab.js']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }

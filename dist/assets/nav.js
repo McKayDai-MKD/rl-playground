@@ -34,9 +34,14 @@
 .snav.stuck .snav-in{height:54px}
 .snav-brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.02em;font-size:15px;color:var(--text);text-decoration:none;flex:0 0 auto}
 .snav-brand:hover{color:var(--text);text-decoration:none}
-.snav-brand b{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;border-radius:8px;
-  background:linear-gradient(145deg,var(--acc),#ff7a52);color:#160b07;font-size:11px;font-weight:800;font-family:var(--mono);letter-spacing:0}
-.snav-brand i{color:var(--acc);font-style:normal}
+.snav-brand b{color:var(--text);font-weight:800;font-size:15.5px;letter-spacing:-.02em}
+.snav-brand .sn-t{color:var(--text-2);font-weight:600;font-size:15px;letter-spacing:-.01em}
+.snav-brand .smark{width:24px;height:24px;flex:0 0 auto}
+.snav-brand .smark path{fill:none!important;stroke:var(--acc);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.snav-brand .smark circle:first-of-type{fill:var(--acc)}
+.snav-brand .smark circle:last-of-type{fill:var(--acc-2)}
+.snav-brand:hover .smark{transform:translateY(-1px)}
+.snav-brand .smark{transition:transform .2s ease}
 .snav-link{font-size:13px;color:var(--text-2);text-decoration:none;padding:6px 8px;border-radius:8px;border:1px solid transparent;white-space:nowrap;transition:color .2s,border-color .2s,background .2s}
 .snav-link:hover{color:var(--text);text-decoration:none}
 .snav-link.on{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-dim)}
@@ -66,7 +71,6 @@
 @media(max-width:560px){
   .snav{margin:0 -20px;padding:0 20px}
   .snav-brand .sn-t{display:none}
-  .snav-brand i{display:none}
   .snav-brand{margin-right:4px}
 }
 .snav-mobile .sm-group{margin-bottom:14px}
@@ -79,8 +83,12 @@
 .sfoot{border-top:1px solid var(--line);padding:34px 0 46px;color:var(--text-3);font-size:13px}
 .sfoot-top{display:flex;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;align-items:flex-start}
 .sfoot .sf-brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.02em;font-size:14px;color:var(--text)}
-.sfoot .sf-brand b{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:7px;background:linear-gradient(145deg,var(--acc),#ff7a52);color:#160b07;font-size:10px;font-weight:800;font-family:var(--mono)}
-.sfoot .sf-brand i{color:var(--acc);font-style:normal}
+.sfoot .sf-brand b{color:var(--text);font-weight:800;font-size:14px}
+.sfoot .sf-brand .sn-t{color:var(--text-2);font-weight:600;font-size:13.5px}
+.sfoot .sf-brand .smark{width:22px;height:22px;flex:0 0 auto}
+.sfoot .sf-brand .smark path{fill:none!important;stroke:var(--acc);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.sfoot .sf-brand .smark circle:first-of-type{fill:var(--acc)}
+.sfoot .sf-brand .smark circle:last-of-type{fill:var(--acc-2)}
 .sfoot p{margin:8px 0 0;max-width:30em;font-size:12px;line-height:1.7;color:var(--text-3)}
 .sfoot-cols{display:flex;gap:36px;flex-wrap:wrap}
 .sfoot-cols .sf-col{}
@@ -109,7 +117,7 @@
     hdr.innerHTML = `
 <div class="snav" id="snavBar">
   <div class="snav-in">
-    <a class="snav-brand" href="/"><b>RL</b><span class="sn-t">Playground</span><i>·</i></a>
+    <a class="snav-brand" href="/"><svg class="smark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 21 L12.5 12.5 L17 17.5 L25 7.5"/><circle cx="25" cy="7.5" r="3.1"/><circle cx="7" cy="21" r="1.5"/></svg><span class="sn-w"><b>Lab</b><span class="sn-t">Play</span></span></a>
     <nav class="snav-routes" aria-label="实验路线" style="display:flex;gap:2px;margin-left:10px">${navLinks}</nav>
     <span class="snav-k">资料</span>
     <div class="snav-docs">${docLinks}</div>
@@ -173,7 +181,7 @@
     };
     const docs = DOCS.map((d) => ({ href: d.href, label: d.label, key: d.key })).concat(EXTRA);
     foot.innerHTML = `<div class="sfoot"><div class="sfoot-top">
-      <div><div class="sf-brand"><b>RL</b><span>Playground</span><i>·</i></div>
+      <div><div class="sf-brand"><svg class="smark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 21 L12.5 12.5 L17 17.5 L25 7.5"/><circle cx="25" cy="7.5" r="3.1"/><circle cx="7" cy="21" r="1.5"/></svg><span class="sn-w"><b>Lab</b><span class="sn-t">Play</span></span></div>
         <p>不收集数据、不写 cookie、不联网。拖超参、点几下，全部在浏览器里算。</p></div>
       <div class="sfoot-cols">
         ${col('实验路线', ROUTES)}
