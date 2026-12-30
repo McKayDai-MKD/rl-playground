@@ -62,9 +62,20 @@ function lastmodOf(file) {
     return d || today;
   } catch (e) { return today; }
 }
+// 内容页的「真实最后改动日」手工标注（git 一天里改多次时，全部同一天 → 爬虫会忽略 lastmod）
+const CONTENT_DATE = {
+  'rl.html': '2026-12-29', 'ga.html': '2026-12-29', 'nn.html': '2026-12-30',
+  'logistics.html': '2026-12-30', 'ortools.html': '2026-12-30', 'wiki.html': '2026-12-30',
+  'path.html': '2026-12-30', 'trends.html': '2026-12-29', 'about.html': '2026-12-30', 'index.html': '2026-12-30',
+};
+function lastmodFor(file) {
+  const fromGit = lastmodOf(file);
+  const c = CONTENT_DATE[file];
+  return c && c < fromGit ? c : fromGit;
+}
 writeFileSync(resolve(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.map((p) => `  <url><loc>${ORIGIN}${p.url}</loc><lastmod>${lastmodOf(p.file)}</lastmod><changefreq>monthly</changefreq><priority>${p.url === '/' ? '1.0' : '0.8'}</priority></url>`).join('\n')}
+${PAGES.map((p) => `  <url><loc>${ORIGIN}${p.url}</loc><lastmod>${lastmodFor(p.file)}</lastmod><changefreq>monthly</changefreq><priority>${p.url === '/' ? '1.0' : '0.8'}</priority></url>`).join('\n')}
 </urlset>
 `);
 
