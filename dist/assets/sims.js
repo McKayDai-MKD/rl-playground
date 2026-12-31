@@ -1363,6 +1363,9 @@ export const EV_TEACH = {
   ],
   baseKwhPerKm: 0.45,               // 教学参数：空载匀速每公里耗电 kWh
   fullKm: 100,                      // 满电续航（教学）——这一段路电是不够的，得充电
+  // ★ SOH 联动（横切）：健康度低于阈值 → 可用电量/续航线性打折（老电池更不经用）
+  lowSohThreshold: 85,
+  lowSohRangeFactor: 0.75,          // 85% 以下：85% 时 100%，65% 时 75%
   loadFactor: 0.25,                 // 满载多耗 25%
   tempFactor: 0.12,                 // 环境温度影响（原「开温控」的常数项，保留兼容）
   fastFactor: 1.28,                 // 快跑多耗 28%
@@ -1429,37 +1432,57 @@ export function makeEV(overrides) {
   // 简化：初始厢温 = 窗口中点（若预冷则贴近下限）；随关门 / 开门变化：
   //   关门时靠制冷「压」在窗口内；开门时上升 dT_open；ΔT 越大开门热冲击越猛。
   // 这段给「断链硬约束」用：药品必须全程在窗口内，越界直接判不可行（阶跃损失，非平滑惩罚）。
-  function startTemp() {
+  function startTemp(preOverride) {
     const cd = cargoDef();
     if (!cd.window) return null;
     const [lo, hi] = cd.window;
-    return cfg.preCool ? lo + 1 : (lo + hi) / 2;
+    const pc = (preOverride != null) ? !!preOverride : cfg.preCool;
+    return pc ? lo + 1 : (lo + hi) / 2;
   }
   // 一段路后的厢温（℃）与是否越界
   // 简化模型：厢温在窗口内被冷机「拉」住；漂移与环境温度无关（教学），
   // 只有「开门」或「长时间停驻（非行驶）」才会把厢温顶出窗口。
-  function tempAfter(segIdx, cur, doorsOpen) {
+  function tempAfter(segIdx, cur, doorsOpen, preOverride) {
     const cd = cargoDef();
     if (!cd.window) return { t: null, ok: true };
-    let t = cur == null ? startTemp() : cur;
+    let t = cur == null ? startTemp(preOverride) : cur;
     // 关门时冷机把它稳在窗口中点附近（小幅回归，不漂）
     const mid = (cd.window[0] + cd.window[1]) / 2;
     t = t + (mid - t) * 0.2;              // 向中点回归 20%（冷机在压）
     // 开门热冲击：每次开门抬一点；预冷后（蓄冷）冲击小 40%
-    if (doorsOpen > 0) t = t + 0.8 * doorsOpen * (cfg.preCool ? 0.6 : 1);
+    const pc = (preOverride != null) ? !!preOverride : cfg.preCool;
+    if (doorsOpen > 0) t = t + 0.8 * doorsOpen * (pc ? 0.6 : 1);
     const ok = t >= cd.window[0] && t <= cd.window[1];
     return { t, ok };
   }
 
   // 可行性 + 成本：给一条「每段动作」序列，算出总成本（迟到 + 电量 + 时间 + 电费）
   //   冷链下：电耗包含 P_reefer × 时间（时间积分项），并与温度窗口硬约束直接挂钩。
-  function evaluate(acts, load, temp, cargoOpt, doorsOpt, preCoolOpt) {
-    const prevCargo = cfg.cargo, prevDoors = cfg.doorOpen, prevPre = cfg.preCool;
+  // ★ SOH 联动（可选）：opts = { fleetSoh } —— 车的电池健康度（%）。
+  //   SOH < lowSohThreshold（85%）→ 可用电量打折（线性：85% 时 100%，65% 时 75%），
+  //   等效于「满电可跑里程 fullKm 变小」：原来 100% 可跑 fullKm，现在只剩 fullKm × sohF。
+  //   → 同一套动作下更容易抛锚，最优动作会变（被迫更早充电 / 少快跑）。
+  //   不传 opts 时与原行为完全一致（向后兼容）。
+  function evaluate(acts, load, temp, cargoOpt, doorsOpt, preCoolOpt, opts) {
+    const prevCargo = cfg.cargo, prevDoors = cfg.doorOpen, prevPre = cfg.preCool, prevFull = cfg.fullKm;
+    const prevPreRaw = cfg.preCool;
     if (cargoOpt) cfg.cargo = cargoOpt;
     if (doorsOpt != null) cfg.doorOpen = doorsOpt;
     if (preCoolOpt != null) cfg.preCool = !!preCoolOpt;
+    // ★ 逐段开关（画布内）：doorSeq[k] = 第 k 段开门次数；preCoolSeq[k] = 第 k 段是否预冷（在该段开始时一次性耗电）
+    const doorSeq = (opts && opts.doorSeq) || null;
+    const preCoolSeq = (opts && opts.preCoolSeq) || null;
+    // 逐段开启后，用数组覆盖全局的 doorOpen / preCool（让 pReeferKw / tempAfter 都按「这一段」算）
+    if (doorSeq) cfg.doorOpen = 0;          // 逐段：默认每段 0 次，由 doorsNow 覆盖
+    if (preCoolSeq) cfg.preCool = false;     // 逐段：默认不预冷，由 preSeg 覆盖
+    if (opts && opts.fleetSoh != null) {
+      const soh = opts.fleetSoh;
+      const sohF = (soh < cfg.lowSohThreshold) ? (cfg.lowSohRangeFactor + (1 - cfg.lowSohRangeFactor) * Math.max(0, Math.min(1, (soh - 65) / (cfg.lowSohThreshold - 65)))) : 1;
+      // 老电池跑同样 100 km 要多耗电（可用能量少 → 每公里折成更多 % SOC）
+      cfg.fullKm = prevFull * sohF;
+    }
     let socPct = 100, t = 0, late = 0, kwh = 0, minSoc = 100, feasi = true, chargeUsed = 0;
-    if (cfg.preCool) { kwh += 0.6; socPct -= 0.6 / cfg.fullKm * 100; }   // 谷电预冷一次性耗电（教学）
+    // 注：谷电预冷的一次性耗电（0.6 kWh）在循环里「第一段开始时」记一次（全局与逐段同一口径）
     let tempState = startTemp(), tempOk = true, tempViol = [];
     const socTrace = [100];
     for (let seg = 0; seg < nSeg; seg++) {
@@ -1477,7 +1500,15 @@ export function makeEV(overrides) {
       const driveMinNow = driveMin(seg, fast);
       const tSeg = driveMinNow + ((a === 'slowChg' || a === 'fastChg') ? (a === 'slowChg' ? cfg.slowChgMin : cfg.fastChgMin) : 0);
       // 冷链：这一段「时间」里制冷持续耗电（时间积分项）
-      const doorsNow = cfg.doorOpen || 0;
+      // ★ 逐段开关（画布内）：doorSeq 覆盖「这一段开几次门」；preCoolSeq 在该段开始时一次性预冷
+      let doorsNow = cfg.doorOpen || 0;
+      if (doorSeq) doorsNow = doorSeq[seg] || 0;
+      let preSeg = preCoolSeq ? !!preCoolSeq[seg] : prevPreRaw;   // 这一段：逐段数组 or 全局
+      // 预冷蓄冷状态是「累积」的：预冷过（第 0 段）→ 之后各段仍在蓄冷，直到没预冷；只要本段或此前预冷过就作数
+      const preState = preCoolSeq ? preSeg : prevPreRaw;
+      if (preSeg && seg === 0) { kwh += 0.6; socPct -= 0.6 / cfg.fullKm * 100; }   // 预冷：一次性耗电记在第一段
+      const preBeforeSeg = cfg.preCool;
+      cfg.preCool = preState;                          // 这一段：让 pReeferKw / startTemp / tempAfter 读到「这一段」的预冷状态
       const reeferAdd = pReeferKw() * (tSeg / 60) + (doorsNow > 0 ? doorsNow * cfg.reeferDoorKwh : 0);
       socPct -= usePct(seg, fast, load, temp);
       kwh += kwhOf(seg, fast, load, temp) + reeferAdd;
@@ -1486,9 +1517,10 @@ export function makeEV(overrides) {
       t += driveMinNow;
       if (t > segs[seg + 1].limit) late += (t - segs[seg + 1].limit);
       // 温度硬约束：越界（药品直接不可行；生鲜/冷冻也越界）
-      const tt = tempAfter(seg, tempState, doorsNow);
+      const tt = tempAfter(seg, tempState, doorsNow, preState);
       if (!tt.ok) { tempOk = false; tempViol.push(seg); }
       tempState = tt.t;
+      cfg.preCool = preBeforeSeg;                     // 还原，别让下一段读到错的
       socTrace.push(Math.max(0, socPct));
     }
     const lateCost = late * cfg.latePenalty;
@@ -1499,20 +1531,20 @@ export function makeEV(overrides) {
     const feasible = feasi && late === 0 && !(chainBreach && cargoDef().window);
     const out = { cost, late, lateCost, tripCost, kwh, t, socPct, minSoc, feasible, acts, socTrace, chargeUsed,
       tempState, tempOk, tempViol, chainBreach, doors: cfg.doorOpen || 0, cargo: cfg.cargo };
-    cfg.cargo = prevCargo; cfg.doorOpen = prevDoors; cfg.preCool = prevPre;
+    cfg.cargo = prevCargo; cfg.doorOpen = prevDoors; cfg.preCool = prevPre; cfg.fullKm = prevFull;
     return out;
   }
 
   // 真答案：枚举 4^nSeg 条动作序列 → 取成本最小的（规模小，直接穷举，不依赖任何库）
   const ALLA = ['slow', 'fast', 'slowChg', 'fastChg'];
-  function bruteForce(load, temp, cargoOpt, doorsOpt, preCoolOpt) {
+  function bruteForce(load, temp, cargoOpt, doorsOpt, preCoolOpt, opts) {
     let best = null;
     const acts = new Array(nSeg);
     const total = Math.pow(ALLA.length, nSeg);
     for (let i = 0; i < total; i++) {
       let x = i;
       for (let k = 0; k < nSeg; k++) { acts[k] = ALLA[x % ALLA.length]; x = Math.floor(x / ALLA.length); }
-      const r = evaluate(acts.slice(), load, temp, cargoOpt, doorsOpt, preCoolOpt);
+      const r = evaluate(acts.slice(), load, temp, cargoOpt, doorsOpt, preCoolOpt, opts);
       if (r.feasible && (!best || r.cost < best.cost)) best = r;
     }
     return best;
@@ -1756,6 +1788,9 @@ export const EV_VRP = {
   chargeAdd: 0.8,               // 到站充一次，电量补满 80%
   chargePenalty: 12,            // 充电罚（时间成本，元）—— 只作成本
   speedCostPerKm: 1,            // 每公里成本
+  // ★ SOH 联动（横切）：健康度低于阈值 → 有效续航打折（老电池满电跑不到标称）
+  lowSohThreshold: 85,
+  lowSohRangeFactor: 0.75,      // 85% 以下：满电可跑里程 ×0.75（教学简化）
 };
 
 export function makeEvVrp(overrides) {
@@ -1770,9 +1805,19 @@ export function makeEvVrp(overrides) {
   // 给一条「客户顺序 + 是否回充电站」的路线，算 总成本/是否可行
   // route = [1..6 的排列]；useStation = 是否在电量不足时绕去充电站
   // 客户时间窗（release = 最早可服务分钟）；冷链下「先到要等」→ 里程最短 ≠ 时间最短
-  function evaluate(order, useStation) {
+  // ★ SOH 联动（可选）：opts = { fleetSoh } —— 车队的电池健康度（%）。
+  //   SOH < lowSohThreshold（85%）→ 有效续航线性打折：0.75 + 0.25×(SOH−65)/(85−65)。
+  //   85% 时 100%，65% 时 75%；SOH 越低越吃紧（老电池满电跑不到标称里程）。
+  //   ① 续航打折 ② 充电间隔变短 ③ 「最便宜的那条路」会换 → 里程目标/时间目标的最优解都跟着动。
+  //   不传 opts 时与原行为完全一致（向后兼容）。
+  //   （口径：教学简化；真实 SOH 对续航的影响还取决于温度、放电倍率、可用 SOC 窗口，这里只取「线性打折」一项。）
+  function evaluate(order, useStation, opts) {
+    const o = opts || {};
+    const soh = (o.fleetSoh != null) ? o.fleetSoh : 100;
+    const sohF = (soh < cfg.lowSohThreshold) ? (cfg.lowSohRangeFactor + (1 - cfg.lowSohRangeFactor) * Math.max(0, Math.min(1, (soh - 65) / (cfg.lowSohThreshold - 65)))) : 1;
+    const effRange = cfg.range * sohF;      // 本次「满电能跑多少 km」
     let x = cfg.depot.x, y = cfg.depot.y;
-    let remain = cfg.range, total = 0, charged = 0, feasible = true, chargeAt = -1;
+    let remain = effRange, total = 0, charged = 0, feasible = true, chargeAt = -1, nCharge = 0;
     let tMin = 0;                         // 累计时间（分钟）
     for (let k = 0; k < n; k++) {
       const c = cfg.customers[order[k] - 1];
@@ -1780,14 +1825,14 @@ export function makeEvVrp(overrides) {
       // 若电量不够到下一个客户，而 useStation：先绕去充电站
       if (d > remain && useStation) {
         const ds = Math.hypot(station.x - x, station.y - y) + Math.hypot(c.x - station.x, c.y - station.y);
-        total += ds; x = c.x; y = c.y; remain = cfg.range * cfg.chargeAdd; charged = 1; chargeAt = k;
+        total += ds; x = c.x; y = c.y; remain = effRange * cfg.chargeAdd; charged = 1; chargeAt = k; nCharge++;
         tMin += ds / cfg.vKmh * 60 + cfg.chargeTimeMin;
         // 到客户后若早于窗口 → 等
         if (c.release != null && tMin < c.release) tMin = c.release;
         tMin += cfg.serviceMin;
         continue;
       }
-      if (d > remain) { feasible = false; return { total: total + d + cfg.chargePenalty, km: total + d, timeMin: Math.round(tMin + d / cfg.vKmh * 60), feasible, charged, chargeAt, x: c.x, y: c.y }; }
+      if (d > remain) { feasible = false; return { total: total + d + cfg.chargePenalty, km: total + d, timeMin: Math.round(tMin + d / cfg.vKmh * 60), feasible, charged, chargeAt, nCharge, effRange, x: c.x, y: c.y }; }
       total += d; remain -= d; x = c.x; y = c.y;
       tMin += d / cfg.vKmh * 60;
       if (c.release != null && tMin < c.release) tMin = c.release;   // 等窗口开
@@ -1795,24 +1840,25 @@ export function makeEvVrp(overrides) {
     }
     // 回仓库
     const back = Math.hypot(cfg.depot.x - x, cfg.depot.y - y);
-    if (back > remain && useStation) { total += Math.hypot(station.x - x, station.y - y) + Math.hypot(cfg.depot.x - station.x, cfg.depot.y - station.y); charged = 1; tMin += cfg.chargeTimeMin; }
+    if (back > remain && useStation) { total += Math.hypot(station.x - x, station.y - y) + Math.hypot(cfg.depot.x - station.x, cfg.depot.y - station.y); charged = 1; nCharge++; tMin += cfg.chargeTimeMin; }
     else if (back > remain) { feasible = false; }
     total += back;
     tMin += back / cfg.vKmh * 60;
     return { total: total * cfg.speedCostPerKm + charged * cfg.chargePenalty, km: total,
       timeMin: Math.round(tMin),
-      feasible, charged, chargeAt };
+      feasible, charged, chargeAt, nCharge, effRange };
   }
 
   // 穷举 6! = 720 条顺序 × 2 种是否用充电站
-  function bruteForce() {
+  // opts = { fleetSoh }（可选，SOH 联动；不传 = 原行为）
+  function bruteForce(opts) {
     const idx = [1, 2, 3, 4, 5, 6];
     let best = null, bestAny = null;
     const perm = idx.slice();
     const permute = (k) => {
       if (k === n) {
         for (const useSt of [false, true]) {
-          const r = evaluate(perm, useSt);
+          const r = evaluate(perm, useSt, opts);
           const rec = { order: perm.slice(), useStation: useSt, ...r };
           if (r.feasible && (!best || r.total < best.total)) best = rec;
           if (!bestAny || r.total < bestAny.total) bestAny = rec;
@@ -1826,13 +1872,13 @@ export function makeEvVrp(overrides) {
   }
 
   // 对照目标：按「在途时间」最优（同一套穷举，只是目标函数换成 timeMin）
-  function bruteForceByTime() {
+  function bruteForceByTime(opts) {
     const idx = [1, 2, 3, 4, 5, 6];
     let best = null; const perm = idx.slice();
     const rec = (k) => {
       if (k === n) {
         for (const useSt of [false, true]) {
-          const r = evaluate(perm, useSt);
+          const r = evaluate(perm, useSt, opts);
           if (r.feasible && (!best || r.timeMin < best.timeMin)) best = { order: perm.slice(), useStation: useSt, ...r };
         }
         return;

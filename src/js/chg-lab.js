@@ -6,6 +6,8 @@ import { $, COL } from './rl-core.js';
    同一时刻一个桩只服务一辆车（硬约束）。
    穷举 = 真答案（6400 种排法，1320 种合法）；GA = 够好解对照（带惩罚）。
    画布：2 个桩 × 5 个时段的时间轴色块；点色块循环安排。
+   ★ 画布内开关（扰动预演）：点「桩 A」名字 → 这个桩被占 / 恢复；
+     被占时 = 只剩 1 个桩、桩 A 时段 0 不可用（扰动层 B 的「桩被占」在画布内直接试）。
    ========================================================================= */
 
 const CHG = (() => {
@@ -18,6 +20,8 @@ const CHG = (() => {
   let steps = [];
   let best = null, ga = null;
   let busy = false;
+  let blocked = [];               // 被占的格子（"桩,时段"，如 "0,0"）
+  let occupiedSlot0 = false;      // 画布开关：桩 A 时段 0 被占（扰动预演）
 
   const COLORS = [COL.acc, COL.blue, COL.ok, COL.warn, '#a78bfa'];
   const SHORT = chg.cfg.trucks.map((t) => t.id.replace('T', '') + '车');
@@ -31,6 +35,23 @@ const CHG = (() => {
   }
 
   /* ---------------- 画布 ---------------- */
+  // 被占格子的统一判断：可点击的「桩-时段」格（4 车 × 2 桩 × 5 时段里，被占后不能再停车）
+  function isBlocked(c, s) { return blocked.includes(c + ',' + s); }
+  // 某辆车当前的要排的格子是否碰到被占格
+  function hitsBlocked(planArr) {
+    for (let i = 0; i < chg.nT; i++) {
+      const p = planArr[i], need = chg.cfg.trucks[i].need;
+      for (let k = 0; k < need; k++) if (isBlocked(p.c, p.start + k)) return true;
+    }
+    return false;
+  }
+  // 给排法打分（以 chg.evaluate 为底；被占 = 极罚，方便穷举筛）
+  function scorePlan(planArr) {
+    const r = chg.evaluate(planArr);
+    if (blocked.length && hitsBlocked(planArr)) return { ...r, feasible: false, blocked: true, totalCost: r.totalCost + 9999 };
+    return r;
+  }
+
   function drawBoard() {
     const [w, h] = sizeCanvas(board);
     ctx.clearRect(0, 0, w, h);
@@ -38,7 +59,7 @@ const CHG = (() => {
 
     const cur = viewing != null ? steps[viewing] : null;
     const p = cur ? cur.plan : plan;
-    const r = chg.evaluate(p);
+    const r = scorePlan(p);
 
     const padX = 40, topY = 46;
     const leftLab = 34, colW = (w - padX * 2) / chg.nS;
@@ -62,23 +83,36 @@ const CHG = (() => {
       const y = topY + c * rowH;
       ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(chg.cfg.chargers[c], 6, y + rowH / 2);
+      // 桩名字旁提示：点它 → 桩被占（扰动预演）
+      if (c === 0) {
+        ctx.fillStyle = blocked.length ? COL.acc : COL.text3; ctx.font = '8.5px ui-monospace,Menlo,monospace';
+        ctx.textAlign = 'left'; ctx.fillText(blocked.length ? '（已占）' : '（点＝被占）', 6, y + rowH / 2 + 13);
+      }
       // 格子
       for (let s = 0; s < chg.nS; s++) {
         const x = padX + leftLab + s * colW;
         const tid = r.occ[c][s];
+        const blk = isBlocked(c, s);
         ctx.fillStyle = 'rgba(255,255,255,.03)';
         ctx.fillRect(x + 2, y + 4, colW - 4, rowH - 8);
         ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
         ctx.strokeRect(x + 2, y + 4, colW - 4, rowH - 8);
+        if (blk) {
+          // 被占：红框 + 斜杠
+          ctx.fillStyle = 'rgba(255,90,60,.14)'; ctx.fillRect(x + 2, y + 4, colW - 4, rowH - 8);
+          ctx.strokeStyle = COL.acc; ctx.lineWidth = 1.5; ctx.strokeRect(x + 2, y + 4, colW - 4, rowH - 8);
+          ctx.beginPath(); ctx.moveTo(x + 6, y + 8); ctx.lineTo(x + colW - 6, y + rowH - 8); ctx.stroke();
+        }
         if (tid !== null) {
           const col = COLORS[tid % COLORS.length];
-          ctx.fillStyle = col; ctx.globalAlpha = 0.85;
+          ctx.fillStyle = col; ctx.globalAlpha = blk ? 0.35 : 0.85;
           ctx.beginPath(); ctx.roundRect(x + 4, y + 6, colW - 8, rowH - 12, 6); ctx.fill();
           ctx.globalAlpha = 1;
           ctx.fillStyle = '#0a0b0e'; ctx.font = '700 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(SHORT[tid], x + colW / 2, y + rowH / 2);
-        } else {
-          // 冲突标记：如果此时段有车但没排上？不做
+        } else if (blk) {
+          ctx.fillStyle = COL.acc; ctx.font = '700 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('占', x + colW / 2, y + rowH / 2);
         }
       }
     }
@@ -106,14 +140,19 @@ const CHG = (() => {
   /* ---------------- 读数 ---------------- */
   function refresh() {
     const cur = viewing != null ? steps[viewing] : null;
-    const r = cur ? chg.evaluate(cur.plan) : chg.evaluate(plan);
-    $('chgCost').textContent = Math.round(r.totalCost) + ' 元';
+    const r = cur ? scorePlan(cur.plan) : scorePlan(plan);
+    const showCost = r.blocked ? r.totalCost - 9999 : r.totalCost;
+    $('chgCost').textContent = Math.round(showCost) + ' 元';
     $('chgElec').textContent = Math.round(r.elec) + ' 元';
     $('chgLate').textContent = r.late + ' 元';
     const st = $('chgState');
     if (st) {
-      st.textContent = r.feasible ? '✓ 可行' : `✗ 冲突 ${r.conflict} 处 · 越界 ${r.outOfRange}`;
+      st.textContent = r.blocked ? `✗ 占用冲突（桩 A 时段 0 被占）` : (r.feasible ? '✓ 可行' : `✗ 冲突 ${r.conflict} 处 · 越界 ${r.outOfRange}`);
       st.style.color = r.feasible ? 'var(--ok)' : 'var(--acc)';
+    }
+    if ($('chgOcc')) {
+      $('chgOcc').textContent = blocked.length ? '桩 A 时段 0 被占（扰动预演）' : '正常（点画布「桩 A」可预演桩被占）';
+      $('chgOcc').style.color = blocked.length ? 'var(--acc)' : 'var(--txt-3, var(--text-3))';
     }
     const cmp = $('chgCompare');
     if (cmp) {
@@ -125,7 +164,8 @@ const CHG = (() => {
       } else cmp.innerHTML = '';
     }
     $('chgWhat').innerHTML = `<b>${cur ? '回看第 ' + (cur.i + 1) + ' 套方案' : '当前排班'}</b>：总费用 <b>${Math.round(r.totalCost)}</b> 元（电费 ${Math.round(r.elec)} + 迟到罚 ${Math.round(r.late)}）` +
-      (r.feasible ? '。' : `<span style="color:var(--acc)"> —— 桩冲突 ${r.conflict} 处，同一时刻一个桩只能一辆车。</span>`) +
+      (r.blocked ? `<span style="color:var(--acc)"> —— 桩 A 时段 0 被占了，这个排班不合法：点「穷举最优」看重排后的结果。</span>`
+        : r.feasible ? '。' : `<span style="color:var(--acc)"> —— 桩冲突 ${r.conflict} 处，同一时刻一个桩只能一辆车。</span>`) +
       (r.lowSoh ? `　<span style="color:var(--warn)">其中 ${r.lowSoh} 个时段是低健康车限功率充电（SOH<85% 只充 8 折）</span>` : '') +
       `<br><span class="mini">「穷举最优」把 6400 种排法搜一遍；「用 GA 找」是同一题的另一条路（带惩罚项，可能不合法）——硬约束（桩冲突）靠穷举保证，不靠罚分碰运气。<br>健康度联动：SOH 低于 85% 的车（这里是 3 号车 72%）只充 8 折电量 → 电费按实充算，所以最优方案会把它往便宜的时段排。</span>`;
     drawBoard();
@@ -140,12 +180,19 @@ const CHG = (() => {
     }).join('');
   }
 
-  /* ---------------- 点色块：改这辆车的桩/时段 ---------------- */
+  /* ---------------- 点色块：改这辆车的桩/时段；点「桩 A」名字：开关占用 ---------------- */
   function onCanvasClick(e) {
     const rect = board.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     const w = rect.width, h = rect.height;
     const padX = 40, topY = 46, leftLab = 34, colW = (w - padX * 2) / chg.nS, rowH = (h - topY - 46) / chg.nC;
+    // 点桩 A 的名字（左侧标签区）→ 切换「桩 A 时段 0 被占」
+    if (x < padX + leftLab && y > topY && y < topY + rowH) {
+      occupiedSlot0 = !occupiedSlot0;
+      blocked = occupiedSlot0 ? ['0,0'] : [];
+      viewing = null; best = null;
+      refresh(); return;
+    }
     const c = Math.floor((y - topY) / rowH);
     const s = Math.floor((x - padX - leftLab) / colW);
     if (c < 0 || c >= chg.nC || s < 0 || s >= chg.nS) return;
@@ -169,18 +216,34 @@ const CHG = (() => {
   /* ---------------- 按钮 ---------------- */
   function runBrute() {
     if (busy) return; busy = true;
-    best = chg.bruteForce().best;
-    if (best) { plan = best.plan.map((p) => ({ c: p.c, start: p.start })); viewing = null; steps.push({ plan: plan.map((p) => ({ ...p })), res: chg.evaluate(plan), i: steps.length }); }
+    // 穷举全部排法；「桩 A 时段 0 被占」时把碰到被占格的合法排法筛掉（硬约束，不靠罚分）
+    const b = chg.bruteForce();
+    let bestR = b.best;
+    if (blocked.length) {
+      // 重扫全空间，只保留「不碰被占格」的合法排法
+      const nt = chg.nT, nc = chg.nC, ns = chg.nS;
+      const options = [];
+      for (let i = 0; i < nt; i++) { const need = chg.cfg.trucks[i].need, opts = []; for (let c = 0; c < nc; c++) for (let s = 0; s <= ns - need; s++) opts.push({ c, start: s }); options.push(opts); }
+      bestR = null; const planArr = new Array(nt);
+      const rec = (i) => {
+        if (i === nt) { const pl = planArr.map((o) => ({ ...o })); const r = scorePlan(pl); if (r.feasible && (!bestR || r.totalCost < bestR.totalCost)) bestR = { ...r, plan: pl }; return; }
+        for (const o of options[i]) { planArr[i] = o; rec(i + 1); }
+      };
+      rec(0);
+    }
+    best = bestR;
+    if (best) { plan = best.plan.map((p) => ({ c: p.c, start: p.start })); viewing = null; steps.push({ plan: plan.map((p) => ({ ...p })), res: scorePlan(plan), i: steps.length }); }
     refresh(); busy = false;
   }
   function runGA() {
     if (busy) return; busy = true;
     ga = chg.gaRun(1200, 7);
-    if (ga.res.feasible) { plan = ga.plan.map((p) => ({ c: p.c, start: p.start })); viewing = null; steps.push({ plan: plan.map((p) => ({ ...p })), res: chg.evaluate(plan), i: steps.length }); }
+    if (ga.res.feasible && !(blocked.length && hitsBlocked(ga.plan))) { plan = ga.plan.map((p) => ({ c: p.c, start: p.start })); viewing = null; steps.push({ plan: plan.map((p) => ({ ...p })), res: scorePlan(plan), i: steps.length }); }
     refresh(); busy = false;
   }
   function resetAll() {
     plan = chg.cfg.trucks.map((t, i) => ({ c: i % chg.nC, start: 0 })); viewing = null; steps = []; best = null; ga = null;
+    occupiedSlot0 = false; blocked = [];
     refresh();
   }
 
@@ -193,6 +256,8 @@ const CHG = (() => {
     const b = e.target.closest('[data-step]'); if (!b) return;
     const i = +b.dataset.step; viewing = viewing === i ? null : i; refresh();
   });
+  const occBtn = $('chgOccBtn');
+  if (occBtn) occBtn.addEventListener('click', () => { occupiedSlot0 = !occupiedSlot0; blocked = occupiedSlot0 ? ['0,0'] : []; viewing = null; best = null; refresh(); });
 
   refresh();
   return { chg, refresh };

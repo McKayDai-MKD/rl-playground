@@ -17,6 +17,9 @@ const VRP = (() => {
   let steps = [];
   let busy = false;
   let hoverIdx = -1;
+  let soh = 100;               // 电池健康度（%）：SOH<85 → 有效续航线性打折（SOH 联动）
+  const sohF = () => (soh < 85 ? 0.75 + 0.25 * Math.max(0, Math.min(1, (soh - 65) / 20)) : 1);
+  const effRange = () => vrp.cfg.range * sohF();
 
   /* ---------- 地图坐标归一到画布 ---------- */
   function bbox() {
@@ -94,7 +97,7 @@ const VRP = (() => {
 
     // 底部：电量条（示意本次旅途满电可跑 range，充电后补齐）
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`满电续航 ${vrp.cfg.range} km　充电站只此一个`, pad, h - 8);
+    ctx.fillText(`满电续航 ${Math.round(effRange() * 10) / 10} km${soh < 85 ? `（SOH ${soh}% 打折）` : ''}　充电站只此一个`, pad, h - 8);
     ctx.textAlign = 'right';
     ctx.fillText(route ? `总成本 ${Math.round(route.total)}` : '点「穷举最优」看真答案', w - pad, h - 8);
   }
@@ -114,8 +117,14 @@ const VRP = (() => {
       $('vrpCost').textContent = '—'; $('vrpOrder').textContent = '—'; $('vrpCharge').textContent = '—';
     }
     const cmp = $('vrpCompare');
-    const bt = vrp.bruteForceByTime ? vrp.bruteForceByTime() : null;
+    const bt = vrp.bruteForceByTime ? vrp.bruteForceByTime({ fleetSoh: soh }) : null;
     const bd = best;
+    if ($('vrpSohO')) $('vrpSohO').textContent = soh + '%';
+    if ($('vrpSohNote')) {
+      $('vrpSohNote').innerHTML = soh < 85
+        ? `SOH <b>${soh}%</b>：有效续航从 ${vrp.cfg.range} km 折成 <b>${Math.round(effRange() * 10) / 10} km</b>——老电池满电跑不到标称里程，「最便宜的那条路」会换。`
+        : `SOH 低于 85% → 有效续航线性打折（85% 时 100%，65% 时 75%）。当前 ${soh}%，续航 ${vrp.cfg.range} km。`;
+    }
     if (bt && bd) {
       const same = bd && bt && bd.order.join() === bt.order.join();
       $('vrpTimeNote').innerHTML = same
@@ -149,7 +158,7 @@ const VRP = (() => {
   /* ---------------- 按钮 ---------------- */
   function runBrute() {
     if (busy) return; busy = true;
-    const b = vrp.bruteForce();
+    const b = vrp.bruteForce({ fleetSoh: soh });
     best = b.best;
     if (best) { steps = [{ ...best, label: '穷举 ', i: 0 }]; viewing = null; }
     refresh(); busy = false;
@@ -157,13 +166,14 @@ const VRP = (() => {
   function runGreedy() {
     if (busy) return; busy = true;
     const order = vrp.nearestGreedy();
-    const r = vrp.evaluate(order, true);
+    const r = vrp.evaluate(order, true, { fleetSoh: soh });
     greedy = { order, ...r };
     steps.push({ order, ...r, label: '贪心 ', i: steps.length });
     viewing = null; refresh(); busy = false;
   }
   function resetAll() {
-    best = null; greedy = null; viewing = null; steps = [];
+    best = null; greedy = null; viewing = null; steps = []; soh = 100;
+    if ($('vrpSoh')) $('vrpSoh').value = '100';
     refresh();
   }
 
@@ -171,6 +181,8 @@ const VRP = (() => {
   bind('vrpBrute', runBrute);
   bind('vrpGreedy', runGreedy);
   bind('vrpReset', resetAll);
+  const sohSl = $('vrpSoh');
+  if (sohSl) sohSl.addEventListener('input', (e) => { soh = +e.target.value; best = null; greedy = null; viewing = null; refresh(); });
   const list = $('vrpSteps');
   if (list) list.addEventListener('click', (e) => {
     const b = e.target.closest('[data-step]'); if (!b) return;

@@ -42,11 +42,11 @@ for (const p of PAGES) {
 
 // copy assets (js)
 writeFileSync(resolve(DIST, 'assets', 'favicon.svg'), readFileSync(resolve(SRC, 'favicon.svg')));
-for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png', 'og-fleet.png']) {
+for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png', 'og-fleet.png', 'og-27.png', 'og-28.png', 'og-29.png', 'og-30.png']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'img', f)));
 }
 writeFileSync(resolve(DIST, 'site.webmanifest'), readFileSync(resolve(SRC, 'site.webmanifest')));
-for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'evan-lab.js', 'chg-lab.js', 'evvrp-lab.js', 'phm-lab.js', 'disturb-lab.js', 'nn-math.js', 'nn-e2e.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-model.js', 'ort-lab.js']) {
+for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'evan-lab.js', 'chg-lab.js', 'evvrp-lab.js', 'phm-lab.js', 'disturb-lab.js', 'batt-lab.js', 'nn-math.js', 'nn-e2e.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-model.js', 'ort-lab.js']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }
 

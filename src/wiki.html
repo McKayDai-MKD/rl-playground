@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>知识库 · 强化学习实验台</title>
-<meta name="description" content="21 条核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF、混合算法、OR-Tools 最优性证明。每个概念都配一个能直接玩的实验。">
+<meta name="description" content="22 条核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF、混合算法、OR-Tools 最优性证明。每个概念都配一个能直接玩的实验。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="知识库 · 强化学习实验台">
-<meta property="og:description" content="21 条核心概念说成人话，每个都配一个能直接玩的实验。">
+<meta property="og:description" content="22 条核心概念说成人话，每个都配一个能直接玩的实验。">
 <meta property="og:site_name" content="强化学习实验台">
 <meta property="og:image" content="https://labplay.dev/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -103,9 +103,9 @@ body.show-math .sym{display:inline}
   <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
-    <span class="kicker">知识库 · 21 条</span>
+    <span class="kicker">知识库 · 22 条</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
-    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 21 条说清——12 个经典、4 个 2023 年以后的新词、3 个方法、2 条补充（边界与未做 / 电动化车队四问）——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
+    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 22 条说清——12 个经典、4 个 2023 年以后的新词、3 个方法、3 条补充（边界与未做 / 电动化车队四问 / 冷链四问）——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
     <p style="font-size:13px;color:var(--text-3)">每条都先给一句话人话，公式放在需要时再展开。看不懂符号也不影响读。</p>
   </section>
 
@@ -151,6 +151,7 @@ body.show-math .sym{display:inline}
       <a class="entry" href="#s19"><span class="en">19</span><span class="et">OR-Tools：不「试」，而是「证明」<span class="sub">GA/RL 给够好的解，OR-Tools 给最优解或证明没有更好的</span></span><span class="ed">方法</span></a>
       <a class="entry" href="#s20"><span class="en">20</span><span class="et">边界与未做：本站故意不做什么<span class="sub">零依赖、不上传、不求真实库——写清楚，免得误会</span></span><span class="ed">边界</span></a>
       <a class="entry" href="#s21"><span class="en">21</span><span class="et">电动化车队四问：电耗 / 充电 / 续航 / 健康<span class="sub">四个实验的「变量、目标、约束、成本」一张表看完</span></span><span class="ed">电动化</span></a>
+      <a class="entry" href="#s22"><span class="en">22</span><span class="et">冷链四问：一条冷藏路线先问哪四件事<span class="sub">时间积分、争电池、断链阶跃、冷量时移</span></span><span class="ed">冷链</span></a>
     </div>
   </section>
 
@@ -304,7 +305,7 @@ body.show-math .sym{display:inline}
   </section>
 
   <section class="sec" id="edge">
-    <div class="sec-h"><span class="sec-n">02b</span><h2>两条补充：边界 / 电动化四问</h2></div>
+    <div class="sec-h"><span class="sec-n">02b</span><h2>三条补充：边界 / 电动化四问 / 冷链四问</h2></div>
 
     <article class="node" id="s20">
       <div class="nh"><span class="no">20</span><h3>边界与未做：本站故意不做什么</h3><span class="tag">边界</span></div>
@@ -315,7 +316,7 @@ body.show-math .sym{display:inline}
         <p><b>③ 没有真实车队数据</b>：所有电耗、电价、SOH、时限都是<b>教学参数，显式标注「非真实标定」</b>。真实车队数据的量级与噪声，这里不假装能复现。</p>
         <p><b>④ 不给扰动单独训 RL agent</b>：扰动来了用<b>滚动时域重优化</b>——同一个求解器再解一次；真实控制系统就是这样，不是重新训练。</p>
         <p><b>⑤ 不做联邦学习 / GPU 训练 / 外部 API</b>：零依赖、纯本地、<code>connect-src 'none'</code>，页面不发任何网络请求。</p>
-        <p><b>⑥ 还没做的可选增强</b>（如实记录）：SOH 联动目前只进实验 28 的充电功率，还没串进 29 续航 / 27 电耗；实验 28 的「桩被占」是独立演示，还没内嵌成画布开关；只有物流页有电动化专属 og 卡，27–30 没分页面卡片。</p>
+        <p><b>⑥ 可选增强已经做完</b>（如实记录）：SOH 联动已串进 27 电耗 / 28 排班 / 29 续航；28 的「桩被占」已内嵌成画布开关（点「桩 A」名字或按钮「桩被占（预演）」）；27–30 各有一张 1200×630 分享卡；「多需求方争电池」在物流页 <a href="/logistics/#batt">电池预算分配</a>；冷链四问见第 22 条。</p>
       </div>
       <p class="mini" style="color:var(--text-3)">这几条会随开发进展更新——如果哪天做了，这里会改。</p>
       <p><a class="lablink" href="/logistics/#dstlab">看「扰动与协同层」：为什么扰动后是重解、不是重学</a></p>
@@ -331,6 +332,19 @@ body.show-math .sym{display:inline}
         <p><b>实验 30 · 电池健康与预警</b>：变量 = 预警阈值；目标 = 误报×110 + 漏报×1800 最小；约束 = 阈值高于报废线；成本 = 误报白检 + 漏报抛锚。真答案 = 扫一遍阈值找谷底（最优区间 69–71%）。</p>
       </div>
       <p><a class="lablink" href="/logistics/#evlab">实验 27 电耗</a>　·　<a class="lablink" href="/logistics/#chglab">实验 28 充电排班</a>　·　<a class="lablink" href="/logistics/#evvrplab">实验 29 带电量路线</a>　·　<a class="lablink" href="/logistics/#phmlab">实验 30 电池健康</a></p>
+    </article>
+
+    <article class="node" id="s22">
+      <div class="nh"><span class="no">22</span><h3>冷链四问：一条冷藏路线，先问哪四件事</h3><span class="tag">冷链</span></div>
+      <p>冷链不是「把货车换个颜色」，是电耗、时间、温度三条线绑在一起。看任何冷链路线问题，先按这四问过一遍：</p>
+      <div class="grid2">
+        <p><b>① 能量按什么算？</b>驱动 = 距离函数（<code>E_drive</code>），制冷 = 时间函数（<code>P_reefer × t</code>）。所以「里程最短」≠ 「成本最低」——堵车、排队、开门都在耗电却不产生里程。</p>
+        <p><b>② 谁在争同一块电池？</b>驱动、制冷、快充都从同一块电池拿电。快充补电的同时冷机仍在耗电——<a href="/logistics/#batt">电池预算分配</a>里可以拖滑块看三方怎么分。</p>
+        <p><b>③ 断链是什么损失？</b>温度越界不是「扣点分」，是不可逆的<b>阶跃损失</b>（药品整批拒收）——所以它是硬约束，不是惩罚项。</p>
+        <p><b>④ 冷量能不能时移？</b>谷电预冷：先把冷量买足（起始温压到窗口下沿），白天少开冷机。冷量也是「可以提前买」的库存。</p>
+      </div>
+      <p class="mini" style="color:var(--text-3)">另附：温度记录是审计约束（连续、可追溯），不是可选项。以上全是教学参数，非真实标定。</p>
+      <p><a class="lablink" href="/logistics/#evlab">实验 27 冷链版：选货类 + 开门次数 + 预冷</a>　·　<a class="lablink" href="/logistics/#batt">电池预算分配</a></p>
     </article>
   </section>
 
@@ -348,7 +362,7 @@ body.show-math .sym{display:inline}
   <footer class="site-footer" id="siteFoot"></footer>
 </div>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"EntryPoint","url":"https://labplay.dev/wiki/","name":"强化学习知识库","description":"21 条核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
+{"@context":"https://schema.org","@type":"EntryPoint","url":"https://labplay.dev/wiki/","name":"强化学习知识库","description":"22 条核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
 </script>
 <script>
 /* 数学符号开关：知识库有自己的 details.math，所以这里单独绑定（与 rl-core.js 同款逻辑） */

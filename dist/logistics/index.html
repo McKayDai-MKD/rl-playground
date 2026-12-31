@@ -351,6 +351,31 @@ a.card:hover .cgo{opacity:1}
 .flowbar-b i{font-size:13px;color:var(--text-3);font-style:normal}
 .flowbar-note{font-size:12px;color:var(--text-2);margin:10px 0 0;line-height:1.6}
 @media(max-width:560px){.flowbar-b i{display:none}}
+
+/* ===== 实验 27：逐段开关（画布外、侧栏里） ===== */
+details.segcfg{border:1px dashed var(--line);border-radius:8px;padding:7px 10px;margin-top:2px;background:var(--surface)}
+details.segcfg summary{cursor:pointer;color:var(--text-2);font-size:12px;list-style:none;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+details.segcfg summary::-webkit-details-marker{display:none}
+details.segcfg summary::before{content:"+ ";color:var(--acc);font-family:var(--mono)}
+details.segcfg[open] summary::before{content:"− "}
+.segcfg-hint{font-size:10.5px;color:var(--text-3)}
+.segcfg-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.segcfg-row button{font:inherit;font-family:var(--mono);font-size:11px;letter-spacing:.02em;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);cursor:pointer;line-height:1.35}
+.segcfg-row button:hover{border-color:var(--line-2)}
+.segcfg-row button.on{border-color:var(--acc);color:var(--acc-2);background:var(--acc-dim)}
+.segcfg-row button .n{display:block;font-size:9px;color:var(--text-3)}
+.segcfg-row button.on .n{color:var(--text-2)}
+
+/* ===== 分享卡（27–30 实验各一张） ===== */
+.share-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 0}
+@media(max-width:820px){.share-cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.share-cards{grid-template-columns:1fr}}
+.share-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);text-decoration:none;color:inherit;transition:border-color .2s,transform .2s}
+.share-card:hover{border-color:var(--acc);transform:translateY(-2px);text-decoration:none}
+.share-card .sc-img{display:block;aspect-ratio:16/9;background-size:cover;background-position:center;background-color:var(--surface-2)}
+.share-card .sc-t{display:block;padding:9px 12px 11px}
+.share-card .sc-t b{display:block;font-size:13px;color:var(--text);letter-spacing:-.01em}
+.share-card .sc-t small{display:block;font-size:11px;color:var(--text-3);margin-top:2px}
 </style>
 </head>
 <body>
@@ -709,6 +734,10 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">状态</span><span class="v" id="vrpState">—</span></div>
         </div>
         <div class="steplist" id="vrpSteps" aria-label="记录下来的路线，点一下回看"></div>
+        <div class="ctl">
+          <div class="row"><label for="vrpSoh">电池健康 SOH</label><input id="vrpSoh" type="range" min="65" max="100" step="1" value="100"><output id="vrpSohO">100%</output></div>
+          <p class="lab-note" id="vrpSohNote">SOH 低于 85% → 有效续航线性打折（85% 时 100%，65% 时 75%）：老电池满电跑不到标称里程，「最便宜的那条路」会换。</p>
+        </div>
         <div class="stepctl">
           <button class="btn primary" id="vrpBrute">穷举最优</button>
           <button class="btn" id="vrpGreedy">最近邻贪心</button>
@@ -765,11 +794,13 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">电费</span><span class="v" id="chgElec">—</span></div>
           <div class="stat"><span class="k">迟到罚</span><span class="v" id="chgLate">—</span></div>
           <div class="stat"><span class="k">状态</span><span class="v" id="chgState">—</span></div>
+          <div class="stat"><span class="k">桩占用（预演）</span><span class="v" id="chgOcc" style="font-size:13px">—</span></div>
         </div>
         <div class="steplist" id="chgSteps" aria-label="记录下来的排班，点一下回看"></div>
         <div class="stepctl">
           <button class="btn primary" id="chgBrute">穷举最优</button>
           <button class="btn" id="chgGA">用 GA 找</button>
+          <button class="btn" id="chgOccBtn" title="预演扰动：桩 A 时段 0 被占（只剩 1 个桩可用）">桩被占（预演）</button>
           <button class="btn" id="chgReset">重来</button>
         </div>
         <p class="cap" id="chgCompare"></p>
@@ -810,7 +841,6 @@ a.card:hover .cgo{opacity:1}
         <p><b>③ 冷链的五个特殊性？</b>①能量按时间（里程≠成本）；②多需求方争同一块电池（驱动/制冷/快充同一条时间轴，充电时冷机仍耗电）；③<b>断链是不可逆阶跃损失</b>（药品越界=整批拒收，不是平滑扣分）；④冷量可时移（谷电预冷）；⑤温度记录是审计约束（连续可追溯）。</p>
       </div>
       <p class="mini" style="color:var(--text-3);margin-top:6px">行业口径（厂商宣传，非统一标定）：电动冷藏车冷机是持续电负荷，占整车电耗约 12%–40%；柴油车靠 PTO 或独立柴油机驱动压缩机，怠速制冷效率低、约 1.5–2 L/h；电驱变频冷机可无级调节、驻车制冷不必发动车，所以 <b>多停靠的中短途城配冷链</b>是最适配电动的工况。页面里所有数字都是<b>教学参数，非真实标定</b>。</p>
-      </div>
     </div>
 
     <div class="stepper" id="evStep">
@@ -839,6 +869,16 @@ a.card:hover .cgo{opacity:1}
         </div>
         <div class="ctl">
           <div class="row"><label for="evDoors">开门次数</label><input id="evDoors" type="range" min="0" max="6" step="1" value="0"><output id="evDoorsO">0</output></div>
+          <details class="segcfg" id="evSegCfg">
+            <summary>逐段开关：哪一段开门 / 哪一段预冷 <span class="segcfg-hint">（比全局更真实——开门只发生在卸货那段）</span></summary>
+            <div class="segcfg-row" id="evDoorSeg" role="group" aria-label="每段开门次数"></div>
+            <div class="segcfg-row" id="evPreSeg" role="group" aria-label="每段是否预冷"></div>
+            <p class="lab-note" id="evSegNote">「段 1–5」= 起点→A→B→C→充电站→终点。只有开门/预冷在某一段打开时才生效；预冷在段 1 前发生（谷电先把冷量买足）。</p>
+          </details>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="evSoh">电池健康 SOH</label><input id="evSoh" type="range" min="65" max="100" step="1" value="100"><output id="evSohO">100%</output></div>
+          <p class="lab-note" id="evSohNote">SOH 低于 85% → 满电续航线性打折（85% 时 100%，65% 时 75%）：老电池跑同样的路更吃紧。</p>
         </div>
         <div class="stepctl">
           <button class="btn" id="evPreCool">谷电预冷（冷量时移）</button>
@@ -959,9 +999,43 @@ a.card:hover .cgo{opacity:1}
       <li><b>③ 没有真实车队数据</b>：电耗、电价、SOH、时限全是教学参数，页面已标「非真实标定」。</li>
       <li><b>④ 不给扰动单独训 RL agent</b>：扰动来了是「滚动时域重优化」——同一个求解器再解一次。</li>
       <li><b>⑤ 零依赖 + 纯本地</b>：<code>connect-src 'none'</code>，页面不发任何网络请求。</li>
-      <li><b>⑥ 还有几项「可选增强」没做</b>：SOH 只在实验 28 的充电功率里生效，还没串进 29 续航 / 27 电耗；实验 28 的「桩被占」是独立演示，还没内嵌成画布开关；只有物流页有电动化专属分享卡。</li>
+      <li><b>⑥ 可选增强里的六项已经做完</b>：SOH 串进了 27 电耗 / 29 续航 / 28 排班；28 的「桩被占」成了画布内开关（点「桩 A」名字或按钮）；27–30 各有一张分享卡（卡片区↓）；「多需求方争电池」见下 <a href="#batt">电池预算分配</a>；wiki 补了「冷链四问」（s22）。</li>
     </ul>
-    <p class="mini" style="margin-top:12px"><a class="lablink" href="/wiki/#s19">看知识库「边界与未做」完整版（第 19 条）→</a>　·　<a class="lablink" href="/wiki/#s20">电动化车队四问：变量/目标/约束/成本（第 20 条）→</a></p>
+    <p class="mini" style="margin-top:12px"><a class="lablink" href="/wiki/#s20">看知识库「边界与未做」完整版（第 20 条）→</a>　·　<a class="lablink" href="/wiki/#s21">电动化车队四问：变量/目标/约束/成本（第 21 条）→</a>　·　<a class="lablink" href="/wiki/#s22">冷链四问（第 22 条）→</a></p>
+  </section>
+
+  <!-- ===================== 电动化车队 · 多需求方争电池（横切） ===================== -->
+  <section class="sec" id="batt">
+    <div class="sec-h">
+      <span class="sec-n">横切 · 多需求方争电池</span>
+      <h2>驱动、制冷、快充抢同一块电池：今天充多少电，才不亏？</h2>
+    </div>
+    <p class="sec-sub">一辆冷链电动车，同一块电池要分给三件事：<b>驱动</b>（跑路）、<b>制冷</b>（维持温度，按时间耗电）、<b>快充</b>（把电补回来，但快充本身也耗时间、多耗电）。今天只有一份「电预算」，<b>给驱动多一点</b>还是<b>给制冷多一点</b>？拖滑块，看三方的电怎么分。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 为什么是「争」？</b>电池标称 100 km 续航，驱动和制冷都从同一块掉电。多快充几次补回来——但充电时间也在过，这段时间冷机照样耗电（越充越「亏」一点）。</p>
+        <p><b>② 制冷按时间耗电：</b>堵车、排队、开门都在耗电却不产生里程——所以「省时间」本身就是省电，而不是省里程。</p>
+        <p><b>③ 看什么？</b>看「还剩多少电」和「温度还稳不稳」两件事同时被满足——电分错了，不是抛锚就是断链。</p>
+      </div>
+    </div>
+    <div class="stepper" id="battStep">
+      <div class="ga-left">
+        <canvas id="battBoard" class="board" width="420" height="420" role="img" aria-label="电池预算分配：驱动 / 制冷 / 充电 三块的比例条与剩余电量"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="battWhat" aria-live="polite"></div>
+        <div class="ctl">
+          <div class="row"><label for="battCharge">快充次数</label><input id="battCharge" type="range" min="0" max="2" step="1" value="1"><output id="battChargeO">1</output></div>
+          <div class="row"><label for="battCool">制冷功率档</label><input id="battCool" type="range" min="0" max="3" step="1" value="1"><output id="battCoolO">1</output></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="battBest">找最优分配</button>
+          <button class="btn" id="battReset">重来</button>
+        </div>
+        <p class="cap" id="battCompare"></p>
+      </div>
+    </div>
   </section>
 
   <!-- ===================== 电动化车队 · 扰动与协同层（第 3 批） ===================== -->
@@ -1007,6 +1081,12 @@ a.card:hover .cgo{opacity:1}
       <span class="sec-n">看完去哪</span>
       <h2>一条路走完了？去看看另一条</h2>
     </div>
+    <div class="share-cards" aria-label="分享卡">
+      <a class="share-card" href="/assets/og-27.png" target="_blank" rel="noopener"><span class="sc-img" style="background-image:url(/assets/og-27.png)"></span><span class="sc-t"><b>实验 27 · 电动货车电耗</b><small>电花在哪了</small></span></a>
+      <a class="share-card" href="/assets/og-28.png" target="_blank" rel="noopener"><span class="sc-img" style="background-image:url(/assets/og-28.png)"></span><span class="sc-t"><b>实验 28 · 充电排班</b><small>几辆车抢 2 个桩</small></span></a>
+      <a class="share-card" href="/assets/og-29.png" target="_blank" rel="noopener"><span class="sc-img" style="background-image:url(/assets/og-29.png)"></span><span class="sc-t"><b>实验 29 · 带电量配送</b><small>跑得完才算数</small></span></a>
+      <a class="share-card" href="/assets/og-30.png" target="_blank" rel="noopener"><span class="sc-img" style="background-image:url(/assets/og-30.png)"></span><span class="sc-t"><b>实验 30 · 电池健康与预警</b><small>SOH 掉到多少该检修</small></span></a>
+    </div>
     <div class="route-cards">
       <a class="route-card" href="/ga/">
         <span class="rc-kicker">另一条路线</span>
@@ -1044,5 +1124,6 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/evvrp-lab.js"></script>
 <script type="module" src="/assets/phm-lab.js"></script>
 <script type="module" src="/assets/disturb-lab.js"></script>
+<script type="module" src="/assets/batt-lab.js"></script>
 </body>
 </html>
