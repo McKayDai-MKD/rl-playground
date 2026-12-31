@@ -58,6 +58,7 @@
 .snav-panel{display:none;position:absolute;top:calc(100% + 8px);left:0;min-width:300px;background:rgba(13,16,20,.98);
   border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.45);z-index:70}
 .snav-dd.open .snav-panel{display:block}
+.snav-panel::before{content:"";position:absolute;left:0;right:0;top:-14px;height:14px}
 .snav-panel a{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:9px;text-decoration:none;color:var(--text-2)}
 .snav-panel a:hover{background:rgba(255,255,255,.05);color:var(--text);text-decoration:none}
 .snav-panel a.on{background:var(--acc-dim);color:var(--acc-2)}
@@ -163,24 +164,31 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    // 桌面下拉：点开 / 点外关闭 / Esc / 悬停（hover 只在能 hover 的设备上）
+    // 桌面下拉：悬停即开、离开稍等再关（给鼠标留「移进面板」的时间，防手抖关掉）
     const dds = Array.from(hdr.querySelectorAll('.snav-dd'));
-    const closeAll = (except) => dds.forEach((d) => { if (d !== except) { d.classList.remove('open'); const b = d.querySelector('.snav-btn'); if (b) b.setAttribute('aria-expanded', 'false'); } });
+    const closeAll = (except) => dds.forEach((d) => { if (d !== except) { d.classList.remove('open'); const b = d.querySelector('.snav-btn'); if (b) b.setAttribute('aria-expanded', 'false'); } d._pinned = false; });
     dds.forEach((d) => {
       const b = d.querySelector('.snav-btn');
+      d._pinned = false;
+      let t = 0;
+      const open = () => { clearTimeout(t); t = 0; closeAll(d); d.classList.add('open'); b.setAttribute('aria-expanded', 'true'); };
+      const close = () => { clearTimeout(t); t = setTimeout(() => { d.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }, 380); };
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        const open = !d.classList.contains('open');
+        clearTimeout(t);
+        // 悬停已经把面板打开 → 这次点击 = 钉住（不随鼠标离开而关）；没开 → 点击也打开并钉住
+        // 点外面 / Esc / 点链接会取消钉住并关
+        const wasOpen = d.classList.contains('open');
         closeAll(d);
-        d.classList.toggle('open', open);
-        b.setAttribute('aria-expanded', String(open));
+        d.classList.add('open');
+        d._pinned = true;
+        b.setAttribute('aria-expanded', 'true');
       });
-      const canHover = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
-      if (canHover) {
-        d.addEventListener('mouseenter', () => { closeAll(d); d.classList.add('open'); b.setAttribute('aria-expanded', 'true'); });
-        d.addEventListener('mouseleave', () => { d.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); });
-      }
+      d.addEventListener('mouseenter', () => { clearTimeout(t); t = 0; open(); });
+      d.addEventListener('mouseleave', () => { if (d._pinned) return; close(); });
     });
+    // 点面板里的链接后关掉
+    hdr.querySelectorAll('.snav-panel a').forEach((a) => a.addEventListener('click', () => closeAll(null)));
     document.addEventListener('click', (e) => { if (!e.target.closest('.snav-dd')) closeAll(null); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAll(null); if (bar) { bar.classList.remove('open'); const bg = hdr.querySelector('#snavBurger'); if (bg) { bg.setAttribute('aria-expanded', 'false'); bg.textContent = '☰ 菜单'; } } } });
 
