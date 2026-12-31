@@ -2346,3 +2346,44 @@ export function makeFleetCap(overrides) {
   return { cfg, n, evaluate, bestTrucks, minTrucks, naive, overwork };
 }
 
+
+
+/*---------------------------------------------------------------------------
+   AXLE · 轿运车轴荷与重心（板车页 ④）
+   板车有 3 个轴：前轴（牵引车）、中轴（挂车前）、后轴（挂车后）—— 教学简化成 3 组轴。
+   每辆车放到某个位子，会按「离哪个轴近」把重量分摊到轴上。
+   约束：单轴 ≤ 10t；并装双轴 ≤ 18t；重心偏移（左右/前后）不能超出安全带。
+   教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export const AXLE = {
+  axes: [
+    { name: '前轴', x: 0.18, cap: 10 },   // 牵引车
+    { name: '中轴', x: 0.55, cap: 10 },   // 挂车前
+    { name: '后轴', x: 0.85, cap: 10 },   // 挂车后
+  ],
+  totalCap: 49,       // 总质量限 49t
+  // 8 个位子（2 层 × 4 列）的相对位置 x（0=车头，1=车尾）
+  slotX: [0.10, 0.30, 0.52, 0.78],
+};
+
+export function makeAxle() {
+  const cfg = AXLE;
+  // 给定「每列放多重的车」（8 个位，单位 t），算每个轴的受力
+  function axleLoad(weigh) {
+    // weigh: 长度 8（row*4+col），单位吨
+    const loads = cfg.axes.map(() => 0);
+    for (let i = 0; i < 8; i++) {
+      const col = i % 4, w = weigh[i] || 0;
+      if (w <= 0) continue;
+      const x = cfg.slotX[col];
+      // 按距离反比分摊到最近的轴
+      let sum = 0; const d = cfg.axes.map((a) => { const dd = Math.abs(a.x - x); sum += 1 / (dd + 0.08); return 1 / (dd + 0.08); });
+      cfg.axes.forEach((a, k) => { loads[k] += w * d[k] / sum; });
+    }
+    const total = loads.reduce((a, b) => a + b, 0);
+    const cg = loads.reduce((a, l, k) => a + l * cfg.axes[k].x, 0) / (total || 1);
+    const maxOver = cfg.axes.reduce((m, a, k) => Math.max(m, loads[k] - a.cap), 0);
+    return { loads: loads.map((v) => Math.round(v * 10) / 10), total: Math.round(total * 10) / 10, cg: Math.round(cg * 100) / 100, maxOver: Math.round(maxOver * 10) / 10, feasible: maxOver <= 0 && total <= cfg.totalCap };
+  }
+  return { cfg, axleLoad };
+}

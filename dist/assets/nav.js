@@ -16,13 +16,19 @@
     { href: '/logistics/', label: '物流应用', sub: '14 个实验 · 场内到电动化车队', ico: 'M3 7 H14 V17 H3 Z M14 10 H18 L21 13 V17 H14 M7 17 A2 2 0 1 0 7 21 A2 2 0 1 0 7 17 M17 17 A2 2 0 1 0 17 21 A2 2 0 1 0 17 17',
       children: [
         { label: '场内 · 配板到分拣', items: [
-          { href: '/logistics/#packlab', label: '09 车厢配板' },
           { href: '/logistics/#routelab', label: '10 路线配载' },
           { href: '/logistics/#loadlab', label: '11 装车 RL' },
           { href: '/logistics/#agvlab', label: '12 AGV 调度' },
           { href: '/logistics/#sortlab', label: '13 分拣格口' },
           { href: '/logistics/#trucklab', label: '14 卡车禁行' },
-          { href: '/logistics/#orderlab', label: '15 装卸顺序' },
+        ]},
+        { label: '板车（轿运车）· 独立一整页', items: [
+          { href: '/board/', label: '轿运车（板车）总览' },
+          { href: '/board/#packlab', label: '② 板位配载' },
+          { href: '/board/#orderlab', label: '③ 装车顺序' },
+          { href: '/board/#axle', label: '④ 轴荷与重心' },
+          { href: '/board/#merge', label: '⑤ 凑板' },
+          { href: '/board/#height', label: '⑥ 限高' },
         ]},
         { label: '电动化车队 · 27–30', items: [
           { href: '/logistics/#evlab', label: '27 电动货车电耗' },
