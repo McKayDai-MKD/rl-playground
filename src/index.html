@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>强化学习实验台 · 不用装环境，拖一下超参就能看见它学</title>
-<meta name="description" content="五条路线、二十六个浏览器内可跑的 AI 实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 7 个、OR-Tools 最优解。每一步能回看、公式会一项项亮起来。零依赖、纯本地、不上传。">
+<meta name="description" content="五条路线、31 个浏览器内可跑的实验：26 个 AI 实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 7 个、OR-Tools 最优解。每一步能回看、公式会一项项亮起来。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="强化学习实验台 · 不用装环境，拖一下超参就能看见它学">
-<meta property="og:description" content="五条路线：强化学习 6 个 + 遗传算法 2 个 + 神经网络 11 个 + 物流应用 7 个 + OR-Tools 最优解。全部在浏览器里跑，全程本地计算，不联网不上传。">
+<meta property="og:description" content="五条路线：[强化学习 6 个 + 遗传算法 2 个 + 神经网络 11 个 + 物流应用 7 个 + OR-Tools 5 个。全部在浏览器里跑，全程本地计算，不联网不上传。">
 <meta property="og:site_name" content="强化学习实验台">
 <meta property="og:image" content="https://labplay.dev/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -20,6 +20,7 @@
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<meta http-equiv="Permissions-Policy" content="interest-cohort=(), browsing-topics=(), attribution-reporting=()">
 <style>
 :root{
   --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
@@ -364,7 +365,7 @@ a.card:hover .cgo{opacity:1}
     <span class="kicker">强化学习实验台 · 中文</span>
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
     <p>因为中间少了一步：跑起来，看它学。强化学习 6 个 + 遗传算法 2 个 + 神经网络 11 个 + 物流应用 7 个 + OR-Tools 最优解，打开就能玩。</p>
-    <p class="tri">二十六个实验 + OR-Tools，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用：垃圾邮件过滤 / 手写数字识别 / 销量预测 / 图片压缩 / 电影推荐 / 小车自动驾驶）、物流应用 7 个（配板、路线、AGV、分拣、禁行、装卸）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p class="tri">26 个 AI 实验 + 5 个 OR-Tools，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用：垃圾邮件过滤 / 手写数字识别 / 销量预测 / 图片压缩 / 电影推荐 / 小车自动驾驶）、物流应用 7 个（配板、路线、AGV、分拣、禁行、装卸）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>进入任一实验后，右上角有个「数学符号」开关——打开公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="/rl/" style="text-decoration:none">进入强化学习实验 <span class="arr">→</span></a>
@@ -383,7 +384,7 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="labs">
     <div class="sec-h">
       <span class="sec-n">实验目录</span>
-      <h2>五条路线，二十六个实验，打开就能玩</h2>
+      <h2>五条路线，31 个实验，打开就能玩</h2>
     </div>
     <p class="sec-sub">每个实验都在浏览器里跑、都能点能拖能回看。<b>先选一条路线进去</b>，或者直接挑一个最想看的。</p>
 
@@ -481,7 +482,7 @@ a.card:hover .cgo{opacity:1}
     </div>
     <p class="sec-sub">本站的代码同样开源在 GitHub；下面这些是行业里公认的替代方案与参考实现，<b>全部是仓库地址，不是文档站</b>。</p>
     <div class="refs">
-      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本站源码：二十六个实验的模拟引擎与页面</span></a>
+      <a href="https://github.com/McKayDai-MKD/rl-playground" target="_blank" rel="noopener"><span class="rr">McKayDai-MKD / rl-playground</span><span class="rd">本站源码：31 个实验的模拟引擎与页面</span></a>
       <a href="https://github.com/Farama-Foundation/Gymnasium" target="_blank" rel="noopener"><span class="rr">Farama-Foundation / Gymnasium</span><span class="rd">RL 标准环境接口（reset / step），CartPole、FrozenLake 等</span></a>
       <a href="https://github.com/vwxyzjn/cleanrl" target="_blank" rel="noopener"><span class="rr">vwxyzjn / CleanRL</span><span class="rd">单文件算法实现，每个算法一个文件，适合读源码</span></a>
       <a href="https://github.com/DLR-RM/stable-baselines3" target="_blank" rel="noopener"><span class="rr">DLR-RM / stable-baselines3</span><span class="rd">最常用的 RL 训练库：PPO / DQN / SAC，一行 model.learn()</span></a>
@@ -495,7 +496,7 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="more">
     <div class="sec-h">
       <span class="sec-n">继续读</span>
-      <h2>这只是二十六个实验。词和路线都单独成页。</h2>
+      <h2>这只是 31 个实验。词和路线都单独成页。</h2>
     </div>
     <div class="cards">
       <a class="card" href="/wiki/"><span class="n">知识</span><h4>知识库：19 个概念说成人话</h4><p>状态、动作、奖励、策略、价值函数、贝尔曼方程……19 个概念逐个说清，每个都指到一个你能亲手拖的实验。</p><span class="cgo">读知识库 →</span></a>
@@ -508,7 +509,7 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="path">
     <div class="sec-h">
       <span class="sec-n">下一步</span>
-      <h2>这二十六个实验通关，才算进了门</h2>
+      <h2>这 31 个实验通关，才算进了门</h2>
     </div>
     <div class="cards">
       <a class="card" href="/rl/#gridlab"><span class="n">01</span><h4>先把这张表看懂</h4><p>Q 表、γ、ε、α 四个词各说一句话，能用自己的话讲给别人听。</p><span class="cgo">回到实验 01 →</span></a>
@@ -523,7 +524,7 @@ a.card:hover .cgo{opacity:1}
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://labplay.dev/","name":"强化学习实验台","description":"二十六个浏览器内可运行的实验 + OR-Tools：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 7 个，外加 OR-Tools 最优解对照。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://labplay.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://labplay.dev/path/","name":"学习路径"}]}
+{"@context":"https://schema.org","@type":"WebSite","url":"https://labplay.dev/","name":"强化学习实验台","description":"31 个浏览器内可运行的实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 7 个，外加 5 个 OR-Tools 最优解对照。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://labplay.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://labplay.dev/path/","name":"学习路径"},{"@type":"WebPage","url":"https://labplay.dev/ortools/","name":"OR-Tools 实验"}]}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/nav.js"></script>

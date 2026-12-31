@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OR-Tools · 强化学习实验台</title>
-<meta name="description" content="OR-Tools（Google Optimization Tools）：线性规划（单纯形法怎么走）、报童问题（随机需求下的最优订货量）、CP-SAT 配板（GA、穷举、分支定界对照）。三个浏览器内手推的实验。零依赖、纯本地、不上传。">
+<meta name="description" content="OR-Tools（Google Optimization Tools）：线性规划（单纯形法怎么走）、报童问题（随机需求下的最优订货量）、CP-SAT 配板（GA、穷举、分支定界对照）、车辆路径（贪心 vs 最优）、0-1 背包（整数规划）。五个浏览器内手推的实验。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="OR-Tools · 不「试」，而是「证明」">
-<meta property="og:description" content="线性规划、报童问题、CP-SAT 配板：三个浏览器内手推的优化求解实验。">
+<meta property="og:description" content="线性规划、报童问题、CP-SAT 配板、车辆路径、0-1 背包：五个浏览器内手推的优化求解实验。">
 <meta property="og:site_name" content="强化学习实验台">
 <meta property="og:image" content="https://labplay.dev/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -20,6 +20,7 @@
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<meta http-equiv="Permissions-Policy" content="interest-cohort=(), browsing-topics=(), attribution-reporting=()">
 <style>
 :root{
   --bg:#0a0b0e; --bg-lift:#101317; --surface:#0d1014; --surface-2:#15191f;
@@ -668,7 +669,7 @@ a.card:hover .cgo{opacity:1}
       <span class="sec-n">延伸阅读</span>
       <h2>OR-Tools 真的长什么样</h2>
     </div>
-    <p class="sec-sub">本站三个实验是「手写小规模等价物」；真的 OR-Tools 是好几个库的组合，Python 一行安装，几行代码就能建模求解。下面这些仓库就是它的真身。</p>
+    <p class="sec-sub">本站五个实验是「手写小规模等价物」；真的 OR-Tools 是好几个库的组合，Python 一行安装，几行代码就能建模求解。下面这些仓库就是它的真身。</p>
     <div class="refs">
       <a href="https://github.com/google/or-tools" target="_blank" rel="noopener"><span class="rr">google / or-tools</span><span class="rd">官方仓库：CP-SAT、Routing、LP/MPSolver，C++/Python 等</span></a>
       <a href="https://github.com/google/or-tools/tree/stable/examples/python" target="_blank" rel="noopener"><span class="rr">or-tools / examples · python</span><span class="rd">官方 Python 示例：线性规划、车辆路径、排班、装箱</span></a>
@@ -702,7 +703,7 @@ a.card:hover .cgo{opacity:1}
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","url":"https://labplay.dev/ortools/","name":"OR-Tools 实验","description":"Google OR-Tools 的三块实验：线性规划（单纯形法）、报童问题（随机需求下的最优订货量）、CP-SAT 配板（GA、穷举、分支定界对照）。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
+{"@context":"https://schema.org","@type":"WebPage","url":"https://labplay.dev/ortools/","name":"OR-Tools 实验","description":"Google OR-Tools 的五块实验：线性规划（单纯形法）、报童问题（随机需求下的最优订货量）、CP-SAT 配板（GA、穷举、分支定界对照）、车辆路径（贪心 vs 最优）、0-1 背包（整数规划）。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
 </script>
 <script type="module" src="/assets/nav.js"></script>
 <script type="module" src="/assets/rl-core.js"></script>

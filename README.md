@@ -1,6 +1,6 @@
 # 强化学习实验台 · RL Playground
 
-五条路线、二十六个实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用）、物流应用 7 个、OR-Tools 5 个（线性规划 / 报童问题 / 配板 CP-SAT / 车辆路径 / 0-1 背包）。
+五条路线、31 个实验：26 个 AI 实验（强化学习 6 个、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用）、物流应用 7 个）+ OR-Tools 5 个（线性规划 / 报童问题 / 配板 CP-SAT / 车辆路径 / 0-1 背包）。
 零依赖、纯本地、不联网、不上传。
 
 **在线地址**：https://labplay.dev/
@@ -46,7 +46,7 @@
 | 25 | 电影推荐 | 用户/电影都变 2 个坐标（Embedding），点积打分 |
 | 26 | 小车自动驾驶 | 模仿学习：看人怎么打 320 次方向，自己开（监督学习，不是 RL） |
 
-### 物流应用（路线 D · 实验 09–15）
+### 物流应用（路线 C · 实验 09–15）
 
 | # | 实验 | 算法 | 它回答的问题 |
 |---|---|---|---|
@@ -63,14 +63,14 @@
 ```
 rl-playground/
 ├── src/
-│   ├── index.html          首页（实验目录 + 四条路线）
+│   ├── index.html          首页（实验目录 + 五条路线）
 │   ├── rl.html             强化学习 01–06
 │   ├── ga.html             遗传算法 07–08
 │   ├── logistics.html      物流应用 09–15
 │   ├── ortools.html        OR-Tools（LP / 报童 / CP-SAT / VRP / 0-1 背包）
 │   ├── nn.html            神经网络 16–26（基础 + 普通应用）
 │   ├── wiki.html           知识库
-│   ├── path.html           学习路径（六阶段 + 过关标准）
+│   ├── path.html           学习路径（七阶段 + 过关标准）
 │   ├── trends.html         前沿
 │   ├── about.html          关于本站
 │   └── js/
@@ -106,8 +106,9 @@ node build.mjs
 
 ## 技术说明
 
-- 所有计算都在浏览器本地完成（`canvas` + 纯 JS），页面不发起任何网络请求。
-- 页面带 CSP：`connect-src 'none'`，代码里没有 `fetch`。
+- 所有计算都在浏览器本地完成（`canvas` + 纯 JS）；代码里没有 `fetch`、没有统计脚本、没有 cookie。
+- 页面带 CSP：`connect-src 'none'`。
+- 托管在 Cloudflare Pages：网站本身不加载任何第三方脚本；托管层仍可能附带常规访问日志与安全防护（详见 about 页「这个站不做什么」）。
 - 引用外部资源一律用 GitHub 上的开源仓库（见首页「延伸阅读」与 `about` 页）：
   - 本站源码：McKayDai-MKD/rl-playground
   - Gymnasium / CleanRL / Stable-Baselines3 / SpinningUp / HF deep-rl-class / TRL / MuJoCo

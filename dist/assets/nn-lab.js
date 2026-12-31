@@ -15,10 +15,11 @@ function sizeCanvas(c) {
 }
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-function raf(ms, drawFn) {
+function raf(ms, drawFn, cancel) {
   return new Promise((resolve) => {
     const t0 = performance.now();
     const tick = () => {
+      if (cancel && cancel.d) { resolve(); return; }   // 动画被 reset 取消：立刻结束，不再画、不再排帧
       const t = Math.min(1, (performance.now() - t0) / ms);
       drawFn(t);
       if (t < 1) requestAnimationFrame(tick); else resolve();
@@ -74,6 +75,7 @@ function fillBg(ctx, w, h) {
   const ctx = board.getContext('2d');
   const nr = makeNeuron2D();
   let busy = false;
+  const tok = { d: false };     // 取消令牌：reset 时置位，进行中的动画立刻结束
   let prevW = null;             // 上一次的权重（用于把「线挪动」演出来）
   let moveT = 1;
   let probGrid = null;          // 概率底图 {w1,w2,b,img}
@@ -197,31 +199,36 @@ function fillBg(ctx, w, h) {
   }
   async function step(n) {
     if (busy) return;
-    busy = true;
-    // 记录「这一步之前」哪些点分错了
-    for (const p of nr.pts) p._wasBad = (nr.forward(p) >= 0.5 ? 1 : 0) !== p.label;
-    prevW = { w1: nr.w1, w2: nr.w2, b: nr.b };
-    const before = { loss: nr.loss(), acc: nr.accuracy() };
-    nr.trainMany(n || 1);
-    hist.push(nr.loss());
-    const after = { loss: nr.loss(), acc: nr.accuracy() };
-    // 线旋转/平移的动画
-    await raf(n > 1 ? 900 : 480, (t) => { moveT = t; haloA = 0; drawBoard(); });
-    moveT = 1; prevW = null;
-    // 新分对的点闪一下
-    await raf(420, (t) => { haloA = 1 - t; drawBoard(); });
-    haloA = 0;
-    $('nn16What').innerHTML = `第 <b>${nr.epoch}</b> 轮：loss <b>${before.loss.toFixed(3)} → ${after.loss.toFixed(3)}</b>，准确率 <b>${(before.acc * 100).toFixed(0)}% → ${(after.acc * 100).toFixed(0)}%</b>。` +
-      `<br><span class="mini">梯度下降：每个点算一下「它被分错多少」，把线往「错得少」的方向挪一点点。线转到「橙色在上、蓝色在下」就分开了。</span>`;
-    refresh();
-    if (after.acc >= 1 && !showBadge && n > 1) {
-      showBadge = true; badgeT = 0;
-      await raf(900, (t) => { badgeT = easeOut(t); if (t >= 1) badgeT = 1.02; drawBoard(); });
-      miniBadge = true; drawBoard();
-    }
-    busy = false;
+    busy = true; tok.d = false;
+    try {
+      // 记录「这一步之前」哪些点分错了
+      for (const p of nr.pts) p._wasBad = (nr.forward(p) >= 0.5 ? 1 : 0) !== p.label;
+      prevW = { w1: nr.w1, w2: nr.w2, b: nr.b };
+      const before = { loss: nr.loss(), acc: nr.accuracy() };
+      nr.trainMany(n || 1);
+      hist.push(nr.loss());
+      const after = { loss: nr.loss(), acc: nr.accuracy() };
+      // 线旋转/平移的动画
+      await raf(n > 1 ? 900 : 480, (t) => { moveT = t; haloA = 0; drawBoard(); }, tok);
+      if (tok.d) return;
+      moveT = 1; prevW = null;
+      // 新分对的点闪一下
+      await raf(420, (t) => { haloA = 1 - t; drawBoard(); }, tok);
+      if (tok.d) return;
+      haloA = 0;
+      $('nn16What').innerHTML = `第 <b>${nr.epoch}</b> 轮：loss <b>${before.loss.toFixed(3)} → ${after.loss.toFixed(3)}</b>，准确率 <b>${(before.acc * 100).toFixed(0)}% → ${(after.acc * 100).toFixed(0)}%</b>。` +
+        `<br><span class="mini">梯度下降：每个点算一下「它被分错多少」，把线往「错得少」的方向挪一点点。线转到「橙色在上、蓝色在下」就分开了。</span>`;
+      refresh();
+      if (after.acc >= 1 && !showBadge && n > 1) {
+        showBadge = true; badgeT = 0;
+        await raf(900, (t) => { badgeT = easeOut(t); if (t >= 1) badgeT = 1.02; drawBoard(); }, tok);
+        if (tok.d) return;
+        miniBadge = true; drawBoard();
+      }
+    } finally { busy = false; }
   }
   function reset() {
+    tok.d = true;   // 取消进行中的动画
     nr.reset(); hist.length = 0; prevW = null; moveT = 1; probGrid = null; showBadge = false; miniBadge = false; haloA = 0;
     $('nn16What').innerHTML = '<span class="big">初始</span>一条「分反了」的线：橙色点是 1 类、蓝色是 0 类，线现在把它们分错了——注意那些红环标出的分错点。点「训练一步」看线转。';
     refresh();
@@ -245,6 +252,7 @@ function fillBg(ctx, w, h) {
   const ctx = board.getContext('2d');
   let xo = makeXOR();
   let busy = false;
+  const tok = { d: false };     // 取消令牌：reset 时置位
   let grid = null;               // 概率底图
   let tween = 1;                 // 训练后边界过渡
   let gridPrev = null;
@@ -332,28 +340,32 @@ function fillBg(ctx, w, h) {
   }
   async function step(n) {
     if (busy) return;
-    busy = true;
-    gridPrev = grid; grid = null; const g0 = gridPrev;
-    xo.trainMany(n || 1);
-    grid = buildGrid();
-    await raf(n > 1 ? 900 : 420, (t) => { tween = t; gridPrev = g0; drawBoard(); });
-    tween = 1; gridPrev = null; drawBoard();
-    const all = xo.accuracy() === 1;
-    $('nn17What').innerHTML = `第 <b>${xo.epoch}</b> 轮：4 个点里对了 <b>${xo.accuracy() * 4}/4</b>。` +
-      (all
-        ? '<br><span class="mini">看那条白线：它弯了。两个隐藏神经元各画一条直线，输出层把它们的投票组合成折线——这就是「多一层」的意义。</span>'
-        : (xo.hidden
-          ? '<br><span class="mini">继续训练，弯曲的边界还在成形。</span>'
-          : '<br><span class="mini" style="color:var(--acc)">看见没：不管怎么训练，一条直线分不开对角——它在 25% 和 75% 之间来回卡住，永远到不了 100%。这就是 XOR 的死穴。</span>'));
-    refresh();
-    if (all && xo.hidden && !showBadge) {
-      showBadge = true; badgeT = 0;
-      await raf(900, (t) => { badgeT = easeOut(t); if (t >= 1) badgeT = 1.02; drawBoard(); });
-      miniBadge = true; drawBoard();
-    }
-    busy = false;
+    busy = true; tok.d = false;
+    try {
+      gridPrev = grid; grid = null; const g0 = gridPrev;
+      xo.trainMany(n || 1);
+      grid = buildGrid();
+      await raf(n > 1 ? 900 : 420, (t) => { tween = t; gridPrev = g0; drawBoard(); }, tok);
+      if (tok.d) return;
+      tween = 1; gridPrev = null; drawBoard();
+      const all = xo.accuracy() === 1;
+      $('nn17What').innerHTML = `第 <b>${xo.epoch}</b> 轮：4 个点里对了 <b>${xo.accuracy() * 4}/4</b>。` +
+        (all
+          ? '<br><span class="mini">看那条白线：它弯了。两个隐藏神经元各画一条直线，输出层把它们的投票组合成折线——这就是「多一层」的意义。</span>'
+          : (xo.hidden
+            ? '<br><span class="mini">继续训练，弯曲的边界还在成形。</span>'
+            : '<br><span class="mini" style="color:var(--acc)">看见没：不管怎么训练，一条直线分不开对角——它在 25% 和 75% 之间来回卡住，永远到不了 100%。这就是 XOR 的死穴。</span>'));
+      refresh();
+      if (all && xo.hidden && !showBadge) {
+        showBadge = true; badgeT = 0;
+        await raf(900, (t) => { badgeT = easeOut(t); if (t >= 1) badgeT = 1.02; drawBoard(); }, tok);
+        if (tok.d) return;
+        miniBadge = true; drawBoard();
+      }
+    } finally { busy = false; }
   }
   function reset() {
+    tok.d = true;   // 取消进行中的动画
     xo.reset(); grid = buildGrid(); gridPrev = null; tween = 1; showBadge = false; miniBadge = false;
     $('nn17What').innerHTML = '<span class="big">初始</span>XOR：两个 0 在左下/右上，两个 1 在左上/右下——<b>一条直线永远分不开</b>。点「训练」看隐藏层怎么学出弯曲的边界。';
     refresh();
@@ -384,6 +396,7 @@ function fillBg(ctx, w, h) {
   const ctx = board.getContext('2d');
   const bp = makeBackprop();
   let last = null, busy = false;
+  const tok = { d: false };    // 取消令牌：reset 时置位，进行中的动画立刻结束
   let phase = 0;               // 动画：0 前向从左到右 · 1 反向从右到左 · 2 权重更新
   let anim = null;             // {stage, t}
   let pulses = [];             // 当前运动的误差粒子
@@ -471,7 +484,9 @@ function fillBg(ctx, w, h) {
     ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const loss = last ? last.loss : null;
-    ctx.fillText(`目标 ${bp.target}　预测 y=${f.y.toFixed(3)}` + (loss != null ? `　loss ${loss.toFixed(3)}` : ''), 16, 20);
+    let lossNow = null;
+    if (loss != null) { const p = Math.min(1 - 1e-6, Math.max(1e-6, f.y)); lossNow = -(bp.target * Math.log(p) + (1 - bp.target) * Math.log(1 - p)); }
+    ctx.fillText(`目标 ${bp.target}　预测 y=${f.y.toFixed(3)}` + (lossNow != null ? `　loss ${lossNow.toFixed(3)}` : ''), 16, 20);
     ctx.textAlign = 'right';
     ctx.fillText(`第 ${bp.epoch} 步`, w - 16, 20);
     // 阶段标签
@@ -488,7 +503,9 @@ function fillBg(ctx, w, h) {
   function refresh() {
     const f = bp.forward();
     $('nn18Pred').textContent = f.y.toFixed(3);
-    $('nn18Loss').textContent = (last ? last.loss : 0).toFixed(3);
+    let lossNow = null;
+    if (last) { const p = Math.min(1 - 1e-6, Math.max(1e-6, f.y)); lossNow = -(bp.target * Math.log(p) + (1 - bp.target) * Math.log(1 - p)); }
+    $('nn18Loss').textContent = lossNow != null ? lossNow.toFixed(3) : '—';
     $('nn18Epoch').textContent = String(bp.epoch);
     if ($('nn18Grad')) {
       $('nn18Grad').innerHTML = last
@@ -500,36 +517,41 @@ function fillBg(ctx, w, h) {
   }
   async function step() {
     if (busy) return;
-    busy = true;
-    last = bp.step();
-    // 动画：前向 → 反向 → 更新
-    for (let s = 0; s < 3; s++) {
-      anim = { stage: s, t: 0 };
-      nodePulse = [0, 0, 0, 0, 0];
-      await raf(s === 0 ? 620 : s === 1 ? 700 : 520, (t) => {
-        anim.t = easeInOut(t);
-        if (s === 0) { nodePulse[0] = nodePulse[1] = Math.max(0, 1 - t * 2); nodePulse[2] = nodePulse[3] = Math.max(0, Math.sin(t * Math.PI)); nodePulse[4] = Math.max(0, Math.sin(Math.max(0, (t - 0.5) * 2) * Math.PI / 2)); }
-        if (s === 1) { nodePulse[4] = Math.max(0, 1 - t * 3); nodePulse[2] = nodePulse[3] = Math.sin(t * Math.PI); nodePulse[0] = nodePulse[1] = Math.sin(Math.max(0, t - 0.35) / 0.65 * Math.PI); }
-        if (s === 2) { nodePulse = [0.3 * (1 - t), 0.3 * (1 - t), 0.3 * (1 - t), 0.3 * (1 - t), 0.3 * (1 - t)]; }
-        drawBoard();
-      });
-    }
-    anim = null; nodePulse = [0, 0, 0, 0, 0];
-    refresh();
-    const l = last;
-    $('nn18What').innerHTML = `<b>前向</b>：h1=${l.f.h[0].toFixed(2)}，h2=${l.f.h[1].toFixed(2)} → 输出 y=${l.f.y.toFixed(3)}，loss=${l.loss.toFixed(3)}。` +
-      `<br><b>反向</b>：输出层误差 dOut=${l.dOut.toFixed(3)} → 隐藏层梯度 dH=[${l.dH[0].toFixed(2)}, ${l.dH[1].toFixed(2)}] → 权重按梯度反方向更新（线上的小横杠 = 梯度大小）。`;
-    busy = false;
+    busy = true; tok.d = false;
+    try {
+      last = bp.step();
+      // 动画：前向 → 反向 → 更新（每阶段结束都检查是否已被 reset 取消）
+      for (let s = 0; s < 3; s++) {
+        if (tok.d) return;
+        anim = { stage: s, t: 0 };
+        nodePulse = [0, 0, 0, 0, 0];
+        await raf(s === 0 ? 620 : s === 1 ? 700 : 520, (t) => {
+          if (!anim) return;                       // 兜底：anim 已被 reset 置空
+          anim.t = easeInOut(t);
+          if (s === 0) { nodePulse[0] = nodePulse[1] = Math.max(0, 1 - t * 2); nodePulse[2] = nodePulse[3] = Math.max(0, Math.sin(t * Math.PI)); nodePulse[4] = Math.max(0, Math.sin(Math.max(0, (t - 0.5) * 2) * Math.PI / 2)); }
+          if (s === 1) { nodePulse[4] = Math.max(0, 1 - t * 3); nodePulse[2] = nodePulse[3] = Math.sin(t * Math.PI); nodePulse[0] = nodePulse[1] = Math.sin(Math.max(0, t - 0.35) / 0.65 * Math.PI); }
+          if (s === 2) { nodePulse = [0.3 * (1 - t), 0.3 * (1 - t), 0.3 * (1 - t), 0.3 * (1 - t), 0.3 * (1 - t)]; }
+          drawBoard();
+        }, tok);
+      }
+      if (tok.d) return;
+      anim = null; nodePulse = [0, 0, 0, 0, 0];
+      refresh();
+      const l = last;
+      $('nn18What').innerHTML = `<b>前向</b>：h1=${l.f.h[0].toFixed(2)}，h2=${l.f.h[1].toFixed(2)} → 输出 y=${l.f.y.toFixed(3)}，loss=${l.loss.toFixed(3)}。` +
+        `<br><b>反向</b>：输出层误差 dOut=${l.dOut.toFixed(3)} → 隐藏层梯度 dH=[${l.dH[0].toFixed(2)}, ${l.dH[1].toFixed(2)}] → 权重按梯度反方向更新（线上的小横杠 = 梯度大小）。`;
+    } finally { busy = false; anim = null; }
   }
   function reset() {
+    tok.d = true;                 // 取消进行中的动画，step() 的 await 会立刻返回
     bp.reset(); last = null; anim = null; nodePulse = [0, 0, 0, 0, 0];
     $('nn18What').innerHTML = '<span class="big">初始</span>2 个输入 → 2 个隐藏 → 1 个输出。点「走一步」看一次前向 + 反向传播。';
     refresh();
   }
   $('nn18Train').addEventListener('click', step);
   $('nn18Reset').addEventListener('click', reset);
-  if ($('nn18T1')) $('nn18T1').addEventListener('click', () => { bp.setTarget(1); $('nn18T1').classList.add('on'); $('nn18T0').classList.remove('on'); last = null; refresh(); });
-  if ($('nn18T0')) $('nn18T0').addEventListener('click', () => { bp.setTarget(0); $('nn18T0').classList.add('on'); $('nn18T1').classList.remove('on'); last = null; refresh(); });
+  if ($('nn18T1')) $('nn18T1').addEventListener('click', () => { tok.d = true; anim = null; bp.setTarget(1); $('nn18T1').classList.add('on'); $('nn18T0').classList.remove('on'); last = null; refresh(); });
+  if ($('nn18T0')) $('nn18T0').addEventListener('click', () => { tok.d = true; anim = null; bp.setTarget(0); $('nn18T0').classList.add('on'); $('nn18T1').classList.remove('on'); last = null; refresh(); });
   reset();
 })();
 
@@ -541,6 +563,7 @@ function fillBg(ctx, w, h) {
   let sel = 'sobelX';
   let slide = 0;       // 0..1：已扫到哪一格（共 25 格）
   let busy = false;
+  const tok = { d: false };     // 取消令牌：换卷积核 / 重来时置位
   let revealed = 0;    // 已揭示的特征图格子数
   let curCell = -1;
 
@@ -616,6 +639,7 @@ function fillBg(ctx, w, h) {
   }
   function refresh() { drawBoard(); $('nn19Kernel').textContent = sel; $('nn19Now').textContent = curCell >= 0 ? String(curCell) : '—'; }
   function setK(k) {
+    tok.d = true;                 // 换卷积核：取消进行中的扫描
     sel = k; revealReset();
     ['Prev', 'Blur', 'Edge'].forEach((id) => { const b = $('nn19' + id); if (b) b.classList.remove('on'); });
     const map = { sobelX: 'nn19Prev', blur: 'nn19Blur', edge: 'nn19Edge' };
@@ -624,22 +648,31 @@ function fillBg(ctx, w, h) {
     $('nn19What').innerHTML = `<span class="big">${KNAME[k]}</span>点「滑动扫描」：3×3 的框在 7×7 图上从左到右、从上到下滑，每盖住一块就做一次「逐位相乘再相加」，右边对应那一格就亮起来。`;
   }
   function revealReset() { revealed = 0; slide = 0; curCell = -1; }
+  function reset19() {
+    tok.d = true;                 // 重来：取消进行中的扫描
+    revealReset(); refresh();
+    $('nn19What').innerHTML = `<span class="big">${KNAME[sel]}</span>点「滑动扫描」：3×3 的框在 7×7 图上从左到右、从上到下滑，每盖住一块就做一次「逐位相乘再相加」，右边对应那一格就亮起来。`;
+  }
+  if ($('nn19Reset')) $('nn19Reset').addEventListener('click', reset19);
   $('nn19Run').addEventListener('click', async () => {
     if (busy) return;
-    busy = true; revealReset();
-    const total = 25;
-    await raf(2600, (t) => {
-      const p = easeInOut(t) * total;
-      const idx = Math.min(total - 1, Math.floor(p + 0.0001));
-      slide = (idx + easeInOut(Math.min(1, (p - idx)))) / total;
-      const newRev = Math.min(total, idx + 1);
-      if (newRev > revealed) { revealed = newRev; curCell = null; }
+    busy = true; tok.d = false; revealReset();
+    try {
+      const total = 25;
+      await raf(2600, (t) => {
+        const p = easeInOut(t) * total;
+        const idx = Math.min(total - 1, Math.floor(p + 0.0001));
+        slide = (idx + easeInOut(Math.min(1, (p - idx)))) / total;
+        const newRev = Math.min(total, idx + 1);
+        if (newRev > revealed) { revealed = newRev; curCell = null; }
+        drawBoard();
+      }, tok);
+      if (tok.d) return;
+      slide = 1; revealed = 25;
+      $('nn19Now').textContent = String(cv.conv(cv.img, cv.kernels[sel])[4][4]);
       drawBoard();
-    });
-    slide = 1; revealed = 25; busy = false;
-    $('nn19Now').textContent = String(cv.conv(cv.img, cv.kernels[sel])[4][4]);
-    drawBoard();
-    $('nn19What').innerHTML = `<span class="big">扫完了</span>同一个卷积核在整张图上「共用」——这就是卷积神经网络参数少、还能认出「边缘在哪」的原因。<br><span class="mini">换成「模糊」核：正数全变平均值，边缘就被抹平了；换成「边缘」核：周围亮中心暗的地方会被放大。</span>`;
+      $('nn19What').innerHTML = `<span class="big">扫完了</span>同一个卷积核在整张图上「共用」——这就是卷积神经网络参数少、还能认出「边缘在哪」的原因。<br><span class="mini">换成「模糊」核：正数全变平均值，边缘就被抹平了；换成「边缘」核：周围亮中心暗的地方会被放大。</span>`;
+    } finally { busy = false; }
   });
   $('nn19Prev').addEventListener('click', () => setK('sobelX'));
   $('nn19Blur').addEventListener('click', () => setK('blur'));
@@ -656,7 +689,8 @@ function fillBg(ctx, w, h) {
   let prevCoef = null;
   let morph = 1;               // 曲线切换动画
   let errAnim = 0;             // 误差曲线增长动画
-  let showBadge = false;
+  let showBadge = false, badgeT = 0;
+  let animTok = { d: false };      // 取消令牌：拖动滑杆时换新令牌，旧的立即作废
 
   function drawBoard() {
     const [w, h] = sizeCanvas(board);
@@ -739,18 +773,21 @@ function fillBg(ctx, w, h) {
     else if (deg >= 6) msg = `次数 <b>${deg}</b>：训练 ${c.train.toFixed(3)} 已很低，但测试涨到 ${c.test.toFixed(3)}——<b>过拟合</b>：它把噪声也背下来了，换一批数据就不行。`;
     else msg = `次数 <b>${deg}</b>：训练 ${c.train.toFixed(3)}，测试 ${c.test.toFixed(3)}——刚刚好。`;
     $('nn20What').innerHTML = msg + `<br><span class="mini">训练误差一直降、测试误差先降后升；两条线开始「分叉」的那个点，就是过拟合的开始。</span>`;
-    if (!showBadge && deg >= 3 && deg <= 5) { showBadge = true; badgeT = 0; raf(700, (t) => { badgeT = easeOut(t); if (t >= 1) badgeT = 1.02; drawBoard(); }); }
+    if (!showBadge && deg >= 3 && deg <= 5) { showBadge = true; badgeT = 0; raf(700, (t) => { badgeT = easeOut(t); if (t >= 1) badgeT = 1.02; drawBoard(); }, animTok); }
   }
   let lastDeg = 1;
   async function setDeg(d) {
+    animTok.d = true;
+    const tk = { d: false }; animTok = tk;
     prevCoef = of.curve[deg - 1].coef; lastDeg = deg; deg = d;
     $('nn20DegO').textContent = deg;
     morph = 0; errAnim = 0;
     refresh();
-    await raf(520, (t) => { morph = t; errAnim = t; drawBoard(); });
+    await raf(520, (t) => { morph = t; errAnim = t; drawBoard(); }, tk);
+    if (tk.d) return;
     morph = 1; errAnim = 1; prevCoef = null; refresh();
   }
   $('nn20DegSlider').addEventListener('input', (e) => { setDeg(+e.target.value); });
-  $('nn20Reset').addEventListener('click', () => { $('nn20DegSlider').value = 1; prevCoef = null; morph = 1; deg = 1; $('nn20DegO').textContent = '1'; showBadge = false; refresh(); });
+  $('nn20Reset').addEventListener('click', () => { animTok.d = true; $('nn20DegSlider').value = 1; prevCoef = null; morph = 1; errAnim = 1; deg = 1; $('nn20DegO').textContent = '1'; showBadge = false; refresh(); });
   refresh();
 })();
