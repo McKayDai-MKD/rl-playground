@@ -1834,5 +1834,120 @@ export function makeEvPhm(overrides) {
   function tripKm(soh) { return soh >= 85 ? 180 : soh >= 75 ? 120 : 70; }
 
   return { cfg, simulate, evaluateThreshold, sweep, allowFast, tripKm };
+}/*---------------------------------------------------------------------------
+   扰动层（第 3 批）· 滚动时域重优化
+   给物流链 3 个环节各做一个「扰动 → 重新求解 → 对比成本」的最小演示。
+   重规划用同一个穷举求解器（扰动来了就再解一次，不是重新学一个 agent）。
+   规模很小，教学用。教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export function makeDisturb() {
+  /* ============ 环节 A：路线配载（6 客户顺序，扰动 = 客户 B 搬家） ============ */
+  const ADDR = {
+    customer: [
+      { id: 'A', x: 6, y: 2 }, { id: 'B', x: 10, y: 6 }, { id: 'C', x: 3, y: 8 },
+      { id: 'D', x: 7, y: 9 }, { id: 'E', x: 12, y: 2 }, { id: 'F', x: 14, y: 8 },
+    ],
+    depot: { x: 0, y: 0 },
+  };
+  function routeKm(order, addr) {
+    const pts = addr.customer;
+    let x = addr.depot.x, y = addr.depot.y, d = 0;
+    for (const id of order) { const p = pts[id - 1]; d += Math.hypot(p.x - x, p.y - y); x = p.x; y = p.y; }
+    d += Math.hypot(addr.depot.x - x, addr.depot.y - y);
+    return d;
+  }
+  function bestRoute(addr) {
+    const idx = [1, 2, 3, 4, 5, 6];
+    let best = null, bestD = Infinity;
+    const perm = idx.slice();
+    const rec = (k) => {
+      if (k === 6) { const d = routeKm(perm, addr); if (d < bestD) { bestD = d; best = perm.slice(); } return; }
+      for (let i = k; i < 6; i++) { [perm[k], perm[i]] = [perm[i], perm[k]]; rec(k + 1); [perm[k], perm[i]] = [perm[i], perm[k]]; }
+    };
+    rec(0);
+    return { order: best, km: bestD };
+  }
+  // 扰动：客户 B 搬家 (10,6)→(14,10)：原路线还最优吗？原计划在新地址下要多走多少？
+  function disturbRoute() {
+    const before = bestRoute(ADDR);
+    const after = JSON.parse(JSON.stringify(ADDR));
+    after.customer[1] = { id: 'B', x: 19, y: 2 };
+    const newBest = bestRoute(after);
+    const oldPlanKmAfter = routeKm(before.order, after);
+    return { before, after, newBest, oldPlanKmAfter, extra: oldPlanKmAfter - before.km, saved: oldPlanKmAfter - newBest.km, changed: before.order.join() !== newBest.order.join() };
+  }
+
+  /* ============ 环节 B：充电排班（2 桩 × 5 时段，扰动 = 桩A时段0 被占） ============ */
+  const CHG = {
+    nS: 5, nC: 2,
+    price: [0.35, 0.30, 0.30, 0.45, 0.60],
+    trucks: [
+      { id: 'T1', need: 2, deadline: 2, kw: 60 }, { id: 'T2', need: 1, deadline: 4, kw: 60 },
+      { id: 'T3', need: 2, deadline: 4, kw: 60 }, { id: 'T4', need: 1, deadline: 3, kw: 60 },
+    ],
+  };
+  function chgEval(plan, cfg, blocked) {
+    const occ = Array.from({ length: cfg.nC }, () => new Array(cfg.nS).fill(null));
+    let conflict = 0, out = 0;
+    for (let i = 0; i < cfg.trucks.length; i++) {
+      const p = plan[i], need = cfg.trucks[i].need;
+      for (let k = 0; k < need; k++) {
+        const sl = p.start + k;
+        if (sl >= cfg.nS || p.c < 0 || p.c >= cfg.nC) { out++; continue; }
+        if (occ[p.c][sl] !== null) conflict++; else occ[p.c][sl] = i;
+      }
+    }
+    if (blocked) for (const b of blocked) { const [c, sl] = b.split(',').map(Number); if (occ[c][sl] !== null) conflict++; }
+    let late = 0;
+    for (let i = 0; i < cfg.trucks.length; i++) { const end = plan[i].start + cfg.trucks[i].need; if (end > cfg.trucks[i].deadline) late += (end - cfg.trucks[i].deadline) * 120; }
+    let elec = 0; for (let c = 0; c < cfg.nC; c++) for (let sl = 0; sl < cfg.nS; sl++) if (occ[c][sl] !== null) elec += 30 * cfg.price[sl];
+    return { feasible: conflict === 0 && out === 0, conflict, late, elec, cost: elec + late };
+  }
+  function chgBest(cfg, blocked) {
+    const options = cfg.trucks.map((t) => { const o = []; for (let c = 0; c < cfg.nC; c++) for (let s = 0; s <= cfg.nS - t.need; s++) o.push({ c, start: s }); return o; });
+    let best = null; const plan = new Array(cfg.trucks.length);
+    const rec = (i) => {
+      if (i === cfg.trucks.length) { const r = chgEval(plan, cfg, blocked); if (r.feasible && (!best || r.cost < best.cost)) best = { plan: plan.map((q) => ({ ...q })), ...r }; return; }
+      for (const o of options[i]) { plan[i] = o; rec(i + 1); }
+    };
+    rec(0);
+    return best;
+  }
+  function disturbCharge() {
+    const before = chgBest(CHG, null);
+    const blocked = ['0,0'];           // 桩 A 时段 0 被占
+    const after = chgBest(CHG, blocked);
+    const oldAtBlocked = chgEval(before.plan, CHG, blocked);
+    return { before, blocked, after, oldAtBlocked, extra: oldAtBlocked.cost - before.cost, saved: oldAtBlocked.cost - after.cost };
+  }
+
+  /* ============ 环节 C：路线配载 + 临时插单（7 个点 · 新增客户 G） ============ */
+  // 扰动 = 临时插单：新增客户 G (9, 3)，必须加进路线。
+  // 衡量：原路线（按原顺序 6 点）在新客户下要多绕多少；重规划后（7 点重新排）能省多少。
+  function disturbInsert() {
+    const base = ADDR;
+    const G = { id: 'G', x: 9, y: 3 };
+    // 原计划路线（对 6 点最优）
+    const before = bestRoute(base);
+    // 原路线把 G 插在最后 appended
+    const oldKm = routeKm(before.order, base);
+    // 原路线 + G 放尾部（粗暴接单）
+    const appendOrder = before.order.concat([7]);
+    const withG = JSON.parse(JSON.stringify(base));
+    withG.customer = base.customer.map((p) => ({ ...p })).concat([G]);
+    const appendKm = routeKm(appendOrder, withG);
+    // 重规划：7! = 5040 全排
+    const idx = [1, 2, 3, 4, 5, 6, 7];
+    let best = null, bestD = Infinity;
+    const perm = idx.slice();
+    const rec = (k) => {
+      if (k === 7) { const d = routeKm(perm, withG); if (d < bestD) { bestD = d; best = perm.slice(); } return; }
+      for (let i = k; i < 7; i++) { [perm[k], perm[i]] = [perm[i], perm[k]]; rec(k + 1); [perm[k], perm[i]] = [perm[i], perm[k]]; }
+    };
+    rec(0);
+    return { before: { order: before.order, km: oldKm }, append: { order: appendOrder, km: appendKm }, best: { order: best, km: bestD }, extra: appendKm - oldKm, saved: appendKm - bestD, newCustomer: G };
+  }
+
+  return { ADDR, disturbRoute, CHG, disturbCharge, disturbInsert };
 }
 

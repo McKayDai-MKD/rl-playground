@@ -393,7 +393,7 @@ a.card:hover .cgo{opacity:1}
       <a href="#evvrplab"><b>29 带电量的路线</b><span>跑得完再谈最短</span></a><i>→</i>
       <a href="#phmlab"><b>30 电池健康</b><span>SOH 阈值怎么定</span></a>
     </div>
-    <p class="flowbar-note">这一段把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算、路线跑不跑得完、电池健康怎么管</b>。扰动层还在后面。</p>
+    <p class="flowbar-note">这一段把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算、路线跑不跑得完、电池健康怎么管</b>。<a href="#dstlab" style="color:var(--acc-2)">↓ 扰动与协同层（滚动时域重优化）</a>：客户搬家、桩被占、临时插单，看「原计划直接套」和「重规划」差多少。</p>
   </div>
 
   <section class="sec" id="packlab">
@@ -917,6 +917,38 @@ a.card:hover .cgo{opacity:1}
     </details>
   </section>
 
+  <!-- ===================== 电动化车队 · 扰动与协同层（第 3 批） ===================== -->
+  <section class="sec" id="dstlab">
+    <div class="sec-h">
+      <span class="sec-n">扰动与协同 · 滚动时域重优化</span>
+      <h2>计划赶不上变化：扰动来了，重解一次就行</h2>
+    </div>
+    <p class="sec-sub">前面每个实验都是「题定好了，求解器跑一遍」。真实物流不是这样：<b>客户搬家了、桩被占了、临时插单了</b>——<b>扰动来了</b>。这时候真实系统不是「重新训练一个模型」，而是<b>把手上的计划丢给同一个求解器，再解一次</b>。下面挑 3 个环节，看「原计划直接套新情况」和「重规划」差多少。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 什么是「滚动时域重优化」？</b>在规划的时间窗内先算一版；扰动发生后把窗口往前滚，<b>用同一个目标、同一套约束再解一次</b>——新的最优就是「重规划」。</p>
+        <p><b>② 为什么不给扰动单独训个智能体？</b>真实控制系统是「重新求解」而不是「重新学习」：约束变了，求解器会跟着变；决策逻辑不用重训。</p>
+        <p><b>③ 看什么？</b>看「原计划直接套新情况」会比「重规划」多花多少——这就是<b>扰动不做协同的代价</b>。</p>
+      </div>
+    </div>
+    <div class="stepper" id="dstStep">
+      <div class="ga-left">
+        <canvas id="dstBoard" class="board" width="420" height="420" role="img" aria-label="扰动与协同：三个环节的 原计划 / 直接套新情况 / 重规划 三根成本对比条"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="dstWhat" aria-live="polite"></div>
+        <div class="stepctl">
+          <button class="btn on" id="dstTabA">A 路线：客户搬家</button>
+          <button class="btn" id="dstTabB">B 充电：桩被占</button>
+          <button class="btn" id="dstTabC">C 路线：临时插单</button>
+          <button class="btn" id="dstReset">重来</button>
+        </div>
+        <p class="cap">每个环节的「重规划」都是把同一个穷举求解器再跑一遍：约束/数据变了，解就变了。</p>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="cross">
     <div class="verdict" style="margin-bottom:18px">
       <h3>配板的另一种解法：OR-Tools</h3>
@@ -962,5 +994,6 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/chg-lab.js"></script>
 <script type="module" src="/assets/evvrp-lab.js"></script>
 <script type="module" src="/assets/phm-lab.js"></script>
+<script type="module" src="/assets/disturb-lab.js"></script>
 </body>
 </html>
