@@ -286,6 +286,11 @@ details.more summary::before{content:"补充实验 ";font-family:var(--mono);fon
 /* chart */
 .chart{width:100%;height:140px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 
+/* scroll wrapper: 表格在小屏可横向滚动，不撑破页面 */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+@media(max-width:520px){.units-tbl{font-size:12px}.units-tbl th,.units-tbl td{padding:6px 8px 6px 0}.units-tbl td:first-child{white-space:normal!important;min-width:0!important}}
+@media(max-width:520px){.units-tbl{font-size:12px}.units-tbl th,.units-tbl td{padding:6px 8px 6px 0}.units-tbl td:first-child{white-space:normal!important;min-width:0!important}}
+
 /* table */
 .tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
 .tbl th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);font-weight:500;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
@@ -717,7 +722,7 @@ details.segcfg[open] summary::before{content:"− "}
         <p><b>① 和实验 14 有什么不同？</b>14 是「禁行路网 → 绕路」，29 是「<b>电量不够 → 必须先绕去充电站</b>」。路是同一张图，约束换成了「续航」。</p>
         <p><b>② 为什么用穷举？</b>6 个客户的顺序只有 6! = 720 种，再乘「充不充电」2 种 = 1440 种，<b>全试一遍就是真答案</b>。这就是小规模教学的好处：能核对。</p>
         <p><b>③ 贪心为什么不是最优？</b>最近邻只看「下一步谁最近」，可能先去了一个顺路但把电量耗光的客户，后面反而绕远。穷举把「续航」一并算了进去。</p>
-      <p><b>④ 冷链下「最短里程」和「最短时间」不是一条路线。</b>每个客户有收货时间窗（release）要等——先到要等，等的是时间不是里程。所以<b>里程最优 46.6 km（122 分钟）</b> 和 <b>时间最优 51.8 km（114 分钟）</b> 会分叉：多跑 5 km，省 8 分钟。</p>
+      <p><b>④ 三个目标，三条路线。</b>客户有<b>最晚到达时间（due）</b>：A 70 分钟、D 55 分钟、F 85 分钟内要到，晚了每分钟罚 0.8 元。<b>「只看里程」= 48.8 km 但晚到 36 分钟</b>（不划算）；<b>「只看时间」= 51.8 km、114 分钟、晚到 10 分钟</b>；<b>「算总成本」= 48.8 km + 0 晚到</b>，三条路线互不相同。所以时间目标必须配「迟到罚」，否则就只是「里程 ÷ 常数」。</p>
       </div>
     </div>
     <div class="stepper" id="vrpStep">
@@ -731,6 +736,7 @@ details.segcfg[open] summary::before{content:"− "}
           <div class="stat"><span class="k">路线顺序</span><span class="v" id="vrpOrder">—</span></div>
           <div class="stat"><span class="k">中途充电</span><span class="v" id="vrpCharge">—</span></div>
           <div class="stat"><span class="k">在途时间</span><span class="v" id="vrpTime">—</span></div>
+          <div class="stat"><span class="k">晚到</span><span class="v" id="vrpLate">—</span></div>
           <div class="stat"><span class="k">状态</span><span class="v" id="vrpState">—</span></div>
         </div>
         <div class="steplist" id="vrpSteps" aria-label="记录下来的路线，点一下回看"></div>
@@ -825,13 +831,31 @@ details.segcfg[open] summary::before{content:"− "}
     </details>
   </section>
 
+  <!-- ===================== 口径统一（units） ===================== -->
+  <section class="sec" id="units" style="border-top:1px dashed var(--line);padding-bottom:8px">
+    <div class="sec-h">
+      <span class="sec-n">先统一口径</span>
+      <h2>这 4 个实验（加扰动层）的「单位」怎么读</h2>
+    </div>
+    <p class="sec-sub">一个架构师最先看的是<b>单位</b>：不同单位不能直接比大小。下面这张表就是本页所有数字的读法——<b>同一页里 4 种单位 → 统一成 2 种（元 / 分钟）</b>，凡是混用的地方都在这说明。</p>
+    <div class="scroll"><table class="tbl units-tbl" style="table-layout:auto">
+      <tr><th style="white-space:nowrap">实验</th><th style="white-space:nowrap">成本叫什么</th><th style="white-space:nowrap">单位</th><th>里面有什么</th><th>换算</th></tr>
+      <tr><td style="white-space:nowrap;min-width:88px"><b>27 电动货车</b></td><td>总成本</td><td><b>元</b></td><td>迟到分钟×40 元 + 抛锚 200 元 + 耗电 kWh×1.2 元</td><td>迟到 1 分钟 = 40 元；1 kWh = 1.2 元</td></tr>
+      <tr><td style="white-space:nowrap;min-width:88px"><b>28 充电排班</b></td><td>总费用</td><td><b>元</b></td><td>电费（kWh×时段电价）+ 迟到时段×120 元</td><td>迟到 1 个时段（30 分钟）= 120 元</td></tr>
+      <tr><td style="white-space:nowrap;min-width:88px"><b>29 带电量路线</b></td><td>总成本</td><td><b>元</b></td><td>里程 km×1 元 + 充电罚 12 元 + 晚到分钟×0.8 元</td><td>里程 1 km = 1 元；晚到 1 分钟 = 0.8 元</td></tr>
+      <tr><td style="white-space:nowrap;min-width:88px"><b>30 电池健康</b></td><td>总成本</td><td><b>元</b></td><td>误报×110 元 + 漏报×1800 元</td><td>1 次误报 = 110 元；1 次漏报 = 1800 元（≈16 次误报）</td></tr>
+      <tr><td style="white-space:nowrap;min-width:88px"><b>扰动层</b></td><td>A / C 是 km · B 是 元</td><td><b>km / 元</b></td><td>路线扰动按里程差比；排班扰动按钱比</td><td>单位跟着业务走，不硬凑</td></tr>
+    </table></div>
+    <p class="mini" style="margin-top:8px;color:var(--text-3)">口径说明：① 所有「元」都是教学币值，不是真实报价；② 权重（40/0.8/120…）是<b>可争论的业务决策</b>，不是数学常数——改它最优解就变；③ 27 的 40 元/分钟、29 的 0.8 元/分钟 差 50 倍，不是矛盾：27 是「一车一单」的违约罚，29 是「多点配送」的迟到分摊；④ 冷链下还多一条 <b>断链（温度越界）= 不可逆阶跃损失</b>——不计入上面的元，直接判「不可行」。</p>
+  </section>
+
   <!-- ===================== 电动化车队 · 实验 27 ===================== -->
   <section class="sec" id="evlab">
     <div class="sec-h">
       <span class="sec-n">实验 27 · 电动化车队 · 电耗与补能</span>
       <h2>电动货车：电花在哪了</h2>
     </div>
-    <p class="sec-sub">一辆电动货车要跑 5 段路：起点 → 客户 A → 客户 B → 客户 C → 充电站 → 终点。每一段可以<b>匀速</b>或<b>快跑</b>（快跑多耗 28% 的电），路过<b>充电站</b>还能<b>慢充</b>（+25% 电、12 分钟）或<b>快充</b>（+50% 电、18 分钟）。<b>迟到要罚分、抛锚重罚</b>。<br><b>冷链增补</b>：载什么货决定制冷怎么耗电——普货不制冷；生鲜 0–4℃、冷冻 −18℃、药品 2–8℃ 各有窗口，制冷按<b>时间</b>耗电（不是按里程），越界直接断链。</p>
+    <p class="sec-sub">一辆电动货车要跑 5 段路：起点 → 客户 A → 客户 B → 客户 C → 充电站 → 终点。每一段可以<b>匀速</b>或<b>快跑</b>（快跑多耗 28% 的电），路过<b>充电站</b>还能<b>慢充</b>（+25% 电、12 分钟）或<b>快充</b>（+50% 电、18 分钟）。<b>迟到要罚 40 元/分、抛锚重罚</b>。<br><b>冷链增补</b>：载什么货决定制冷怎么耗电——普货不制冷；生鲜 0–4℃、冷冻 −18℃、药品 2–8℃ 各有窗口，制冷按<b>时间</b>耗电（不是按里程），越界直接断链。</p>
 
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
@@ -916,10 +940,10 @@ details.segcfg[open] summary::before{content:"− "}
           <span class="fx-tok">开门 × 0.35 kWh</span>
         </div>
         <div class="fx-row">
-          <span class="fx-tok">总成本</span><span class="fx-op">=</span>
-          <span class="fx-tok">迟到分钟 × 40</span><span class="fx-op">+</span>
-          <span class="fx-tok">抛锚罚 200</span><span class="fx-op">+</span>
-          <span class="fx-tok">kWh × 1.2</span>
+          <span class="fx-tok">总成本（元）</span><span class="fx-op">=</span>
+          <span class="fx-tok">迟到分钟 × 40 元</span><span class="fx-op">+</span>
+          <span class="fx-tok">抛锚罚 200 元</span><span class="fx-op">+</span>
+          <span class="fx-tok">kWh × 1.2 元</span>
         </div>
         <div class="fx-note"><b>怎么读</b>：这个模型里电耗是已知确定性公式，所以「最优解」可以穷举 4⁵ 种走法直接找出来——这就是「已知模型用 DP / 穷举，不用 RL」的道理。</div>
         <div><button class="fx-play" type="button" data-play="ev">▶ 播放</button></div>

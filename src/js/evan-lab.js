@@ -113,13 +113,13 @@ const EV = (() => {
     const cur = viewing != null ? steps[viewing] : null;
     const r = cur ? cur.res : ev.evaluate(acts, load, temp, cargo, doors, preCool, segOpt());
     $('evSoc').textContent = Math.round(r.socPct) + '%';
-    $('evCost').textContent = fmtCost(r.cost) + ' 分';
+    $('evCost').textContent = fmtCost(r.cost) + ' 元';
     $('evTime').textContent = r.t + ' 分';
     $('evKwh').textContent = r.kwh.toFixed(1) + ' kWh';
     const st = $('evState');
     if (st) {
       const tempBad = r.tempOk === false;
-      st.textContent = r.feasible ? (preCool ? '✓ 可行（已预冷）' : '✓ 可行') : (tempBad ? '✗ 断链（温度越界）' : r.minSoc < 0 ? '✗ 抛锚（电量归零）' : r.late > 0 ? `✗ 迟到 ${r.late} 分` : '✗ 不可行');
+      st.textContent = r.feasible ? (preCool ? '✓ 可行（已预冷）' : '✓ 可行') : (tempBad ? '✗ 断链（温度越界）' : r.minSoc < 0 ? '✗ 抛锚（电量归零）' : r.late > 0 ? `✗ 迟到 ${r.late} 分钟` : '✗ 不可行');
       st.style.color = r.feasible ? 'var(--ok)' : 'var(--acc)';
     }
     // 最优对照提示
@@ -127,10 +127,10 @@ const EV = (() => {
     if (cmp) {
       if (best) {
         const diff = Math.round(r.cost - best.cost);
-        cmp.innerHTML = `穷举最优 <b>${fmtCost(best.cost)}</b> 分　你的方案 <b>${fmtCost(r.cost)}</b> 分` +
-          (diff > 0 ? `　<span style="color:var(--acc)">差 ${diff} 分</span>` : diff < 0 ? '　（比最优还低？说明你发现了一个更好的）' : '　<span style="color:var(--ok)">一样</span>') +
-          (qRes ? `<br><span class="mini">Q 表（时间进状态）：${fmtCost(qRes.cost)} 分 ${qRes.feasible ? '✓ 可行' : '✗ 不可行'}；` +
-            `Q 表（时间不进状态）：${fmtCost(qNoTimeRes.cost)} 分 ${qNoTimeRes.feasible ? '✓ 可行（学歪了，比最优差）' : '✗ 不可行'}</span>` : '');
+        cmp.innerHTML = `穷举最优 <b>${fmtCost(best.cost)}</b> 元　你的方案 <b>${fmtCost(r.cost)}</b> 元` +
+          (diff > 0 ? `　<span style="color:var(--acc)">差 ${diff} 元</span>` : diff < 0 ? '　（比最优还低？说明你发现了一个更好的）' : '　<span style="color:var(--ok)">一样</span>') +
+          (qRes ? `<br><span class="mini">Q 表（时间进状态）：${fmtCost(qRes.cost)} 元 ${qRes.feasible ? '✓ 可行' : '✗ 不可行'}；` +
+            `Q 表（时间不进状态）：${fmtCost(qNoTimeRes.cost)} 元 ${qNoTimeRes.feasible ? '✓ 可行（学歪了，比最优差）' : '✗ 不可行'}</span>` : '');
       } else if (soh < 85) {
         cmp.innerHTML = `<br><span class="mini">SOH ${soh}%：满电续航从 ${ev.cfg.fullKm} km 折成 <b>${Math.round(ev.cfg.fullKm * ((0.75 + 0.25 * Math.max(0, Math.min(1, (soh - 65) / 20)))))} km</b>——老电池跑同样的路更吃紧，点「穷举最优」看还能不能跑完。</span>`;
       } else cmp.innerHTML = '';
@@ -142,7 +142,7 @@ const EV = (() => {
         ? `SOH <b>${soh}%</b>：满电可跑 <b>${eff} km</b>（新电池 ${ev.cfg.fullKm} km）——老电池跑同样的路更吃紧。`
         : `SOH 低于 85% → 满电续航线性打折（85% 时 100%，65% 时 75%）：老电池跑同样的路更吃紧。当前 ${soh}%，续航 ${eff} km。`;
     }
-    $('evWhat').innerHTML = `<b>${cur ? '回看第 ' + (cur.i + 1) + ' 段' : '当前方案'}</b>：总成本 <b>${fmtCost(r.cost)}</b> 分 —— 迟到 ${r.late} 分、耗电 ${r.kwh.toFixed(1)} kWh、终电量 ${Math.round(r.socPct)}%。` +
+    $('evWhat').innerHTML = `<b>${cur ? '回看第 ' + (cur.i + 1) + ' 段' : '当前方案'}</b>：总成本 <b>${fmtCost(r.cost)}</b> 元 —— 迟到 ${r.late} 分、耗电 ${r.kwh.toFixed(1)} kWh、终电量 ${Math.round(r.socPct)}%。` +
       `<br><span class="mini">点画布上的任一段路面（或下方按钮）切换动作；点「穷举最优」看真答案长什么样；「用 Q 表学一次」看表格法在连续量上的极限。</span>`;
     drawBoard();
     paintSteplist();
@@ -153,7 +153,7 @@ const EV = (() => {
     if (!box) return;
     box.innerHTML = steps.map((st, i) => {
       const cls = 'st' + (viewing === i ? ' on' : '') + (st.res.feasible ? '' : ' bad');
-      return `<button type="button" class="${cls}" data-step="${i}">${st.res.feasible ? '✓' : '✗'} ${fmtCost(st.res.cost)} 分</button>`;
+      return `<button type="button" class="${cls}" data-step="${i}">${st.res.feasible ? '✓' : '✗'} ${fmtCost(st.res.cost)} 元</button>`;
     }).join('');
   }
 

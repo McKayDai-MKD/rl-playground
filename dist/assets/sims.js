@@ -1774,15 +1774,19 @@ export const EV_VRP = {
   vKmh: 50,                    // 平均速度 km/h（冷链下「最短里程」≠「最短时间」→ 分开算）
   chargeTimeMin: 18,           // 一次充电耗时（分钟）
   serviceMin: 8,               // 每个客户驻留（开门/装卸）分钟
-  // release = 最早可服务分钟（冷链：客户有自己的收货窗口；先到要等）→ 时间目标与里程目标会分叉
+  // release = 最早可服务分钟（先到要等）；due = 最晚到达分钟（晚到按分钟罚，硬时间窗）
+  //   ★ 没有 due 就不叫「时间目标」：时间 = 里程 ÷ 常数，分叉全靠一个 release 巧劲。
+  //   A 上午 11:10 前、D 10:55 前、F 11:25 前要到；其余客户没时限。
+  //   → 三个目标各走不同路线：里程 46.6 km / 时间 51.8 km 但 114 分 / 成本 48.8 km 且 0 迟到。
   customers: [
-    { id: 'A', x: 6,  y: 2,  release: 0 },
-    { id: 'B', x: 10, y: 6,  release: 0 },
-    { id: 'C', x: 3,  y: 8,  release: 0 },
-    { id: 'D', x: 7,  y: 9,  release: 0 },
-    { id: 'E', x: 12, y: 2,  release: 0 },
-    { id: 'F', x: 14, y: 8,  release: 40 },
+    { id: 'A', x: 6,  y: 2,  release: 0,  due: 70 },
+    { id: 'B', x: 10, y: 6,  release: 0,  due: null },
+    { id: 'C', x: 3,  y: 8,  release: 0,  due: null },
+    { id: 'D', x: 7,  y: 9,  release: 0,  due: 55 },
+    { id: 'E', x: 12, y: 2,  release: 0,  due: null },
+    { id: 'F', x: 14, y: 8,  release: 40, due: 85 },
   ],
+  latePenalty: 0.8,             // 晚到 1 分钟的成本（元/分）——和 1 元/km 同一「元」口径，可直接相加
   station: { x: 8, y: 4 },      // 中途唯一的充电站（可以经过，也可以不经过）
   range: 40,                    // 满电可跑里程（教学）——不够跑全程，必须中途充电
   chargeAdd: 0.8,               // 到站充一次，电量补满 80%
@@ -1818,7 +1822,7 @@ export function makeEvVrp(overrides) {
     const effRange = cfg.range * sohF;      // 本次「满电能跑多少 km」
     let x = cfg.depot.x, y = cfg.depot.y;
     let remain = effRange, total = 0, charged = 0, feasible = true, chargeAt = -1, nCharge = 0;
-    let tMin = 0;                         // 累计时间（分钟）
+    let tMin = 0, lateMin = 0;            // 累计时间（分钟）、晚到分钟（> due 的部分）
     for (let k = 0; k < n; k++) {
       const c = cfg.customers[order[k] - 1];
       let d = Math.hypot(c.x - x, c.y - y);
@@ -1829,13 +1833,15 @@ export function makeEvVrp(overrides) {
         tMin += ds / cfg.vKmh * 60 + cfg.chargeTimeMin;
         // 到客户后若早于窗口 → 等
         if (c.release != null && tMin < c.release) tMin = c.release;
+        if (c.due != null && tMin > c.due) lateMin += tMin - c.due;
         tMin += cfg.serviceMin;
         continue;
       }
-      if (d > remain) { feasible = false; return { total: total + d + cfg.chargePenalty, km: total + d, timeMin: Math.round(tMin + d / cfg.vKmh * 60), feasible, charged, chargeAt, nCharge, effRange, x: c.x, y: c.y }; }
+      if (d > remain) { feasible = false; return { total: total + d + cfg.chargePenalty, km: total + d, timeMin: Math.round(tMin + d / cfg.vKmh * 60), late: lateMin, feasible, charged, chargeAt, nCharge, effRange, x: c.x, y: c.y }; }
       total += d; remain -= d; x = c.x; y = c.y;
       tMin += d / cfg.vKmh * 60;
       if (c.release != null && tMin < c.release) tMin = c.release;   // 等窗口开
+      if (c.due != null && tMin > c.due) lateMin += tMin - c.due;     // 晚到 → 计迟到分钟
       tMin += cfg.serviceMin;
     }
     // 回仓库
@@ -1844,49 +1850,47 @@ export function makeEvVrp(overrides) {
     else if (back > remain) { feasible = false; }
     total += back;
     tMin += back / cfg.vKmh * 60;
-    return { total: total * cfg.speedCostPerKm + charged * cfg.chargePenalty, km: total,
+    // 总成本（元）= 里程 × 1 元/km + 充电罚 12 + 晚到分钟 × 0.8 元/分 —— 同一「元」口径，可直接相加
+    return { total: total * cfg.speedCostPerKm + charged * cfg.chargePenalty + lateMin * cfg.latePenalty, km: total,
       timeMin: Math.round(tMin),
+      late: lateMin, lateCost: lateMin * cfg.latePenalty,
       feasible, charged, chargeAt, nCharge, effRange };
   }
 
   // 穷举 6! = 720 条顺序 × 2 种是否用充电站
   // opts = { fleetSoh }（可选，SOH 联动；不传 = 原行为）
+  // 穷举 6! = 720 条顺序 × 2 种是否用充电站。
+  //   默认按「总成本」选（里程 + 充电罚 + 晚到分钟 × 0.8）；
+  //   opts.objective = 'km' → 按里程选（教学里用来对比「只看里程会怎样」）；
+  //   opts.objective = 'time' → 按在途时间选（同 bruteForceByTime）。
+  //   opts = { fleetSoh, objective }（都可不传）
   function bruteForce(opts) {
+    const o = opts || {};
+    const obj = o.objective || 'cost';
     const idx = [1, 2, 3, 4, 5, 6];
-    let best = null, bestAny = null;
+    let best = null, bestAny = null, bestKm = null;
     const perm = idx.slice();
     const permute = (k) => {
       if (k === n) {
         for (const useSt of [false, true]) {
-          const r = evaluate(perm, useSt, opts);
+          const r = evaluate(perm, useSt, o);
           const rec = { order: perm.slice(), useStation: useSt, ...r };
-          if (r.feasible && (!best || r.total < best.total)) best = rec;
+          const key = obj === 'km' ? r.km : obj === 'time' ? r.timeMin : r.total;
+          if (r.feasible && (!best || key < (obj === 'km' ? best.km : obj === 'time' ? best.timeMin : best.total))) best = rec;
           if (!bestAny || r.total < bestAny.total) bestAny = rec;
+          if (r.feasible && (!bestKm || r.km < bestKm.km)) bestKm = rec;
         }
         return;
       }
       for (let i = k; i < n; i++) { [perm[k], perm[i]] = [perm[i], perm[k]]; permute(k + 1); [perm[k], perm[i]] = [perm[i], perm[k]]; }
     };
     permute(0);
-    return { best, bestAny, totalCombos: 720 * 2 };
+    return { best, bestAny, bestKm, totalCombos: 720 * 2 };
   }
 
   // 对照目标：按「在途时间」最优（同一套穷举，只是目标函数换成 timeMin）
   function bruteForceByTime(opts) {
-    const idx = [1, 2, 3, 4, 5, 6];
-    let best = null; const perm = idx.slice();
-    const rec = (k) => {
-      if (k === n) {
-        for (const useSt of [false, true]) {
-          const r = evaluate(perm, useSt, opts);
-          if (r.feasible && (!best || r.timeMin < best.timeMin)) best = { order: perm.slice(), useStation: useSt, ...r };
-        }
-        return;
-      }
-      for (let i = k; i < n; i++) { [perm[k], perm[i]] = [perm[i], perm[k]]; rec(k + 1); [perm[k], perm[i]] = [perm[i], perm[k]]; }
-    };
-    rec(0);
-    return best;
+    return bruteForce(Object.assign({}, opts || {}, { objective: 'time' })).best;
   }
 
   // 对照：最近邻贪心（从仓库出发，每次去最近的没去过客户）

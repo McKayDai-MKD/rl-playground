@@ -12,7 +12,7 @@ const VRP = (() => {
   const ctx = board.getContext('2d');
   const vrp = makeEvVrp();
 
-  let best = null, greedy = null;
+  let best = null, greedy = null, bestKm = null;
   let viewing = null;
   let steps = [];
   let busy = false;
@@ -111,6 +111,7 @@ const VRP = (() => {
       $('vrpOrder').textContent = (cur ? cur.label : (r === greedy ? '贪心 ' : '最优 ')) + r.order.filter(Boolean).map((o) => 'ABCDEF'[o - 1]).join('→');
       $('vrpCharge').textContent = r.charged ? '是（中途 1 次）' : '否';
       if ($('vrpTime')) $('vrpTime').textContent = (r.timeMin != null ? r.timeMin + ' 分' : '—');
+      if ($('vrpLate')) $('vrpLate').textContent = Math.round(r.late || 0) + ' 分';
       const st = $('vrpState');
       if (st) { st.textContent = r.feasible ? '✓ 可行' : '✗ 电量不够'; st.style.color = r.feasible ? 'var(--ok)' : 'var(--acc)'; }
     } else {
@@ -126,10 +127,12 @@ const VRP = (() => {
         : `SOH 低于 85% → 有效续航线性打折（85% 时 100%，65% 时 75%）。当前 ${soh}%，续航 ${vrp.cfg.range} km。`;
     }
     if (bt && bd) {
+      const bkm = bestKm;   // 按「最短里程」选出来的那条（bruteForce 的 bestKm 字段）
       const same = bd && bt && bd.order.join() === bt.order.join();
+      const lateTxt = (x) => `晚到 ${Math.round(x.late || 0)} 分`;
       $('vrpTimeNote').innerHTML = same
-        ? `<span class="mini">本图「最短里程」与「最短时间」是<b>同一条路线</b>（${bt.km.toFixed(1)} km · ${bt.timeMin} 分钟）——冷链下两者常不同，因为制冷是时间函数。</span>`
-        : `<span class="mini">「最短里程」= ${bd.km.toFixed(1)} km（${bd.timeMin} 分钟）　「最短时间」= <b>${bt.km.toFixed(1)} km（${bt.timeMin} 分钟）</b>——两者不是同一条路线！</span>`;
+        ? `<span class="mini">本图「成本最优」与「时间最优」是<b>同一条路线</b>（${bt.km.toFixed(1)} km · ${bt.timeMin} 分钟）——换个时间窗它们就会分叉。</span>`
+        : `<span class="mini"><b>三个目标，三条路线</b>：<br>「最短里程」= ${bkm ? bkm.km.toFixed(1) : '—'} km（${bkm ? bkm.timeMin : '—'} 分钟，${bkm ? lateTxt(bkm) : ''}）　→　「最短时间」= ${bt.km.toFixed(1)} km（${bt.timeMin} 分钟，${lateTxt(bt)}）<br>「成本最优」= ${bd.km.toFixed(1)} km（${bd.timeMin} 分钟，${lateTxt(bd)}）——按「里程 + 充电罚 + 晚到分钟×0.8 元」选出来的。</span>`;
     }
     if (cmp) {
       if (best && greedy) {
@@ -140,7 +143,7 @@ const VRP = (() => {
       } else cmp.innerHTML = '';
     }
     $('vrpWhat').innerHTML = r
-      ? `<b>${cur ? '回看' : (r === best ? '穷举最优' : '当前路线')}</b>：顺序 <b>${r.order.filter(Boolean).map((o) => 'ABCDEF'[o - 1]).join(' → ')}</b>，总成本 <b>${Math.round(r.total)}</b> 元。` +
+      ? `<b>${cur ? '回看' : (r === best ? '穷举最优' : '当前路线')}</b>：顺序 <b>${r.order.filter(Boolean).map((o) => 'ABCDEF'[o - 1]).join(' → ')}</b>，总成本 <b>${Math.round(r.total)}</b> 元（里程 ${r.km.toFixed(1)} 元 + 充电罚 ${r.charged ? 12 : 0} 元 + 晚到 ${Math.round(r.late || 0)} 分钟 × 0.8 = ${Math.round(r.lateCost || 0)} 元）。` +
         `<br><span class="mini">${r.charged ? '中途在充电站补了一次电，所以跑得完。' : '全程没充电也跑得完——但换一条更短的路可能就不行了。'}</span>`
       : '<b>还没算过。</b>点「穷举最优」看真答案，点「最近邻贪心」看「只看眼前最近」怎么会多花钱。';
     drawBoard();
@@ -160,6 +163,7 @@ const VRP = (() => {
     if (busy) return; busy = true;
     const b = vrp.bruteForce({ fleetSoh: soh });
     best = b.best;
+    bestKm = b.bestKm;
     if (best) { steps = [{ ...best, label: '穷举 ', i: 0 }]; viewing = null; }
     refresh(); busy = false;
   }
@@ -172,7 +176,7 @@ const VRP = (() => {
     viewing = null; refresh(); busy = false;
   }
   function resetAll() {
-    best = null; greedy = null; viewing = null; steps = []; soh = 100;
+    best = null; greedy = null; bestKm = null; viewing = null; steps = []; soh = 100;
     if ($('vrpSoh')) $('vrpSoh').value = '100';
     refresh();
   }
@@ -182,7 +186,7 @@ const VRP = (() => {
   bind('vrpGreedy', runGreedy);
   bind('vrpReset', resetAll);
   const sohSl = $('vrpSoh');
-  if (sohSl) sohSl.addEventListener('input', (e) => { soh = +e.target.value; best = null; greedy = null; viewing = null; refresh(); });
+  if (sohSl) sohSl.addEventListener('input', (e) => { soh = +e.target.value; best = null; greedy = null; bestKm = null; viewing = null; refresh(); });
   const list = $('vrpSteps');
   if (list) list.addEventListener('click', (e) => {
     const b = e.target.closest('[data-step]'); if (!b) return;
