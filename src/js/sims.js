@@ -2019,7 +2019,63 @@ export function makeEvPhm(overrides) {
   function allowFast(soh) { return soh >= 85; }
   function tripKm(soh) { return soh >= 85 ? 180 : soh >= 75 ? 120 : 70; }
 
-  return { cfg, simulate, evaluateThreshold, sweep, allowFast, tripKm };
+  /* ================= PHM 加深 · RUL（剩余寿命）预测 =================
+     前面只在「阈值 → 误报/漏报」这一层。PHM 的中间那层是：
+       给一条 SOH 历史 → 推断「退化速度」→ 外推「什么时候到报废线 (65%)」→ 还剩几个周期 (RUL)
+     两种外推假设：
+       线性：每周期掉固定速度（把最近 k 期的平均斜率外推）——简单、但会低估加速退化
+       加速：退化在低位加速（指数）——更接近真实（越临近报废掉得越快）
+     结论：同一条观测曲线，两种假设给出的 RUL 可能差一倍——这也是 PHM 的难点：
+           「预测多准」取决于「你假设的退化模型对不对」。 */
+  function rulOf(track, opts) {
+    const o = opts || {};
+    const sohStop = cfg.sohStop;          // 65 = 报废线
+    const k = o.window || 20;             // 用最近 k 期估速度
+    const cur = track[track.length - 1];
+    const curIdx = track.length - 1;
+    if (cur <= sohStop) return { rul: 0, rate: 0, linear: 0, accel: 0, cur };
+    // 最近 k 期的平均斜率（每周期掉多少 SOH）
+    const from = Math.max(0, curIdx - k);
+    const rate = from < curIdx ? (track[from] - cur) / (curIdx - from) : 0;
+    // 线性外推：还要 (cur - sohStop) / rate 个周期
+    const linear = rate > 1e-6 ? (cur - sohStop) / rate : Infinity;
+    // 加速外推：把「越近报废掉得越快」算进去（用最近斜率的放大系数 1.3 近似指数）
+    const rateAcc = Math.max(rate, 1e-6) * (o.accel || 1.3);
+    const accel = (cur - sohStop) / rateAcc;
+    // 按当前速度外推（线性的整数周期）
+    const rul = Math.max(0, Math.round(linear));
+    return { rul, rate, linear, accel, cur, sohStop };
+  }
+  // 真答案：从整条轨迹里「下一个跌破 sohStop 的位置」——真正还剩多少周期
+  function trueRul(track) {
+    const cur = track[track.length - 1];
+    if (cur <= cfg.sohStop) return 0;
+    for (let i = track.length - 1; i >= 0; i--) if (track[i] <= cfg.sohStop) return 0;
+    return null; // 这条轨迹现在没到线（只看未来不可知 → 用整条真轨迹：从当前往后找）
+  }
+  // 用整条轨迹（含未来，当「真答案」）看当前时刻离报废还有多少期
+  //   注意：衰减车如果已经在 at 之前跌破 65（报废了），真答案 = 0（寿命已到）；
+  //   若在 at 后才跌到 65 → 返回「还差几期」；若整条都没到 65 → null（健康车）。
+  function trueRulAt(track, at) {
+    if (track[at] <= cfg.sohStop) return 0;
+    for (let i = at + 1; i < track.length; i++) if (track[i] <= cfg.sohStop) return i - at;
+    return null; // 这条车到轨迹结束都没报废（健康车）
+  }
+  // 给一批车：当前 RUL 分布 + 线性/加速 两种预测对比（在「当前时刻 at」）
+  function rulBatch(tracks, at) {
+    const out = [];
+    let sumLin = 0, sumAcc = 0, n = 0, sumTrue = 0, nTrue = 0;
+    for (const t of tracks) {
+      const r = rulOf(t.tr.slice(0, at + 1));
+      const tr = trueRulAt(t.tr, at);
+      out.push({ ...r, trueRul: tr });
+      if (r.cur > cfg.sohStop) { sumLin += r.linear; sumAcc += r.accel; n++; }
+      if (tr != null) { sumTrue += tr; nTrue++; }
+    }
+    return { list: out, avgLinear: n ? sumLin / n : 0, avgAccel: n ? sumAcc / n : 0, avgTrue: nTrue ? sumTrue / nTrue : 0, n, nTrue };
+  }
+
+  return { cfg, simulate, evaluateThreshold, sweep, allowFast, tripKm, rulOf, trueRulAt, rulBatch };
 }/*---------------------------------------------------------------------------
    扰动层（第 3 批）· 滚动时域重优化
    给物流链 3 个环节各做一个「扰动 → 重新求解 → 对比成本」的最小演示。

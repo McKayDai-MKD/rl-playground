@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>知识库 · 强化学习实验台</title>
-<meta name="description" content="23 条核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF、混合算法、OR-Tools 最优性证明。每个概念都配一个能直接玩的实验。">
+<meta name="description" content="24 条核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF、混合算法、OR-Tools 最优性证明。每个概念都配一个能直接玩的实验。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="知识库 · 强化学习实验台">
-<meta property="og:description" content="23 条核心概念说成人话，每个都配一个能直接玩的实验。">
+<meta property="og:description" content="24 条核心概念说成人话，每个都配一个能直接玩的实验。">
 <meta property="og:site_name" content="强化学习实验台">
 <meta property="og:image" content="https://labplay.dev/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -103,9 +103,9 @@ body.show-math .sym{display:inline}
   <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
-    <span class="kicker">知识库 · 23 条</span>
+    <span class="kicker">知识库 · 24 条</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
-    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 23 条说清——12 个经典、4 个 2023 年以后的新词、3 个方法、4 条补充（边界与未做 / 电动化车队四问 / 冷链四问 / 运力供给四问）——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
+    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 24 条说清——12 个经典、4 个 2023 年以后的新词、3 个方法、5 条补充（边界与未做 / 电动化车队四问 / 冷链四问 / 运力供给四问 / PHM 四问）——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
     <p style="font-size:13px;color:var(--text-3)">每条都先给一句话人话，公式放在需要时再展开。看不懂符号也不影响读。</p>
   </section>
 
@@ -153,6 +153,7 @@ body.show-math .sym{display:inline}
       <a class="entry" href="#s21"><span class="en">21</span><span class="et">电动化车队四问：电耗 / 充电 / 续航 / 健康<span class="sub">四个实验的「变量、目标、约束、成本」一张表看完</span></span><span class="ed">电动化</span></a>
       <a class="entry" href="#s22"><span class="en">22</span><span class="et">冷链四问：一条冷藏路线先问哪四件事<span class="sub">时间积分、争电池、断链阶跃、冷量时移</span></span><span class="ed">冷链</span></a>
       <a class="entry" href="#s23"><span class="en">23</span><span class="et">运力供给四问：一批单、一批车，够不够？<span class="sub">容量、工时、拒单、租车——「够用」不等于「够便宜」</span></span><span class="ed">运力</span></a>
+      <a class="entry" href="#s24"><span class="en">24</span><span class="et">PHM 四问：设备健康管理要问哪四件事<span class="sub">退化建模 / RUL 预测 / 阈值决策 / 先修谁——从 SOH 到检修优先级</span></span><span class="ed">PHM</span></a>
     </div>
   </section>
 
@@ -306,7 +307,7 @@ body.show-math .sym{display:inline}
   </section>
 
   <section class="sec" id="edge">
-    <div class="sec-h"><span class="sec-n">02b</span><h2>四条补充：边界 / 电动化四问 / 冷链四问 / 运力供给</h2></div>
+    <div class="sec-h"><span class="sec-n">02b</span><h2>五条补充：边界 / 电动化四问 / 冷链四问 / 运力供给 / PHM</h2></div>
 
     <article class="node" id="s20">
       <div class="nh"><span class="no">20</span><h3>边界与未做：本站故意不做什么</h3><span class="tag">边界</span></div>
@@ -360,6 +361,20 @@ body.show-math .sym{display:inline}
       <p class="mini" style="color:var(--text-3)">教学参数：每车每天 4 单 / 8 小时、租车 900×1.5 元、拒单 1200 元。</p>
       <p><a class="lablink" href="/logistics/#fleetcap">实验 31 运力供给：拖「今日单量」看先撑不住的是容量还是工时</a></p>
     </article>
+
+    <article class="node" id="s24">
+      <div class="nh"><span class="no">24</span><h3>PHM 四问：设备健康管理要问哪四件事</h3><span class="tag">PHM</span></div>
+      <p>PHM（故障预测与健康管理）不是「一个算法」，是一条链：<b>数据 → 健康指标 → 退化建模 → 剩多少寿命 → 什么时候修、先修谁</b>。电动化车队四问（第 21 条）讲的是「怎么算」，这条讲「怎么管」。</p>
+      <div class="grid2">
+        <p><b>① 退化建模</b>：SOH 随「快充次数、温度、放电深度」掉——给一段历史，估出「每期掉多少」（<a href="/logistics/#phmlab">实验 30</a>）。</p>
+        <p><b>② RUL 预测</b>：从当前 SOH 外推「还剩几个周期到 65%」。<b>线性 vs 加速</b> 两种假设差一倍——预测多准，取决于你假设的退化模型对不对（<a href="/logistics/#rullab">实验 32</a>）。</p>
+        <p><b>③ 阈值决策</b>：阈值太低漏报（抛锚赔钱）、太高误报（白检）——总成本 U 型，谷底是最优阈值；且它是<b>成本比</b>的函数（漏报/误报的比值），不是标准值（实验 30）。</p>
+        <p><b>④ 先修谁</b>：一天只能修一个，四个部件都快坏——按「剩余寿命 × 失败损失 vs 维修成本」排，而不是只按「谁最危险」（<a href="/logistics/#repairlab">实验 33</a>）。</p>
+      </div>
+      <p class="mini" style="color:var(--text-3)">边界：不做真实传感器数据集（无真实车队数据）、不做深度学习模型（NN 只到小 MLP）——和本站其它部分同一条边界。</p>
+      <p><a class="lablink" href="/logistics/#phmlab">实验 30 电池健康与预警</a>　·　<a class="lablink" href="/logistics/#rullab">实验 32 RUL 寿命预测</a>　·　<a class="lablink" href="/logistics/#repairlab">实验 33 先修谁</a></p>
+    </article>
+  </section>
   </section>
   </section>
 
@@ -377,7 +392,7 @@ body.show-math .sym{display:inline}
   <footer class="site-footer" id="siteFoot"></footer>
 </div>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"EntryPoint","url":"https://labplay.dev/wiki/","name":"强化学习知识库","description":"23 条核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
+{"@context":"https://schema.org","@type":"EntryPoint","url":"https://labplay.dev/wiki/","name":"强化学习知识库","description":"24 条核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
 </script>
 <script>
 /* 数学符号开关：知识库有自己的 details.math，所以这里单独绑定（与 rl-core.js 同款逻辑） */

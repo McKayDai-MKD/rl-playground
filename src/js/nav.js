@@ -13,11 +13,35 @@
     { href: '/rl/', label: '强化学习 RL', sub: '6 个实验 · 走一步改一个数', ico: 'M4 10 V6 H8 M20 14 V18 H16 M4 6 H14 M18 18 H10' },
     { href: '/ga/', label: '遗传算法 GA', sub: '2 个实验 · 一群候选好的留下', ico: 'M12 4 C7 8 7 16 12 20 M12 4 C17 8 17 16 12 20 M6 12 H18' },
     { href: '/nn/', label: '神经网络 NN', sub: '11 个实验 · 5 基础 + 6 应用', ico: 'M5 12 C8 6 16 18 19 12 M5 12 L19 7 M5 12 L19 17' },
-    { href: '/logistics/', label: '物流应用', sub: '11 个实验 · 配板到电动化车队', ico: 'M3 7 H14 V17 H3 Z M14 10 H18 L21 13 V17 H14 M7 17 A2 2 0 1 0 7 21 A2 2 0 1 0 7 17 M17 17 A2 2 0 1 0 17 21 A2 2 0 1 0 17 17' },
+    { href: '/logistics/', label: '物流应用', sub: '14 个实验 · 场内到电动化车队', ico: 'M3 7 H14 V17 H3 Z M14 10 H18 L21 13 V17 H14 M7 17 A2 2 0 1 0 7 21 A2 2 0 1 0 7 17 M17 17 A2 2 0 1 0 17 21 A2 2 0 1 0 17 17',
+      children: [
+        { label: '场内 · 配板到分拣', items: [
+          { href: '/logistics/#packlab', label: '09 车厢配板' },
+          { href: '/logistics/#routelab', label: '10 路线配载' },
+          { href: '/logistics/#loadlab', label: '11 装车 RL' },
+          { href: '/logistics/#agvlab', label: '12 AGV 调度' },
+          { href: '/logistics/#sortlab', label: '13 分拣格口' },
+          { href: '/logistics/#trucklab', label: '14 卡车禁行' },
+          { href: '/logistics/#orderlab', label: '15 装卸顺序' },
+        ]},
+        { label: '电动化车队 · 27–30', items: [
+          { href: '/logistics/#evlab', label: '27 电动货车电耗' },
+          { href: '/logistics/#chglab', label: '28 充电排班' },
+          { href: '/logistics/#evvrplab', label: '29 带电量路线' },
+          { href: '/logistics/#phmlab', label: '30 电池健康与预警' },
+        ]},
+        { label: '横切 · 扰动 / 运力 / PHM', items: [
+          { href: '/logistics/#batt', label: '多需求方争电池' },
+          { href: '/logistics/#dstlab', label: '扰动与协同（滚动重优化）' },
+          { href: '/logistics/#fleetcap', label: '31 运力供给' },
+          { href: '/logistics/#rullab', label: '32 RUL 寿命预测' },
+          { href: '/logistics/#repairlab', label: '33 先修谁' },
+        ]},
+      ] },
     { href: '/ortools/', label: 'OR-Tools', sub: '5 个实验 · 给最优解或证明没有更好', ico: 'M4 18 H20 M4 18 V6 M7 15 L11 10 L14 13 L19 6' },
   ];
   const LEARN = [
-    { href: '/wiki/', label: '知识库', sub: '23 条说成人话', ico: 'M5 5 H19 V19 H5 Z M9 9 H15 M9 13 H15 M9 17 H13' },
+    { href: '/wiki/', label: '知识库', sub: '24 条说成人话', ico: 'M5 5 H19 V19 H5 Z M9 9 H15 M9 13 H15 M9 17 H13' },
     { href: '/path/', label: '学习路径', sub: '按「会做」排的路线', ico: 'M5 19 L19 5 M5 5 H10 M14 19 H19' },
     { href: '/trends/', label: '前沿', sub: '2026 年 RL 的地图', ico: 'M4 17 L9 11 L13 14 L20 6 M15 6 H20 V11' },
   ];
@@ -28,6 +52,7 @@
   const ALL = [...EXPS, ...LEARN, ...ABOUT];
   const cur = ALL.find((r) => r.href === path) || null;
   const isExp = !!cur && EXPS.includes(cur);
+  const isLogistics = path.startsWith('/logistics');
   const isLearn = !!cur && LEARN.includes(cur);
   const isAbout = !!cur && ABOUT.includes(cur);
 
@@ -59,6 +84,8 @@
   border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.45);z-index:70}
 .snav-dd.open .snav-panel{display:block}
 .snav-panel::before{content:"";position:absolute;left:0;right:0;top:-14px;height:14px}
+.snav-panel.has-child{display:none}
+.snav-dd.open .snav-panel.has-child{display:block}
 .snav-panel a{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:9px;text-decoration:none;color:var(--text-2)}
 .snav-panel a:hover{background:rgba(255,255,255,.05);color:var(--text);text-decoration:none}
 .snav-panel a.on{background:var(--acc-dim);color:var(--acc-2)}
@@ -68,6 +95,17 @@
 .snav-panel a.on .pt{color:var(--acc-2)}
 .snav-panel .ps{display:block;font-size:11px;color:var(--text-3);margin-top:1px;line-height:1.45}
 .snav-panel .ph{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);padding:6px 10px 4px}
+
+.snav-child-wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6px;padding:2px 0 6px;margin-top:2px;border-top:1px solid var(--line)}
+.snav-dd[data-dd="exp"] .snav-panel.has-child{min-width:560px;display:none}
+.snav-dd[data-dd="exp"].open .snav-panel.has-child{display:block}
+.snav-child{display:block}
+.snav-child h5{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:6px 8px 4px;font-weight:600}
+.snav-child a{display:block;padding:5px 8px;border-radius:7px;font-size:12px;color:var(--text-2);text-decoration:none;white-space:nowrap}
+.snav-child a:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.snav-child a.on{color:var(--acc-2)}
+.snav-panel .pc-more{display:block;color:var(--text-3);font-size:11px;margin-top:2px;padding-left:27px}
+
 .snav .mode{margin-left:2px;border-radius:999px;padding:6px 10px;font-size:10px;letter-spacing:.06em;flex:0 0 auto}
 .snav-right{margin-left:auto;display:flex;align-items:center;gap:8px}
 .snav-gh{display:inline-flex;align-items:center;gap:0;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--text-2);text-decoration:none;padding:7px 8px;border-radius:999px;border:1px solid var(--line);flex:0 0 auto;transition:border-color .2s,color .2s}
@@ -97,6 +135,12 @@
 .snav-mobile a b{display:block;font-weight:600}
 .snav-mobile a small{display:block;font-size:11px;color:var(--text-3);margin-top:2px;line-height:1.4}
 .snav-mobile a.on small{color:var(--text-3)}
+.snav-mobile .sm-sub{grid-column:1/-1;margin:2px 0 8px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px;background:var(--surface)}
+.snav-mobile .sm-sub-g{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:4px}
+.snav-mobile .sm-sub-g:last-child{margin-bottom:0}
+.snav-mobile .sm-sub-g b{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--acc);flex:0 0 100%}
+.snav-mobile .sm-sub-g a{display:inline-block;padding:0;border:0;border-radius:0;font-size:11.5px;color:var(--text-2);background:none}
+.snav-mobile .sm-sub-g a:hover{color:var(--acc-2)}
 
 .sfoot{border-top:1px solid var(--line);padding:34px 0 46px;color:var(--text-3);font-size:13px}
 .sfoot-top{display:flex;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;align-items:flex-start}
@@ -131,12 +175,20 @@
   function paintHeader() {
     const hdr = document.getElementById('siteNav');
     if (!hdr) return;
+    const childBlock = (r) => {
+      if (!r.children || !r.children.length) return '';
+      return `<div class="snav-child-wrap">${r.children.map((g) => `<div class="snav-child"><h5>${g.label}</h5>${g.items.map((it) => `<a class="${path === it.href ? 'on' : ''}" href="${it.href}">${it.label}</a>`).join('')}</div>`).join('')}</div>`;
+    };
     const dd = (id, label, items, active) => `
       <div class="snav-dd" data-dd="${id}">
         <button type="button" class="snav-btn${active ? ' on' : ''}" aria-expanded="false" aria-haspopup="true">${label}<span class="car">▾</span></button>
-        <div class="snav-panel" role="menu">${items.map((r) => item(r, false)).join('')}</div>
+        <div class="snav-panel${items.some((r) => r.children) ? ' has-child' : ''}" role="menu">${items.map((r) => `${item(r, false)}${childBlock(r)}`).join('')}</div>
       </div>`;
-    const mobileGroup = (title, items) => `<div class="sm-group"><p class="sm-title">${title}</p><div class="sm-list">${items.map((r) => item(r, true)).join('')}</div></div>`;
+    const mobileSub = (r) => {
+      if (!r.children || !r.children.length) return '';
+      return `<div class="sm-sub">${r.children.map((g) => `<div class="sm-sub-g"><b>${g.label}</b>${g.items.map((it) => `<a href="${it.href}">${it.label}</a>`).join('')}</div>`).join('')}</div>`;
+    };
+    const mobileGroup = (title, items) => `<div class="sm-group"><p class="sm-title">${title}</p><div class="sm-list">${items.map((r) => item(r, true) + mobileSub(r)).join('')}</div></div>`;
     hdr.innerHTML = `
 <div class="snav" id="snavBar">
   <div class="snav-in">
