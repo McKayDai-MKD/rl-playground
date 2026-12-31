@@ -636,10 +636,16 @@ export function gaSchedNext(pop, ga, rnd) {
 // 车型（决定车厢内长/内宽/内高 → 决定能放几排、每排几个托盘）
 //   真实数据（2026 在售 9.6m 厢式货车参数：箱内 9.6×2.45×2.5~2.95m）
 //   托盘 1200×1000：横放时宽 1.0m 沿车厢宽 → 2.45÷1.0 = 2 列；纵放 1.2m 沿车长 → 9.6÷1.2 = 8 排 → 16 位
+// ============ 09 · 轿运车「位板」（整车能装几辆轿车） ============
+// 真实结构（中置轴轿运车，参考 360che 东风天锦 8 台装）：双层平台，
+//   主车（牵引车）上层 2 位 + 下层 2 位；挂车上层 2 位 + 下层 2 位 = 8 位。
+//   7 位板 = 少 1 位（最右下那格空着）。
+// 约束（教学简化）：
+//   ① 上层只能放「轻」车（重心高 → 重的放下层）；② 上层不能放太高的车（限高）；
+//   ③ 先到的目的地靠后（后进先出）：dest 值越大越早卸 → 放靠车尾的位置。
 export const PACK_TRUCKS = {
-  '9.6m': { label: '9.6 米厢式', innerL: 9.6, innerW: 2.45, innerH: 2.6, cabL: 2.4, slots: 16, rows: 8 },
-  '6.8m': { label: '6.8 米厢式', innerL: 6.8, innerW: 2.45, innerH: 2.5, cabL: 2.2, slots: 10, rows: 5 },
-  '7.6m': { label: '7.6 米厢式', innerL: 7.6, innerW: 2.45, innerH: 2.5, cabL: 2.2, slots: 12, rows: 6 },
+  '8位板': { label: '8 位板（中置轴轿运车）', slots: 8, rows: 2, cols: 4 },
+  '7位板': { label: '7 位板（少 1 位）', slots: 7, rows: 2, cols: 4 },
 };
 
 export const GA_PACK = {
@@ -648,29 +654,27 @@ export const GA_PACK = {
   elite: 2,
   crossRate: 0.8,
   mutRate: 0.12,
-  // 每个位子：侧（L/R）· 纵深（0 靠车头 … 1 靠车门）· 卸货先后区（1 先卸，放门口）
+  // 位子：2 层（0=上层 / 1=下层）× 4 列（0..3，列 0-1 主车、2-3 挂车）
+  //   zone：卸货先后区（1 = 最先卸，越靠车尾/右）；col 越大越靠车尾
   slots: [
-    { side: 'L', x: 0.12, zone: 4 }, { side: 'R', x: 0.12, zone: 4 },
-    { side: 'L', x: 0.37, zone: 3 }, { side: 'R', x: 0.37, zone: 3 },
-    { side: 'L', x: 0.62, zone: 2 }, { side: 'R', x: 0.62, zone: 2 },
-    { side: 'L', x: 0.87, zone: 1 }, { side: 'R', x: 0.87, zone: 1 },
+    { row: 0, col: 0, zone: 1 }, { row: 0, col: 1, zone: 2 }, { row: 0, col: 2, zone: 3 }, { row: 0, col: 3, zone: 4 },
+    { row: 1, col: 0, zone: 1 }, { row: 1, col: 1, zone: 2 }, { row: 1, col: 2, zone: 3 }, { row: 1, col: 3, zone: 4 },
   ],
-  // 7 位板（中间少一个位）：用 7 个位子，其余参数不变
+  // 7 位板：最右下（下层·车尾）那格没有位子
   slots7: [
-    { side: 'L', x: 0.14, zone: 4 }, { side: 'R', x: 0.14, zone: 4 },
-    { side: 'L', x: 0.38, zone: 3 }, { side: 'R', x: 0.38, zone: 3 },
-    { side: 'L', x: 0.62, zone: 2 }, { side: 'R', x: 0.62, zone: 2 }, { side: 'L', x: 0.86, zone: 1 },
+    { row: 0, col: 0, zone: 1 }, { row: 0, col: 1, zone: 2 }, { row: 0, col: 2, zone: 3 }, { row: 0, col: 3, zone: 4 },
+    { row: 1, col: 0, zone: 1 }, { row: 1, col: 1, zone: 2 }, { row: 1, col: 2, zone: 3 },
   ],
-  // 8 张托盘：重量（百公斤）· 卸货点（4 = 最后卸，1 = 最先卸）· 层数（层 0 必须放重货）
-  pallets: [
-    { kg: 800, stop: 4, tier: 0 },
-    { kg: 200, stop: 4, tier: 0 },
-    { kg: 650, stop: 3, tier: 0 },
-    { kg: 150, stop: 3, tier: 1 },
-    { kg: 450, stop: 2, tier: 0 },
-    { kg: 120, stop: 2, tier: 1 },
-    { kg: 300, stop: 1, tier: 0 },
-    { kg: 100, stop: 1, tier: 1 },
+  // 8 辆轿车：重量（百公斤）· 目的地（4=最先卸，越靠车尾）· 车高（高车不能放上层）
+  cars: [
+    { kg: 180, dest: 4, tall: false },
+    { kg: 200, dest: 4, tall: false },
+    { kg: 160, dest: 3, tall: false },
+    { kg: 240, dest: 3, tall: true },
+    { kg: 170, dest: 2, tall: false },
+    { kg: 260, dest: 2, tall: true },
+    { kg: 190, dest: 1, tall: false },
+    { kg: 210, dest: 1, tall: false },
   ],
 };
 
@@ -678,7 +682,7 @@ export function makeGaPack(overrides) {
   const cfg = Object.assign({}, GA_PACK, overrides || {});
   const nSlots = cfg.nSlots;
   const slots = (nSlots === 7 ? (cfg.slots7 || GA_PACK.slots7) : (cfg.slots || GA_PACK.slots)).slice(0, nSlots);
-  const pallets = (cfg.pallets || GA_PACK.pallets).slice(0, nSlots);
+  const cars = (cfg.cars || GA_PACK.cars).slice(0, nSlots);
   const n = nSlots;
   const rnd = rng(9);
   const fact = (k) => { let r = 1; for (let i = 2; i <= k; i++) r *= i; return r; };
@@ -691,42 +695,40 @@ export function makeGaPack(overrides) {
     return a;
   }
 
-  // 一个托盘放到某个位子的「硬伤」数（0 = 合规）
-  function placeIssues(pallet, slot) {
+  // 一辆车放到某个位子的「硬伤」数（0 = 合规）
+  function placeIssues(car, slot) {
     let v = 0;
-    // 后送先装：卸货点值越小越先卸 → 位子的 zone 越小越靠门
-    if (pallet.stop > slot.zone) v += 1;
-    // 重不压轻：层 0 只能放重的（>= 300kg）；层 1 的轻货只能放上层
-    if (pallet.tier === 1 && pallet.kg > 250) v += 1;
+    // ① 高车不能放上层（限高）
+    if (car.tall && slot.row === 0) v += 1;
+    // ② 先卸的放靠车尾：dest 越大越先卸 → 位子的 zone 越大越靠车尾
+    if (car.dest < slot.zone) v += 1;
     return v;
   }
 
   function evaluate(perm) {
-    let heavyUp = 0, orderBad = 0, left = 0, right = 0;
+    let tallUp = 0, orderBad = 0, up = 0, dn = 0;
     for (let s = 0; s < n; s++) {
-      const p = pallets[perm[s]];
+      const p = cars[perm[s]];
       const slot = slots[s];
-      // 逐条判违规，便于给画布/解释用
-      if (p.tier === 1 && p.kg > 250) heavyUp++;          // 重货上高层
-      if (p.stop > slot.zone) orderBad++;                 // 后卸的货压在了先卸的门口
-      if (slot.side === 'L') left += p.kg; else right += p.kg;
+      if (p.tall && slot.row === 0) tallUp++;            // 高车上层（超限）
+      if (p.dest < slot.zone) orderBad++;                // 后卸的堵了先卸的
+      if (slot.row === 0) up += p.kg; else dn += p.kg;   // 上/下层总重
     }
-    const diff = Math.abs(left - right);
-    const sidePen = diff / 1000;               // 每 100kg 差 1 分
-    const penalty = sidePen + heavyUp * 0.8 + orderBad * 0.8;
+    const diff = Math.abs(up - dn);
+    const sidePen = diff / 1000;
+    const penalty = sidePen + tallUp * 0.8 + orderBad * 0.8;
     const fit = Math.max(0, 100 - penalty * 10);
-    // 每个位子的违规标记（画布用）
     const bad = [];
     for (let s = 0; s < n; s++) {
-      const p = pallets[perm[s]], slot = slots[s];
-      bad.push({ heavyUp: p.tier === 1 && p.kg > 250, order: p.stop > slot.zone });
+      const p = cars[perm[s]], slot = slots[s];
+      bad.push({ tallUp: p.tall && slot.row === 0, order: p.dest < slot.zone });
     }
-    return { fit, penalty, sidePen, heavyUp, orderBad, left, right, load: { left, right, diff }, bad };
+    return { fit, penalty, sidePen, tallUp, orderBad, up, dn, load: { up, dn, diff }, bad };
   }
 
   function randomChromosome() { return randPerm(); }
 
-  return { cfg, nSlots: n, n, slots, pallets, rnd, decode: (c) => c.slice(), encode: (a) => a.slice(),
+  return { cfg, nSlots: n, n, slots, cars, pallets: cars, rnd, decode: (c) => c.slice(), encode: (a) => a.slice(),
     evaluate, randomChromosome, placeIssues, fact };
 }
 

@@ -57,35 +57,33 @@ const PACK = (() => {
   /* ---------- 画布：车厢俯视图 ---------- */
   // 颜色：按卸货点分（1=红最先卸，4=灰最后卸）
   const STOP_COLOR = { 1: '#ff5a3c', 2: '#ffb02e', 3: '#5aa2ff', 4: '#8b93a1' };
+  // 轿运车：颜色=目的地（4=红 最先卸 → 1=灰 最后卸）
+  const DEST_COLOR = { 1: '#8b93a1', 2: '#5aa2ff', 3: '#ffb02e', 4: '#ff5a3c' };
 
   // 车厢俯视图几何：先把「车厢轮廓 + 货位网格」画出来（7 位板 = 右列第 4 格空着），
   // 再把「托盘（当前方案）」叠到格子里 —— 托盘有脚、有重量条，不再是一排色块。
-  // 车型：9.6m 厢式（可换 6.8m / 7.6m）—— 车厢内长决定「几排托盘」
-  let truckKey = '9.6m';
-  function truckNow() { return PACK_TRUCKS[truckKey] || PACK_TRUCKS['9.6m']; }
+  let truckKey = '8位板';
+  function truckNow() { return PACK_TRUCKS[truckKey] || PACK_TRUCKS['8位板']; }
 
   function slotGeom(w, h) {
     const padX = 14;
     const t = truckNow();
-    const cabW = 62;                              // 驾驶室（车头）宽 —— 画在左边
-    const boxX = padX + cabW, boxW = w - padX * 2 - cabW;
-    const boxY = 112, boxH = h - boxY - 64;        // 上面留车型/尺寸，下面留偏载条
-    // 货位格：由车型决定的「排数」× 2 行（L 行 / R 行）
-    const nCols = t.rows;                         // 排数（9.6m = 8 排 × 2 = 16 位；这里演示 8 位板=4 排）
-    const rowsShown = Math.min(nCols, 4);
-    const gx0 = boxX + 26, gx1 = boxX + boxW - 8;
-    const gw = (gx1 - gx0) / rowsShown;
-    const rowY = [boxY + boxH * 0.13, boxY + boxH * 0.56];
+    const cabW = 74, cabGap = 6, cabAcross = cabW + cabGap;
+    const boxX = padX + cabAcross, boxW = w - padX * 2 - cabAcross;
+    const boxY = 124, boxH = h - boxY - 78;
+    const cols = 4;
+    const gx0 = boxX + 22, gx1 = boxX + boxW - 6;
+    const gw = (gx1 - gx0) / cols;
+    const rowY = [boxY + boxH * 0.10, boxY + boxH * 0.56];
     const gh = boxH * 0.34;
     const n = ga.nSlots;
     const centers = ga.slots.map((s, i) => {
-      // 列 = 第几个「同侧位」；slot 的 x 值决定列序（0.12/0.37/0.62/0.87）
-      const col = Math.max(0, Math.min(rowsShown - 1, Math.round((s.x - 0.12) / 0.25)));
+      const col = Math.max(0, Math.min(cols - 1, s.col));
       const cx = gx0 + col * gw + gw / 2;
-      const cy = (s.side === 'L' ? rowY[0] : rowY[1]) + gh / 2;
-      return { cx, cy, side: s.side, zone: s.zone, col, row: s.side === 'L' ? 0 : 1 };
+      const cy = (s.row === 0 ? rowY[0] : rowY[1]) + gh / 2;
+      return { cx, cy, zone: s.zone, col, row: s.row };
     });
-    return { boxX, boxY, boxW, boxH, centers, n, nCols, rowsShown, gx0, gw, rowY, gh, gx1, cabW, truck: t };
+    return { boxX, boxY, boxW, boxH, centers, n, cols, gx0, gw, rowY, gh, gx1, cabW, cabAcross, truck: t };
   }
 
   function drawBoard(p, opts) {
@@ -97,116 +95,77 @@ const PACK = (() => {
     const g = slotGeom(w, h);
     const ev = o.ev || evalOf(p);
 
-    // ============ ⓪ 车头（驾驶室）—— 一辆车要有头有尾 ============
-    // 驾驶室：圆角车身 + 前挡风玻璃 + 车灯 + 后视镜
-    const cabX = g.boxX, cabY = g.boxY + g.boxH * 0.14, cabH = g.boxH * 0.72;
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
-    ctx.beginPath(); ctx.roundRect(cabX - g.cabW + 6, cabY, g.cabW, cabH, 8); ctx.fill();
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.roundRect(cabX - g.cabW + 6, cabY, g.cabW, cabH, 8); ctx.stroke();
-    // 前挡风玻璃（车头方向的弧线）
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(cabX - g.cabW + 10, cabY + cabH * 0.22);
-    ctx.lineTo(cabX - g.cabW + 18, cabY + cabH * 0.22);
-    ctx.moveTo(cabX - g.cabW + 10, cabY + cabH * 0.78);
-    ctx.lineTo(cabX - g.cabW + 18, cabY + cabH * 0.78);
-    ctx.stroke();
-    // 车灯（左侧两个小圆点）
+    // ============ ⓪ 车头（驾驶室，侧视） ============
+    const cabW2 = 74, cabH2 = g.boxH * 0.86;
+    const cabX2 = g.boxX - cabW2 - 6, cabY2 = g.boxY + g.boxH * 0.07;
+    ctx.fillStyle = 'rgba(255,255,255,.06)';
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(cabX2, cabY2, cabW2, cabH2, 9); ctx.fill(); ctx.stroke();
+    // 挡风玻璃
+    ctx.fillStyle = 'rgba(90,162,255,.18)'; ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(cabX2 + 9, cabY2 + 10, cabW2 * 0.52, cabH2 * 0.26, 4); ctx.fill(); ctx.stroke();
+    // 车灯
     ctx.fillStyle = COL.warn;
-    ctx.beginPath(); ctx.arc(cabX - g.cabW + 10, cabY + cabH * 0.28, 2.6, 0, Math.PI * 2);
-    ctx.arc(cabX - g.cabW + 10, cabY + cabH * 0.72, 2.6, 0, Math.PI * 2); ctx.fill();
-    // 后视镜（驾驶室左右两侧小横杠）
-    ctx.strokeStyle = COL.text3; ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(cabX - g.cabW + 30, cabY - 4); ctx.lineTo(cabX - g.cabW + 42, cabY - 4);
-    ctx.moveTo(cabX - g.cabW + 30, cabY + cabH + 4); ctx.lineTo(cabX - g.cabW + 42, cabY + cabH + 4);
-    ctx.stroke();
-    ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('驾驶室', cabX - g.cabW / 2, cabY + cabH / 2);
+    ctx.beginPath(); ctx.arc(cabX2 + 8, cabY2 + cabH2 - 14, 2.8, 0, Math.PI * 2); ctx.fill();
+    // 轮子
+    ctx.fillStyle = '#0a0b0e';
+    ctx.beginPath(); ctx.arc(cabX2 + 18, cabY2 + cabH2, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cabX2 + cabW2 - 14, cabY2 + cabH2, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = COL.text2; ctx.font = '9px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('车头', cabX2 + cabW2 / 2, cabY2 + cabH2 * 0.62);
 
-    // ============ ① 车厢轮廓（模型的骨架） ============
-    // 车身（带一点填充，看得出这是「一个车厢」）
-    ctx.fillStyle = 'rgba(255,255,255,.02)';
-    ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 12); ctx.fill();
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 12); ctx.stroke();
-    // 车厢与驾驶室之间的分隔线
-    ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(g.boxX, g.boxY + 4); ctx.lineTo(g.boxX, g.boxY + g.boxH - 4); ctx.stroke();
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(g.boxX + g.boxW - 1, g.boxY + 6); ctx.lineTo(g.boxX + g.boxW - 1, g.boxY + g.boxH - 6); ctx.stroke();
-    ctx.setLineDash([]);
+    // ============ ① 轿运车轮廓：双层平台 ============
+    // 上层平台 / 下层平台（两条横梁）
+    const topDeck = g.rowY[0] + g.gh + 4, botDeck = g.rowY[1] + g.gh + 4;
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(g.boxX - 4, topDeck); ctx.lineTo(g.boxX + g.boxW, topDeck); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(g.boxX - 4, botDeck); ctx.lineTo(g.boxX + g.boxW, botDeck); ctx.stroke();
+    // 立柱（液压立柱）
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1.4;
+    for (const px of [g.boxX - 2, g.boxX + g.boxW, g.gx0 + g.gw * 3 - 4]) {
+      ctx.beginPath(); ctx.moveTo(px, g.boxY + 6); ctx.lineTo(px, g.boxY + g.boxH - 4); ctx.stroke();
+    }
 
-    // 车型与尺寸（顶部一行）：让人看到「这辆车多大、能放几排」
+    // 车型/结构标注（顶部）
     ctx.fillStyle = COL.text; ctx.font = '700 12px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(`${g.truck.label}`, g.boxX, g.boxY - 50);
+    ctx.fillText(g.truck.label, g.boxX, g.boxY - 40);
     ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
-    ctx.fillText(`内长 ${g.truck.innerL} m × 内宽 ${g.truck.innerW} m × 内高 ${g.truck.innerH} m`, g.boxX + 74, g.boxY - 50);
-    ctx.fillStyle = COL.text2; ctx.font = '9px ui-monospace,Menlo,monospace';
+    ctx.fillText(`上层 2+2 · 下层 2+2 = ${g.truck.slots} 位（上层/下层 × 主车/挂车）`, g.boxX, g.boxY - 24);
+
+    // 左右方向标注
+    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
+    ctx.fillText('← 车头', g.boxX - 16, g.boxY - 4);
+    ctx.textAlign = 'right'; ctx.fillText('车尾 →', g.boxX + g.boxW, g.boxY - 4);
+
+    // 层 / 主车挂车 标注
+    ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(`托盘 1200×1000 横放：2 列 × ${g.truck.rows} 排 = ${g.truck.slots} 位（本图画 4 列 × 2 行示意）`, g.boxX, g.boxY - 34);
+    ctx.fillText('上层', g.boxX + 2, g.rowY[0] + g.gh / 2);
+    ctx.fillText('下层', g.boxX + 2, g.rowY[1] + g.gh / 2);
+    ctx.textAlign = 'center'; ctx.font = '8px ui-monospace,Menlo,monospace';
+    ctx.fillText('主车', g.gx0 + g.gw, g.boxY + g.boxH - 6);
+    ctx.fillText('挂车', g.gx0 + g.gw * 3, g.boxY + g.boxH - 6);
 
-    // 车头（左）车门（右） + 纵深方向
-    ctx.fillStyle = COL.text3; ctx.font = '11px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('← 车头', g.boxX - g.cabW + 4, g.boxY - 16);
-    ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
-    ctx.fillText('左排', g.gx0 + 2, g.rowY[0] - 8);
-    ctx.fillText('右排', g.gx0 + 2, g.rowY[1] - 8);
-    ctx.textAlign = 'right';
-    ctx.fillText('车门（先卸）→', g.boxX + g.boxW - 2, g.boxY - 18);
-    // 门侧的卸货先后刻度（1 最靠门）
-    ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.fillStyle = COL.text3;
-    for (let k = 0; k < 4; k++) {
-      const zoneNo = 4 - k;     // 第 k 列对应「第 zoneNo 卸」
-      ctx.fillText('卸' + zoneNo, g.gx0 + k * g.gw + g.gw / 2, g.boxY + g.boxH - 14);
-    }
-
-    // ============ ② 货位网格（模型里「哪有位子」） ============
-    // 先画全部 8 个格子（4 列 × 2 行），再按 ga.slots 的占用判断哪些位子存在
-    const usedKey = new Set(ga.slots.map((sl) => `${sl.side}${Math.round((sl.x - 0.12) / 0.25)}`));
-    for (let row = 0; row < 2; row++) {
-      const side = row === 0 ? 'L' : 'R';
-      for (let col = 0; col < g.nCols; col++) {
-        const x = g.gx0 + col * g.gw + 2, y = g.rowY[row] + 2, ww = g.gw - 4, hh = g.gh - 4;
-        const exists = usedKey.has(`${side}${col}`);
-        if (exists) {
-          ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(x, y, ww, hh, 6); ctx.stroke(); ctx.setLineDash([]);
-        } else {
-          // 7 位板：这一格「没有位」——画成斜线空位（一眼看出跟 8 位板差在哪）
-          ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(x, y, ww, hh, 6); ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,255,255,.12)';
-          ctx.beginPath(); ctx.moveTo(x + 6, y + hh - 6); ctx.lineTo(x + ww - 6, y + 6); ctx.stroke();
-          ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('空位', x + ww / 2, y + 12);
-        }
-      }
-    }
-
-    // ============ ③ 托盘（当前方案，叠在格子中心） ============
-    const sbw = Math.min(74, g.gw - 8), sbh = Math.min(60, g.gh - 8);
-    // 滑动：o.slide = { to: 目标排列, t: 0..1 } —— 每个托盘从「当前位」滑到「目标位」
+    // ============ ② 位子网格（虚线）+ 位号 ============
+    const n = g.n;
+    const slotW = g.gw - 8;
+    // 位子坐标：中心按 (row,col) 算（slotGeom 已算）
     const slideTo = (o.slide && o.slide.to) || null;
     const slideT = o.slide ? (o.slide.t != null ? o.slide.t : 1) : 1;
-    for (let s = 0; s < g.n; s++) {
+    for (let s = 0; s < n; s++) {
       const c = g.centers[s];
       const pi = p[s];
-      const pa = ga.pallets[pi];
+      const car = ga.cars[pi];
       const bad = ev.bad[s];
-      const wrong = bad && (bad.heavyUp || bad.order);
+      const wrong = bad && (bad.tallUp || bad.order);
       const hot = o.hotSlots && o.hotSlots.includes(s);
       let pop = o.pop != null ? 0.55 + 0.45 * o.pop : 1;
-      // 错峰：o.stagger = { t: 0..1, n: 位子数 } —— 第 s 个位子晚 t 一点亮
       if (o.stagger) {
-        const local = Math.max(0, Math.min(1, (o.stagger.t - s / (o.stagger.n || g.n) * 0.6) / 0.4));
+        const local = Math.max(0, Math.min(1, (o.stagger.t - s / (o.stagger.n || n) * 0.6) / 0.4));
         pop = 0.35 + 0.65 * easeOut(local);
       }
-      // 滑动：如果这个托盘要换位子，算它当前插值坐标（位子中心之间线性插值）
       let cx = c.cx, cy = c.cy;
       let sliding = false;
       if (slideTo) {
@@ -218,98 +177,97 @@ const PACK = (() => {
           sliding = true;
         }
       }
-
-      // 位子底框
-      ctx.fillStyle = 'rgba(255,255,255,.03)';
-      ctx.strokeStyle = wrong ? COL.acc : (hot ? COL.acc2 : COL.line);
+      // 空位子：虚线框 + 位号
+      ctx.strokeStyle = wrong ? COL.acc : (hot ? COL.acc2 : 'rgba(255,255,255,.14)');
       ctx.lineWidth = hot ? 2 : 1;
-      const bx = c.cx - sbw / 2, by = c.cy - sbh / 2;
-      ctx.beginPath(); ctx.roundRect(bx, by, sbw, sbh, 6);
-      ctx.fill(); ctx.stroke();
+      if (!wrong && !hot) ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.roundRect(c.cx - slotW / 2, c.cy - g.gh / 2 + 6, slotW, g.gh - 12, 6); ctx.stroke();
+      ctx.setLineDash([]);
 
-      // 托盘块（按重量上色：越重越亮）
-      const t = Math.min(1, pa.kg / 800);
-      // 滑动中：给移动的托盘加一点「厚度」（阴影）与缩放，让人看清它在动
+      // 车（侧视：车身+车窗+轮）
+      const bw = slotW - 14, bh = g.gh - 26;
+      const bx = cx - bw / 2, by = cy - bh / 2 + 2;
       if (sliding) {
         ctx.fillStyle = 'rgba(0,0,0,.35)';
-        ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 2, cy - sbh / 2 + 3, sbw - 6, sbh - 6, 4); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(bx + 2, by + 3, bw - 4, bh - 2, 5); ctx.fill();
       }
-      ctx.fillStyle = `rgba(255,90,60,${0.10 + 0.30 * t * pop})`;
-      ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 3, cy - sbh / 2 + 3, sbw - 6, sbh - 6, 4); ctx.fill();
-      ctx.strokeStyle = STOP_COLOR[pa.stop]; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(cx - sbw / 2 + 3, cy - sbh / 2 + 3, sbw - 6, sbh - 6, 4); ctx.stroke();
-
-      // 托盘号 + 重量（右上角小徽标是卸货点）
-      ctx.fillStyle = COL.text; ctx.font = 'bold 13px ui-monospace,Menlo,monospace';
+      // 车身颜色：按目的地（4=红最先卸 → 1=灰最后卸）
+      const destCol = DEST_COLOR[car.dest] || COL.text2;
+      const t = Math.min(1, car.kg / 260);
+      ctx.fillStyle = `rgba(90,162,255,${0.18 + 0.32 * t * pop})`;
+      ctx.strokeStyle = destCol; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.fill(); ctx.stroke();
+      // 车窗
+      ctx.fillStyle = `rgba(90,162,255,${0.14 * pop})`;
+      ctx.beginPath();
+      ctx.moveTo(bx + bw * 0.16, by + bh * 0.30); ctx.lineTo(bx + bw * 0.72, by + bh * 0.30);
+      ctx.lineTo(bx + bw * 0.84, by + bh * 0.52); ctx.lineTo(bx + bw * 0.10, by + bh * 0.52); ctx.closePath(); ctx.fill();
+      // 轮子
+      ctx.fillStyle = '#0a0b0e';
+      ctx.beginPath(); ctx.arc(bx + bw * 0.22, by + bh - 2, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + bw * 0.78, by + bh - 2, 3.4, 0, Math.PI * 2); ctx.fill();
+      // 车号 + 重量
+      ctx.fillStyle = COL.text; ctx.font = 'bold 11px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(pi + 1), cx - 4, cy - 7);
-      ctx.font = '9px ui-monospace,Menlo,monospace';
-      ctx.fillStyle = COL.text2;
-      ctx.fillText(pa.kg + 'kg', cx, cy + 8);
-      // 右上角徽标：卸货点（数字）
-      ctx.fillStyle = STOP_COLOR[pa.stop];
-      ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
+      ctx.fillText('#' + (pi + 1), cx - 4, cy - 8);
+      ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
+      ctx.fillText(car.kg + 'kg', cx, cy + 6);
+      // 目的地小徽标（右上）
+      ctx.fillStyle = destCol; ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.fillText('卸' + pa.stop, cx - sbw / 2 + sbw - 5, cy - sbh / 2 + 4);
-
+      ctx.fillText('送' + car.dest, cx + slotW / 2 - 6, cy - g.gh / 2 + 12);
       // 违规标记
       if (wrong) {
-        ctx.fillStyle = COL.acc; ctx.font = 'bold 11px ui-monospace,Menlo,monospace';
-        ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-        ctx.fillText(bad.heavyUp ? '压' : '序', cx - sbw / 2 + sbw - 2, cy - sbh / 2 + 1);
+        ctx.fillStyle = COL.acc; ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+        ctx.fillText(bad.tallUp ? '高' : '序', cx - slotW / 2 + 6, cy + g.gh / 2 - 16);
       }
-
-      // 交叉高亮：这一拍刚换过托盘的位子，用橙色粗框闪一下
       if (o.crossSlots && o.crossSlots.includes(s)) {
         ctx.strokeStyle = COL.warn; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.roundRect(cx - sbw / 2 - 2, cy - sbh / 2 - 2, sbw + 4, sbh + 4, 8); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(cx - slotW / 2 - 2, cy - g.gh / 2 + 4, slotW + 4, g.gh - 8, 8); ctx.stroke();
       }
+      // 位号
+      ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('位' + (s + 1), cx, cy + g.gh / 2 - 2);
     }
 
-    // 偏载条（底部）：左/右总重（支持缓动：o.sideTween 是显示用的左/右值）
+    // ============ ③ 上层 / 下层 总重条 ============
     const barY = h - 30, barX = g.boxX, barW = g.boxW;
-    const maxSide = 2000;
-    const sl = o.sideTween ? o.sideTween.left : ev.left;
-    const sr = o.sideTween ? o.sideTween.right : ev.right;
-    const lw = Math.min(1, sl / maxSide) * barW * 0.46;
-    const rw = Math.min(1, sr / maxSide) * barW * 0.46;
-    ctx.fillStyle = COL.blue; ctx.fillRect(barX, barY, lw, 8);
-    ctx.fillStyle = COL.warn; ctx.fillRect(barX + barW - rw, barY, rw, 8);
-    if (o.hotBar) {
-      // 缓动中的高亮描边
-      ctx.strokeStyle = COL.acc2; ctx.lineWidth = 1; ctx.strokeRect(barX - 1, barY - 1, lw + 2, 10);
-      ctx.strokeRect(barX + barW - rw - 1, barY - 1, rw + 2, 10);
-    }
+    const maxSide = 1200;
+    const up = o.sideTween ? o.sideTween.left : ev.up;
+    const dn = o.sideTween ? o.sideTween.right : ev.dn;
+    const uw = Math.min(1, up / maxSide) * barW * 0.46;
+    const dw = Math.min(1, dn / maxSide) * barW * 0.46;
+    ctx.fillStyle = COL.blue; ctx.fillRect(barX, barY, uw, 8);
+    ctx.fillStyle = COL.warn; ctx.fillRect(barX + barW - dw, barY, dw, 8);
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText('左 ' + Math.round(sl) + 'kg', barX, barY + 22);
+    ctx.fillText('上层 ' + Math.round(up) + 'kg', barX, barY + 22);
     ctx.textAlign = 'right';
-    ctx.fillText('右 ' + Math.round(sr) + 'kg', barX + barW, barY + 22);
+    ctx.fillText('下层 ' + Math.round(dn) + 'kg', barX + barW, barY + 22);
     ctx.textAlign = 'center';
-    const diff = o.sideTween ? Math.abs(sl - sr) : ev.load.diff;
+    const diff = o.sideTween ? Math.abs(up - dn) : ev.load.diff;
     ctx.fillStyle = diff > 300 ? COL.acc : COL.text3;
-    ctx.fillText('偏载 ' + Math.round(diff) + 'kg', barX + barW / 2, barY + 22);
+    ctx.fillText('上下差 ' + Math.round(diff) + 'kg', barX + barW / 2, barY + 22);
 
-    // 底部读数：把扣分拆开，让人能自己验算（100 − 偏载扣 − 违规扣 = 适应度）
+    // ============ ④ 读数 ============
     ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const sideCut = ev.sidePen * 10, badCut = ev.penalty * 10 - sideCut;
-    ctx.fillText(`适应度 ${ev.fit.toFixed(1)} = 100 − 偏载${sideCut.toFixed(1)} − 违规${badCut.toFixed(1)}`, g.boxX, 18);
-    // 第二行：违规数
+    ctx.fillText(`适应度 ${ev.fit.toFixed(1)} = 100 − 上下差${sideCut.toFixed(1)} − 违规${badCut.toFixed(1)}`, g.boxX, 16);
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
-    ctx.fillText(`   序错 ${ev.orderBad} 处、重错 ${ev.heavyUp} 处（各扣 8）`, g.boxX, 31);
+    ctx.fillText(`   序错 ${ev.orderBad} 处、超高 ${ev.tallUp} 处（各扣 8）`, g.boxX, 30);
     if (o.note) {
       ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(o.note, w - g.boxX, 18);
+      ctx.fillText(o.note, w - g.boxX, 16);
     }
 
-    // 种群缩略图：12 个方案排成 12 格小方块，高亮正在看的那条（让人知道「不是只有 1 个方案」）
-    // 没显式传 popFit 时，就用当前 pop 现算（回看/连跑/动画都能自动带上）
+    // ============ ⑤ 种群缩略图 ============
     if (!o.popFit && pop.length) {
       o.popFit = pop.map((v) => evalOf(v).fit);
       if (o.viewIdx == null) {
-        // 正在看哪条：找和当前画布 p 相同的那条；找不到就找最好的
         const key = p.join(',');
         const at = pop.findIndex((v) => v.join(',') === key);
         o.viewIdx = at >= 0 ? at : bestOf(pop).i;
@@ -318,7 +276,7 @@ const PACK = (() => {
     if (o.popFit) {
       const cols = 6, cw = 12, ch = 7, gap = 3;
       const gx = w - g.boxX - cols * cw - (cols - 1) * gap;
-      const gy = 30;
+      const gy = 62;
       ctx.font = '8px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = COL.text3;
       ctx.fillText('12 个方案 ▸', gx - 58, gy);
@@ -335,14 +293,12 @@ const PACK = (() => {
       }
     }
 
-    // 达标徽章（满分/接近满分时）——整张车厢亮一下
+    // 达标徽章
     if (o.done && o.done > 0) {
-      // 外发光
       const glow = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.6);
       glow.addColorStop(0, `rgba(53,208,127,${0.10 * o.done})`);
       glow.addColorStop(1, 'rgba(53,208,127,0)');
       ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
-      // 徽章
       const bw = 96, bh = 26, bx2 = w / 2 - bw / 2, by2 = 6;
       ctx.fillStyle = 'rgba(53,208,127,.92)';
       ctx.beginPath(); ctx.roundRect(bx2, by2, bw, bh, 13); ctx.fill();
@@ -351,9 +307,9 @@ const PACK = (() => {
       ctx.fillText('✓ 达标 100 分', w / 2, by2 + bh / 2 + 1);
     }
 
-    // 最佳方案「光晕」：o.bestGlow 0..1 时，给当前最优方案的位子描一圈柔光
+    // 最佳方案光晕
     if (o.bestGlow) {
-      for (let s = 0; s < g.n; s++) {
+      for (let s = 0; s < n; s++) {
         const c = g.centers[s];
         const grd = ctx.createRadialGradient(c.cx, c.cy, 4, c.cx, c.cy, 44);
         grd.addColorStop(0, `rgba(255,176,46,${0.18 * o.bestGlow})`);
@@ -363,7 +319,7 @@ const PACK = (() => {
       }
     }
 
-    // 爬山轨迹（局部搜索）：o.climb = { perm, pair:[i,j], t } —— 从「当前位」到「改进位」画一条绿色弧线
+    // 爬山轨迹
     if (o.climb && o.climb.pair) {
       const [i, j] = o.climb.pair;
       const ci = g.centers[i], cj = g.centers[j];
@@ -372,11 +328,9 @@ const PACK = (() => {
         ctx.strokeStyle = COL.ok; ctx.lineWidth = 2; ctx.globalAlpha = 0.9 * (o.climb.t != null ? o.climb.t : 1);
         ctx.beginPath();
         ctx.moveTo(ci.cx, ci.cy);
-        // 二次贝塞尔：中点向上拱，像「爬山」一样
         const mx = (ci.cx + cj.cx) / 2, my = (ci.cy + cj.cy) / 2 - 34;
         ctx.quadraticCurveTo(mx, my, cj.cx, cj.cy);
         ctx.stroke();
-        // 箭头在 cj 端
         const ang = Math.atan2(cj.cy - my, cj.cx - mx);
         ctx.beginPath(); ctx.moveTo(cj.cx, cj.cy);
         ctx.lineTo(cj.cx - 8 * Math.cos(ang - 0.4), cj.cy - 8 * Math.sin(ang - 0.4));
@@ -388,8 +342,6 @@ const PACK = (() => {
     }
   }
 
-  /* ---------- 曲线 ---------- */
-  let chartDrop = 1;   // 0..1：最新那个点「落下」的进度（1 = 已落到位）
   function drawChart() {
     const [w, h] = sizeCanvas(chart);
     cctx.clearRect(0, 0, w, h);
@@ -625,6 +577,7 @@ const PACK = (() => {
   function reset() {
     epoch++;
     if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('packAuto').textContent = '连跑多代'; }
+    truckKey = nSlots === 7 ? '7位板' : '8位板';
     ga = makeGaPack({ nSlots, mutRate: BEST_MUT[nSlots] });
     if ($('packMut')) { $('packMut').value = String(BEST_MUT[nSlots]); }
     if ($('packMutO')) { $('packMutO').textContent = BEST_MUT[nSlots].toFixed(2); }
@@ -633,10 +586,10 @@ const PACK = (() => {
     const b = bestOf(pop);
     snapshots = [{ pop: pop.slice(), best: b.ev.fit, mean: meanOf(pop), ev: b.ev, bestPerm: pop[b.i] }];
     viewNo = null; busy = false;
-    what = '<span class="big">初始配板</span>12 个随意摆的装车方案——托盘是乱放的，重货可能压轻货、先卸的货可能被堵在最里面。<br>' +
-      '<span class="mini">每个方块是一个托盘位：<b>数字=托盘号</b>，左下=重量，右上=第几个卸货点。<b>颜色=卸货点</b>（红最先卸 → 灰最后卸）。<br>' +
-      '画布底部那行「100 − 偏载 − 违规」就是适应度，能自己算一遍。</span><br>' +
-      '点「下一代」看 GA 怎么把托盘摆到既不压货、又不挡门的位置。';
+    what = '<span class="big">初始装车</span>12 个随意摆的装车方案——车是乱放的：高车可能被放到上层（超限）、先卸的车可能被堵在最里。<br>' +
+      '<span class="mini">每个格子是一个「位」（上层/下层 × 主车/挂车）。<b>#号=车号</b>，下方=重量，右上=第几个卸（<b>颜色=目的地</b>，红最先卸 → 灰最后卸）。<br>' +
+      '画布底部那行「100 − 上下差 − 违规」就是适应度，能自己算一遍。</span><br>' +
+      '点「下一代」看 GA 怎么把车摆到上层不超高、先卸的靠车尾。';
     drawBoard(pop[b.i], { ev: b.ev });
     renderGens();
     refresh();

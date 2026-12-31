@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>物流应用 · 强化学习实验台</title>
-<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十四个浏览器内可跑的物流实验（7 个物流 + 电动化车队 6 个 + 运力供给 1 个）。零依赖、纯本地、不上传。">
+<meta name="description" content="物流是强化学习和遗传算法最真实的战场：轿运车配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十四个浏览器内可跑的物流实验（7 个物流 + 电动化车队 6 个 + 运力供给 1 个）。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="物流应用 · 两个算法，同一个业务战场">
-<meta property="og:description" content="五个物流实验：车厢配板（GA）、路线与配载（GA）、装车序贯决策（RL）、AGV 调度（RL）、分拣格口（RL）。">
+<meta property="og:description" content="五个物流实验：轿运车配板（GA）、路线与配载（GA）、装车序贯决策（RL）、AGV 调度（RL）、分拣格口（RL）。">
 <meta property="og:site_name" content="强化学习实验台">
 <meta property="og:image" content="https://labplay.dev/assets/og-fleet.png">
 <meta property="og:image:width" content="1200">
@@ -394,7 +394,7 @@ details.segcfg[open] summary::before{content:"− "}
     <p>重的不压轻的、先卸的不能被堵在最里面、左右不能一边重……每一车货都在同时满足十几个约束。</p>
     <p class="tri">这一条路线里，<b>遗传算法</b>管「一群方案一起试」，<b>强化学习</b>管「放一步、看后果、改一次表」。同一个业务问题，两种算法各出一招。</p>
     <div class="hero-cta">
-      <a class="btn primary" href="#packlab" style="text-decoration:none">从车厢配板开始 <span class="arr">↓</span></a>
+      <a class="btn primary" href="#packlab" style="text-decoration:none">从轿运车配板开始 <span class="arr">↓</span></a>
       <span class="chips"><a href="/ga/"><i>→</i>先看遗传算法</a><a href="/rl/"><i>→</i>先看强化学习</a></span>
     </div>
   </section>
@@ -403,7 +403,7 @@ details.segcfg[open] summary::before{content:"− "}
   <div class="flowbar" aria-label="物流链的业务先后顺序">
     <div class="flowbar-t">先做哪一步 —— 离开编号，按真实发货顺序看一遍</div>
     <div class="flowbar-b">
-      <a href="#packlab"><b>09 配板</b><span>托盘摆进位板</span></a><i>→</i>
+      <a href="#packlab"><b>09 配板</b><span>轿运车 8 位板怎么摆</span></a><i>→</i>
       <a href="#routelab"><b>10 路线配载</b><span>多站配送顺序</span></a><i>→</i>
       <a href="#loadlab"><b>11 装车 RL</b><span>边放边学</span></a><i>→</i>
       <a href="#agvlab"><b>12 AGV</b><span>仓内小车搬运</span></a><i>→</i>
@@ -431,33 +431,33 @@ details.segcfg[open] summary::before{content:"− "}
   <section class="sec" id="packlab">
     <div class="sec-h">
       <span class="sec-n">实验 09 · 应用 · GA</span>
-      <h2>车厢配板：8 个托盘位，怎么摆才不压货又不挡门</h2>
+      <h2>轿运车「位板」：8 位板 / 7 位板，车怎么摆才不超高、又不挡先后</h2>
     </div>
-    <p class="sec-sub">一辆厢式货车，车厢地板划成 <b>8 个托盘位</b>（也叫「8 位板」；选 7 位板就是少一块板）。<b>8 张托盘</b>要各就各位，同时满足：<b>重的在下、先卸的靠车门、左右不偏重</b>。你只能改一件事：<b>第几个位子放几号托盘</b>。</p>
+    <p class="sec-sub">「位板」= 这辆<b>轿运车</b>能装几辆轿车。它是双层平台：<b>主车（牵引车）上层 2 位 + 下层 2 位，挂车上层 2 位 + 下层 2 位 = 8 位板</b>（选 7 位板就是少 1 位）。<b>8 辆车</b>要各就各位，同时满足：<b>高车不能放上层、先卸的靠车尾、上下不偏重</b>。你只能改一件事：<b>第几个位子放几号车</b>。</p>
 
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
-      <p><b>① 基因是什么？</b>一个排列——8 个位子各放几号托盘。第 i 位写「第 i 个位子放第几号托盘」，一共 8! = 40320 种摆法。</p>
-      <p><b>② 适应度怎么算？</b>从 100 分开始，<b>每有一处违规就扣分</b>：重货放了高层（压）、后卸的货堵了门（序）、左右偏载每 100kg 扣 1 分。</p>
-      <p><b>③ 怎么推进？</b>和实验 07 一样：<b>选适应度高的当父母 → 交叉（互换几个位子的托盘）→ 变异（对调两个位子）→ 下一代</b>。</p>
+      <p><b>① 基因是什么？</b>一个排列——8 个位子各放几号车。第 i 位写「第 i 个位子放第几号车」，一共 8! = 40320 种摆法。</p>
+      <p><b>② 适应度怎么算？</b>从 100 分开始，<b>每有一处违规就扣分</b>：高车被放到上层（超高）、先卸的车被排到前面堵路（序）、上下层总重差每 100kg 扣 1 分。</p>
+      <p><b>③ 怎么推进？</b>和实验 07 一样：<b>选适应度高的当父母 → 交叉（互换几个位子的车）→ 变异（对调两个位子）→ 下一代</b>。</p>
       </div>
       <details class="math" id="m9">
         <summary class="mx"><b>数学版</b>：适应度 = 100 − 偏载 − 违规惩罚（点右侧「播放」看它一步步长出来）</summary>
         <div class="fx-panel" data-fx="pack">
-          <div class="fx-row" aria-label="配板适应度公式">
+          <div class="fx-row" aria-label="轿运车装车适应度公式">
             <span class="fx-tok">适应度</span><span class="fx-op">=</span>
             <span class="fx-tok" data-role="pack-base">100</span><span class="fx-op">−</span>
-            <span class="fx-tok" data-role="pack-side">左右偏载</span><span class="fx-op">−</span>
-            <span class="fx-tok" data-role="pack-bad">违规惩罚</span>
-            <span class="fx-note">（重货压轻货 / 后送先装）</span>
+            <span class="fx-tok" data-role="pack-side">上下差</span><span class="fx-op">−</span>
+            <span class="fx-tok" data-role="pack-bad">违规</span>
+            <span class="fx-note">（超高 / 先卸靠车尾）</span>
           </div>
           <div class="fx-row">
-            <span class="fx-tok" data-role="pack-heavy">重不压轻</span><span class="fx-op">·</span>
+            <span class="fx-tok" data-role="pack-heavy">高车不上层</span><span class="fx-op">·</span>
             <span class="fx-tok" data-role="pack-order">后送先装</span><span class="fx-op">·</span>
             <span class="fx-tok" data-role="pack-balance">左右平衡</span>
           </div>
-          <div class="fx-note"><b>怎么读</b>：每个位子放一个托盘，逐个检查是否违规；违规越少、左右越平衡，适应度越高（越接近 100）。</div>
+          <div class="fx-note"><b>怎么读</b>：每个位子停一辆车，逐个检查是否违规；违规越少、上下越平衡，适应度越高（越接近 100）。</div>
           <div><button class="fx-play" type="button" data-play="pack">▶ 播放</button></div>
         </div>
       </details>
@@ -470,7 +470,7 @@ details.segcfg[open] summary::before{content:"− "}
 
     <div class="stepper" id="packStep">
       <div class="ga-left">
-        <canvas id="packBoard" class="board" width="420" height="420" role="img" aria-label="车厢俯视图：8 个托盘位，每个位子上一个托盘，标出重量和卸货点"></canvas>
+        <canvas id="packBoard" class="board" width="420" height="420" role="img" aria-label="轿运车双层平台：8 个位（上层/下层 × 主车/挂车），每个位停一辆车，标出重量与目的地"></canvas>
       </div>
       <div class="stepper-side">
         <div class="what" id="packWhat" aria-live="polite"></div>
@@ -495,7 +495,7 @@ details.segcfg[open] summary::before{content:"− "}
               <span>打开 → 每代再“爬山”精修（遗传算法 + 局部搜索 = 混合算法）</span>
             </label>
           </div>
-          <p class="lab-note"><b>位板数</b>只是车厢能摆几块板：7 位板和 8 位板用同一套算法，只是解的位数少一位、要排的托盘也少一张。<b>托盘上的数字是托盘号，颜色是卸货点（红最先卸 → 灰最后卸）。</b><br>
+          <p class="lab-note"><b>位板数</b>是这辆轿运车能装几辆轿车（双层平台）：7 位板和 8 位板用同一套算法，只是位子少一个、要排的车也少一辆。<b>#号是车号，颜色是目的地（红最先卸 → 灰最后卸）。</b><br>
           <b>什么是混合？</b>纯遗传算法靠「交叉 + 变异」碰运气；打开局部搜索后，每一代挑完孩子还让它们「对调两个位子，变好就留下」——这就是工业里最常用的 <b>Memetic 算法</b>。你会看到它几代就到 100。</p>
         </div>
       </div>
@@ -1278,7 +1278,7 @@ details.segcfg[open] summary::before{content:"− "}
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","url":"https://labplay.dev/logistics/","name":"物流应用实验","description":"物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
+{"@context":"https://schema.org","@type":"WebPage","url":"https://labplay.dev/logistics/","name":"物流应用实验","description":"物流是强化学习和遗传算法最真实的战场：轿运车配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。零依赖、纯本地、不上传。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/nav.js"></script>
