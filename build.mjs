@@ -68,10 +68,13 @@ function lastmodOf(file) {
   } catch (e) { return today; }
 }
 // 内容页的「真实最后改动日」手工标注（git 一天里改多次时，全部同一天 → 爬虫会忽略 lastmod）
+// ★ 2026-12-31 有实际内容改动：PHM 32/33、物流子菜单、wiki 24 条、口径 38 实验
+// ★ 2026-12-31 有实际内容改动：PHM 32/33、物流子菜单、wiki 24 条、口径 38 实验
+// ★ 2026-12-31：当天有实际内容改动（PHM 32/33、物流子菜单、wiki 24 条），全部更新到当天
 const CONTENT_DATE = {
   'rl.html': '2026-12-29', 'ga.html': '2026-12-29', 'nn.html': '2026-12-30',
-  'logistics.html': '2026-12-30', 'ortools.html': '2026-12-30', 'wiki.html': '2026-12-30',
-  'path.html': '2026-12-30', 'trends.html': '2026-12-29', 'about.html': '2026-12-30', 'index.html': '2026-12-30',
+  'logistics.html': '2026-12-31', 'ortools.html': '2026-12-30', 'wiki.html': '2026-12-31',
+  'path.html': '2026-12-31', 'trends.html': '2026-12-29', 'about.html': '2026-12-31', 'index.html': '2026-12-31',
 };
 function lastmodFor(file) {
   const fromGit = lastmodOf(file);
