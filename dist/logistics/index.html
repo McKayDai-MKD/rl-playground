@@ -918,6 +918,24 @@ a.card:hover .cgo{opacity:1}
     </details>
   </section>
 
+  <!-- ===================== 边界与未做（guide） ===================== -->
+  <section class="sec" id="fleetbound">
+    <div class="sec-h">
+      <span class="sec-n">边界 · 说清楚</span>
+      <h2>这些不做，是故意的——不是忘了</h2>
+    </div>
+    <p class="sec-sub">电动化车队这一块，有几件事<b>本站刻意不做</b>，写在这里免得误会：不是「还没做」，是<b>边界</b>。</p>
+    <ul class="rules" style="list-style:none;padding:0;margin:0;display:grid;gap:10px">
+      <li><b>① 不接真实 OR-Tools 库</b>：所有求解都是手写小规模等价物（穷举 / 分支定界 / 手写调度），不是 Google 的求解器。</li>
+      <li><b>② 不做深度学习 / PINN / 联邦学习</b>：神经网络只到小 MLP / 自编码器 / 模仿学习。</li>
+      <li><b>③ 没有真实车队数据</b>：电耗、电价、SOH、时限全是教学参数，页面已标「非真实标定」。</li>
+      <li><b>④ 不给扰动单独训 RL agent</b>：扰动来了是「滚动时域重优化」——同一个求解器再解一次。</li>
+      <li><b>⑤ 零依赖 + 纯本地</b>：<code>connect-src 'none'</code>，页面不发任何网络请求。</li>
+      <li><b>⑥ 还有几项「可选增强」没做</b>：SOH 只在实验 28 的充电功率里生效，还没串进 29 续航 / 27 电耗；实验 28 的「桩被占」是独立演示，还没内嵌成画布开关；只有物流页有电动化专属分享卡。</li>
+    </ul>
+    <p class="mini" style="margin-top:12px"><a class="lablink" href="/wiki/#s19">看知识库「边界与未做」完整版（第 19 条）→</a>　·　<a class="lablink" href="/wiki/#s20">电动化车队四问：变量/目标/约束/成本（第 20 条）→</a></p>
+  </section>
+
   <!-- ===================== 电动化车队 · 扰动与协同层（第 3 批） ===================== -->
   <section class="sec" id="dstlab">
     <div class="sec-h">

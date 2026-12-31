@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>知识库 · 强化学习实验台</title>
-<meta name="description" content="19 个核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF、混合算法、OR-Tools 最优性证明。每个概念都配一个能直接玩的实验。">
+<meta name="description" content="21 条核心概念，每个都说成人话：状态、动作、奖励、策略、价值函数、贝尔曼方程、Q-learning、探索与利用、折扣因子、表格法到神经网络、PPO 与 RLHF、混合算法、OR-Tools 最优性证明。每个概念都配一个能直接玩的实验。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="知识库 · 强化学习实验台">
-<meta property="og:description" content="19 个核心概念说成人话，每个都配一个能直接玩的实验。">
+<meta property="og:description" content="21 条核心概念说成人话，每个都配一个能直接玩的实验。">
 <meta property="og:site_name" content="强化学习实验台">
 <meta property="og:image" content="https://labplay.dev/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -103,9 +103,9 @@ body.show-math .sym{display:inline}
   <header class="site-header" id="siteNav"></header>
 
   <section class="pagehead">
-    <span class="kicker">知识库 · 19 个概念</span>
+    <span class="kicker">知识库 · 21 条</span>
     <h1>先把词说成<em style="font-style:normal;color:var(--acc)">人话</em></h1>
-    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 19 个最常卡人的概念逐个说清——12 个经典、4 个 2023 年以后的新词、3 个方法——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
+    <p>强化学习的难，一半在数学，一半在术语——同一个词在不同书里指两样东西。这里把 21 条说清——12 个经典、4 个 2023 年以后的新词、3 个方法、2 条补充（边界与未做 / 电动化车队四问）——每个都指到一个你能亲手拖的实验或一个 GitHub 仓库。</p>
     <p style="font-size:13px;color:var(--text-3)">每条都先给一句话人话，公式放在需要时再展开。看不懂符号也不影响读。</p>
   </section>
 
@@ -128,7 +128,7 @@ body.show-math .sym{display:inline}
   </section>
 
   <section class="sec" id="map">
-    <div class="sec-h"><span class="sec-n">01</span><h2>十九个概念，按顺序读</h2></div>
+    <div class="sec-h"><span class="sec-n">01</span><h2>二十一条，按顺序读</h2></div>
     <div class="entries" id="entries">
       <a class="entry" href="#s1"><span class="en">01</span><span class="et">状态、动作、奖励：问题的三件套<span class="sub">RL 的问题长什么样，和"有标准答案"的题有什么区别</span></span><span class="ed">实验 01</span></a>
       <a class="entry" href="#s2"><span class="en">02</span><span class="et">策略：它在选什么<span class="sub">"看到局面→选动作"的规则，也就是你要学的东西</span></span><span class="ed">实验 01</span></a>
@@ -148,6 +148,9 @@ body.show-math .sym{display:inline}
       <a class="entry" href="#s16"><span class="en">16</span><span class="et">Agentic RL：几十步做完一件事，奖励最后才到<span class="sub">最热也最难：哪一步该得赏（信用分配）</span></span><span class="ed">前沿</span></a>
       <a class="entry" href="#s17"><span class="en">17</span><span class="et">GA 为什么不保证最优<span class="sub">它是启发式：不证明、会早熟、结果带随机——工程上怎么「保证」</span></span><span class="ed">方法</span></a>
       <a class="entry" href="#s18"><span class="en">18</span><span class="et">混合算法：工业里跑的从来不是「纯」的<span class="sub">GA+局部搜索 / 精确+启发式 / RL+规则护栏</span></span><span class="ed">方法</span></a>
+      <a class="entry" href="#s19"><span class="en">19</span><span class="et">OR-Tools：不「试」，而是「证明」<span class="sub">GA/RL 给够好的解，OR-Tools 给最优解或证明没有更好的</span></span><span class="ed">方法</span></a>
+      <a class="entry" href="#s20"><span class="en">20</span><span class="et">边界与未做：本站故意不做什么<span class="sub">零依赖、不上传、不求真实库——写清楚，免得误会</span></span><span class="ed">边界</span></a>
+      <a class="entry" href="#s21"><span class="en">21</span><span class="et">电动化车队四问：电耗 / 充电 / 续航 / 健康<span class="sub">四个实验的「变量、目标、约束、成本」一张表看完</span></span><span class="ed">电动化</span></a>
     </div>
   </section>
 
@@ -300,6 +303,37 @@ body.show-math .sym{display:inline}
     </article>
   </section>
 
+  <section class="sec" id="edge">
+    <div class="sec-h"><span class="sec-n">02b</span><h2>两条补充：边界 / 电动化四问</h2></div>
+
+    <article class="node" id="s20">
+      <div class="nh"><span class="no">20</span><h3>边界与未做：本站故意不做什么</h3><span class="tag">边界</span></div>
+      <p>教学站最怕「写得像真的」——所以这里把<b>刻意不做的部分</b>明明白白列出来。它们不是遗漏，是边界：</p>
+      <div class="grid2">
+        <p><b>① 不接真实 OR-Tools 库</b>：所有 OR-Tools 实验都是<b>手写小规模等价物</b>（穷举 / 分支定界 / 手写 CP-SAT），页面里明说「教学规模的手写模型」，不是 Google 的求解器。</p>
+        <p><b>② 不做深度学习模型</b>：没有 LSTM / Transformer / PINN。神经网络部分只到「小 MLP + 自编码器 + Embedding + 模仿学习」——足够讲清「前向→误差→反向→更新→冻结→预测」。</p>
+        <p><b>③ 没有真实车队数据</b>：所有电耗、电价、SOH、时限都是<b>教学参数，显式标注「非真实标定」</b>。真实车队数据的量级与噪声，这里不假装能复现。</p>
+        <p><b>④ 不给扰动单独训 RL agent</b>：扰动来了用<b>滚动时域重优化</b>——同一个求解器再解一次；真实控制系统就是这样，不是重新训练。</p>
+        <p><b>⑤ 不做联邦学习 / GPU 训练 / 外部 API</b>：零依赖、纯本地、<code>connect-src 'none'</code>，页面不发任何网络请求。</p>
+        <p><b>⑥ 还没做的可选增强</b>（如实记录）：SOH 联动目前只进实验 28 的充电功率，还没串进 29 续航 / 27 电耗；实验 28 的「桩被占」是独立演示，还没内嵌成画布开关；只有物流页有电动化专属 og 卡，27–30 没分页面卡片。</p>
+      </div>
+      <p class="mini" style="color:var(--text-3)">这几条会随开发进展更新——如果哪天做了，这里会改。</p>
+      <p><a class="lablink" href="/logistics/#dstlab">看「扰动与协同层」：为什么扰动后是重解、不是重学</a></p>
+    </article>
+
+    <article class="node" id="s21">
+      <div class="nh"><span class="no">21</span><h3>电动化车队四问：电耗 / 充电 / 续航 / 健康</h3><span class="tag">电动化</span></div>
+      <p>实验 27–30 把「一趟电车的路」拆成四件事。每个实验都能填出<b>变量、目标、约束、成本</b>四项——这也是判断一个优化题「该怎么下手」的通用四问。</p>
+      <div class="grid2">
+        <p><b>实验 27 · 电耗与补能</b>：变量 = 每段动作（匀速/快跑/慢充/快充）；目标 = 总成本最小；约束 = 电量不归零、不迟到；成本 = 迟到罚 + 电费。真答案 = 穷举 4⁵ = 1024 种。</p>
+        <p><b>实验 28 · 充电排班</b>：变量 = 每车的桩+时段；目标 = 电费+迟到罚最小；约束 = 同一桩同一时段只能一辆（硬约束）；成本 = 电费 + 迟到罚。真答案 = 穷举 6400 种。</p>
+        <p><b>实验 29 · 带电量路线</b>：变量 = 客户顺序 + 是否中途充电；目标 = 总成本最小；约束 = 每段里程 ≤ 当前电量；成本 = 里程 + 充电罚。真答案 = 穷举 6!×2 = 1440 种。</p>
+        <p><b>实验 30 · 电池健康与预警</b>：变量 = 预警阈值；目标 = 误报×110 + 漏报×1800 最小；约束 = 阈值高于报废线；成本 = 误报白检 + 漏报抛锚。真答案 = 扫一遍阈值找谷底（最优区间 69–71%）。</p>
+      </div>
+      <p><a class="lablink" href="/logistics/#evlab">实验 27 电耗</a>　·　<a class="lablink" href="/logistics/#chglab">实验 28 充电排班</a>　·　<a class="lablink" href="/logistics/#evvrplab">实验 29 带电量路线</a>　·　<a class="lablink" href="/logistics/#phmlab">实验 30 电池健康</a></p>
+    </article>
+  </section>
+
   <section class="sec" id="next">
     <div class="sec-h"><span class="sec-n">03</span><h2>读完该去哪</h2></div>
     <div class="entries">
@@ -314,7 +348,7 @@ body.show-math .sym{display:inline}
   <footer class="site-footer" id="siteFoot"></footer>
 </div>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"EntryPoint","url":"https://labplay.dev/wiki/","name":"强化学习知识库","description":"19 个核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
+{"@context":"https://schema.org","@type":"EntryPoint","url":"https://labplay.dev/wiki/","name":"强化学习知识库","description":"21 条核心概念，每个都说成人话，并指向一个可以亲手操作的实验。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"强化学习实验台","url":"https://labplay.dev/"}}
 </script>
 <script>
 /* 数学符号开关：知识库有自己的 details.math，所以这里单独绑定（与 rl-core.js 同款逻辑） */
