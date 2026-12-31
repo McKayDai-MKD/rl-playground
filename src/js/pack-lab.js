@@ -1,4 +1,4 @@
-import { makeGaPack, gaPackNext, gaPackNextMemetic, packLocalSearch } from './sims.js';
+import { makeGaPack, gaPackNext, gaPackNextMemetic, packLocalSearch, PACK_TRUCKS } from './sims.js';
 import { $, COL, FONT, FX } from './rl-core.js';
 
 /* ================================================================= 09 GA·车厢配板 ==
@@ -60,25 +60,32 @@ const PACK = (() => {
 
   // 车厢俯视图几何：先把「车厢轮廓 + 货位网格」画出来（7 位板 = 右列第 4 格空着），
   // 再把「托盘（当前方案）」叠到格子里 —— 托盘有脚、有重量条，不再是一排色块。
+  // 车型：9.6m 厢式（可换 6.8m / 7.6m）—— 车厢内长决定「几排托盘」
+  let truckKey = '9.6m';
+  function truckNow() { return PACK_TRUCKS[truckKey] || PACK_TRUCKS['9.6m']; }
+
   function slotGeom(w, h) {
     const padX = 14;
-    const boxX = padX, boxW = w - padX * 2;
-    const boxY = 78, boxH = h - boxY - 60;      // 上面留标题 + 车头/车尾，下面留偏载条
-    // 货位格：4 列 × 2 行（L 行 / R 行）。7 位板时右列第 4 格空（按 ga.slots 长度决定）
-    const nCols = 4;
+    const t = truckNow();
+    const cabW = 62;                              // 驾驶室（车头）宽 —— 画在左边
+    const boxX = padX + cabW, boxW = w - padX * 2 - cabW;
+    const boxY = 112, boxH = h - boxY - 64;        // 上面留车型/尺寸，下面留偏载条
+    // 货位格：由车型决定的「排数」× 2 行（L 行 / R 行）
+    const nCols = t.rows;                         // 排数（9.6m = 8 排 × 2 = 16 位；这里演示 8 位板=4 排）
+    const rowsShown = Math.min(nCols, 4);
     const gx0 = boxX + 26, gx1 = boxX + boxW - 8;
-    const gw = (gx1 - gx0) / nCols;
+    const gw = (gx1 - gx0) / rowsShown;
     const rowY = [boxY + boxH * 0.13, boxY + boxH * 0.56];
     const gh = boxH * 0.34;
     const n = ga.nSlots;
     const centers = ga.slots.map((s, i) => {
       // 列 = 第几个「同侧位」；slot 的 x 值决定列序（0.12/0.37/0.62/0.87）
-      const col = Math.max(0, Math.min(nCols - 1, Math.round((s.x - 0.12) / 0.25)));
+      const col = Math.max(0, Math.min(rowsShown - 1, Math.round((s.x - 0.12) / 0.25)));
       const cx = gx0 + col * gw + gw / 2;
       const cy = (s.side === 'L' ? rowY[0] : rowY[1]) + gh / 2;
       return { cx, cy, side: s.side, zone: s.zone, col, row: s.side === 'L' ? 0 : 1 };
     });
-    return { boxX, boxY, boxW, boxH, centers, n, nCols, gx0, gw, rowY, gh, gx1 };
+    return { boxX, boxY, boxW, boxH, centers, n, nCols, rowsShown, gx0, gw, rowY, gh, gx1, cabW, truck: t };
   }
 
   function drawBoard(p, opts) {
@@ -90,29 +97,67 @@ const PACK = (() => {
     const g = slotGeom(w, h);
     const ev = o.ev || evalOf(p);
 
+    // ============ ⓪ 车头（驾驶室）—— 一辆车要有头有尾 ============
+    // 驾驶室：圆角车身 + 前挡风玻璃 + 车灯 + 后视镜
+    const cabX = g.boxX, cabY = g.boxY + g.boxH * 0.14, cabH = g.boxH * 0.72;
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.roundRect(cabX - g.cabW + 6, cabY, g.cabW, cabH, 8); ctx.fill();
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.roundRect(cabX - g.cabW + 6, cabY, g.cabW, cabH, 8); ctx.stroke();
+    // 前挡风玻璃（车头方向的弧线）
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cabX - g.cabW + 10, cabY + cabH * 0.22);
+    ctx.lineTo(cabX - g.cabW + 18, cabY + cabH * 0.22);
+    ctx.moveTo(cabX - g.cabW + 10, cabY + cabH * 0.78);
+    ctx.lineTo(cabX - g.cabW + 18, cabY + cabH * 0.78);
+    ctx.stroke();
+    // 车灯（左侧两个小圆点）
+    ctx.fillStyle = COL.warn;
+    ctx.beginPath(); ctx.arc(cabX - g.cabW + 10, cabY + cabH * 0.28, 2.6, 0, Math.PI * 2);
+    ctx.arc(cabX - g.cabW + 10, cabY + cabH * 0.72, 2.6, 0, Math.PI * 2); ctx.fill();
+    // 后视镜（驾驶室左右两侧小横杠）
+    ctx.strokeStyle = COL.text3; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cabX - g.cabW + 30, cabY - 4); ctx.lineTo(cabX - g.cabW + 42, cabY - 4);
+    ctx.moveTo(cabX - g.cabW + 30, cabY + cabH + 4); ctx.lineTo(cabX - g.cabW + 42, cabY + cabH + 4);
+    ctx.stroke();
+    ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('驾驶室', cabX - g.cabW / 2, cabY + cabH / 2);
+
     // ============ ① 车厢轮廓（模型的骨架） ============
     // 车身（带一点填充，看得出这是「一个车厢」）
     ctx.fillStyle = 'rgba(255,255,255,.02)';
     ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 12); ctx.fill();
     ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 12); ctx.stroke();
-    // 车头小鼻子（左）、车门开缝（右）
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
-    ctx.beginPath(); ctx.roundRect(g.boxX - 12, g.boxY + g.boxH * 0.28, 12, g.boxH * 0.44, 5); ctx.fill();
-    ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
+    // 车厢与驾驶室之间的分隔线
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(g.boxX, g.boxY + 4); ctx.lineTo(g.boxX, g.boxY + g.boxH - 4); ctx.stroke();
     ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
     ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(g.boxX + g.boxW - 1, g.boxY + 6); ctx.lineTo(g.boxX + g.boxW - 1, g.boxY + g.boxH - 6); ctx.stroke();
     ctx.setLineDash([]);
 
+    // 车型与尺寸（顶部一行）：让人看到「这辆车多大、能放几排」
+    ctx.fillStyle = COL.text; ctx.font = '700 12px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${g.truck.label}`, g.boxX, g.boxY - 50);
+    ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
+    ctx.fillText(`内长 ${g.truck.innerL} m × 内宽 ${g.truck.innerW} m × 内高 ${g.truck.innerH} m`, g.boxX + 74, g.boxY - 50);
+    ctx.fillStyle = COL.text2; ctx.font = '9px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`托盘 1200×1000 横放：2 列 × ${g.truck.rows} 排 = ${g.truck.slots} 位（本图画 4 列 × 2 行示意）`, g.boxX, g.boxY - 34);
+
     // 车头（左）车门（右） + 纵深方向
     ctx.fillStyle = COL.text3; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('车头', g.boxX + 2, g.boxY - 12);
-    ctx.fillText('左列', g.boxX + 6, g.rowY[0] + g.gh / 2);
-    ctx.fillText('右列', g.boxX + 6, g.rowY[1] + g.gh / 2);
+    ctx.fillText('← 车头', g.boxX - g.cabW + 4, g.boxY - 16);
+    ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
+    ctx.fillText('左排', g.gx0 + 2, g.rowY[0] - 8);
+    ctx.fillText('右排', g.gx0 + 2, g.rowY[1] - 8);
     ctx.textAlign = 'right';
-    ctx.fillText('车门（先卸）', g.boxX + g.boxW - 2, g.boxY - 12);
+    ctx.fillText('车门（先卸）→', g.boxX + g.boxW - 2, g.boxY - 18);
     // 门侧的卸货先后刻度（1 最靠门）
     ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.fillStyle = COL.text3;
     for (let k = 0; k < 4; k++) {

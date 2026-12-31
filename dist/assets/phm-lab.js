@@ -73,19 +73,40 @@ const PHM = (() => {
     ctx.fillStyle = COL.ok; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right';
     ctx.fillText(`阈值 ${thr}%`, x1 - 2, ySoh(thr) - 5);
 
-    // 轨迹：每条折线轻描；按阈值分组着色
+    // 轨迹：200 辆全画会糊成一团 → 先画「背景层」的淡线（只抽 1/4），再画 8 条重点线（漏报/误报各 4 条）
     const nT = tracks.length, nP = tracks[0].tr.length;
     const xOf = (i) => x0 + (i / (nP - 1)) * (x1 - x0);
+    // ① 背景：稀疏抽样（每 4 条抽 1 条），非常淡
+    for (let k = 0; k < nT; k += 4) {
+      const tr = tracks[k].tr;
+      ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < nP; i += 6) { const px = xOf(i), py = ySoh(Math.max(40, Math.min(100, tr[i]))); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+    }
+    // ② 重点：4 条「漏报（跌破报废线却没报警）」+ 4 条「误报（报警但没坏）」各画粗一点
+    const missed = [], falseAlarm = [];
     for (const item of tracks) {
       const tr = item.tr;
       const fail = tr.some((v) => v <= 65);
       let alerted = false;
       for (const v of tr) if (v <= thr) { alerted = true; break; }
-      ctx.strokeStyle = alerted ? (fail ? 'rgba(255,90,60,.30)' : 'rgba(255,176,46,.22)') : (fail ? 'rgba(255,90,60,.16)' : 'rgba(255,255,255,.10)');
-      ctx.lineWidth = 1; ctx.beginPath();
-      for (let i = 0; i < nP; i += Math.max(1, Math.floor(nP / 60))) { const px = xOf(i), py = ySoh(Math.max(40, Math.min(100, tr[i]))); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-      ctx.stroke();
+      if (fail && !alerted) missed.push(item);
+      else if (!fail && alerted) falseAlarm.push(item);
     }
+    const pick = (arr, n) => arr.slice(0, n);
+    const drawOne = (item, col, lw) => {
+      const tr = item.tr;
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+      for (let i = 0; i < nP; i += 3) { const px = xOf(i), py = ySoh(Math.max(40, Math.min(100, tr[i]))); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+    };
+    pick(missed, 4).forEach((it) => drawOne(it, 'rgba(255,90,60,.85)', 1.6));
+    pick(falseAlarm, 4).forEach((it) => drawOne(it, 'rgba(255,176,46,.7)', 1.3));
+    // 图例
+    ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(255,90,60,.9)'; ctx.fillText('■ 漏报（坏了但没报警）', x0 + 4, botY - 34);
+    ctx.fillStyle = 'rgba(255,176,46,.9)'; ctx.fillText('■ 误报（报警但没坏）', x0 + 4, botY - 22);
+    ctx.fillStyle = COL.text3; ctx.fillText(`共 ${nT} 辆（背景淡线）；只画了少数代表`, x0 + 4, botY - 10);
 
     // ===== 右：成本-阈值曲线 =====
     const rx0 = midX + 26, rx1 = w - pad;

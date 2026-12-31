@@ -44,7 +44,7 @@ const ROUTE = (() => {
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
     const ev = o.ev || evalOf(perm);
 
-    const mapW = w * 0.56;            // 地图区
+    const mapW = w * 0.50;            // 地图区（给右侧车厢留一半）
     const pad = 14;
     const mx = pad, my = 30, mw = mapW - pad * 1.5, mh = h - 44;
 
@@ -99,56 +99,91 @@ const ROUTE = (() => {
       ctx.fillText('第' + (order + 1) + '个', cx, cy + 26);
     });
 
-    /* 右半：车厢装载（按访问顺序倒着装：最后送的放最里面 = 左侧车头） */
+    /* 右半：车厢俯视图（车头在左 / 车门在右）+ 访问顺序倒装的托盘 */
     const tx = mapW, tw = w - mapW - pad;
     const ty = 30, th = h - 44;
+    // 左：驾驶室（车头）
+    const cabW2 = Math.min(46, tw * 0.22);
+    const cabX2 = tx + 2, cabY2 = ty + th * 0.16, cabH2 = th * 0.68;
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.roundRect(cabX2, cabY2, cabW2, cabH2, 7); ctx.fill();
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.roundRect(cabX2, cabY2, cabW2, cabH2, 7); ctx.stroke();
+    // 车灯 + 后视镜
+    ctx.fillStyle = COL.warn;
+    ctx.beginPath(); ctx.arc(cabX2 + 8, cabY2 + cabH2 * 0.28, 2.4, 0, Math.PI * 2);
+    ctx.arc(cabX2 + 8, cabY2 + cabH2 * 0.72, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('驾驶室', cabX2 + cabW2 / 2, cabY2 + cabH2 / 2);
+    // 右：车厢
+    const boxX2 = cabX2 + cabW2, boxW2 = tx + tw - 4 - boxX2;
+    ctx.fillStyle = 'rgba(255,255,255,.02)';
+    ctx.beginPath(); ctx.roundRect(boxX2, ty, boxW2, th, 10); ctx.fill();
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.roundRect(boxX2, ty, boxW2, th, 10); ctx.stroke();
+    // 车厢与驾驶室分隔
     ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
-    ctx.strokeRect(tx + 2, ty, tw - 4, th);
-    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText('车厢（车头→车门）', tx + 8, ty + 4);
+    ctx.beginPath(); ctx.moveTo(boxX2, ty + 4); ctx.lineTo(boxX2, ty + th - 4); ctx.stroke();
+    // 车门（右侧虚线）
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(boxX2 + boxW2 - 1, ty + 6); ctx.lineTo(boxX2 + boxW2 - 1, ty + th - 6); ctx.stroke();
+    ctx.setLineDash([]);
+    // 标注
+    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('车头 ←', tx + 6, ty + 4);
+    ctx.textAlign = 'right';
+    ctx.fillText('→ 车门（先卸）', tx + tw - 6, ty + 4);
 
-    const slotW = (tw - 12) / ga.n;
-    const baseY = ty + th - 20;
+    // 托盘格：车厢里按 访问顺序倒着装（最后送的放最里面/左侧，先送的靠车门/右侧）
+    const n = ga.n;
+    const slotW = (boxW2 - 12) / n;
+    const slotTop = ty + 26, slotBot = ty + th - 26;
+    const slotH = slotBot - slotTop;
     const maxKg = 500;
-    // 柱子过渡：cargoFrom 是旧顺序（每个客户在旧顺序里的位置），cargoT 0..1
-    // 每个客户块从「旧位」滑到「新位」（线性插值），让人看到「顺序一变，货跟着挪」
     const cargoFrom = o.cargoFrom || null;
     const cargoT = o.cargoT != null ? o.cargoT : 1;
-    // 错峰生长：每根柱子的高度按顺序晚一点长出来（从左到右）
-    let cargoStagger = o.cargoStagger;  // 0..1
+    let cargoStagger = o.cargoStagger;
+
     perm.forEach((p, order) => {
       const c = ga.cust[p];
-      const loadIdx = ga.n - 1 - order;
-      const bxNew = tx + 6 + loadIdx * slotW;
+      const loadIdx = n - 1 - order;
+      const bxNew = boxX2 + 6 + loadIdx * slotW;
       let bx = bxNew;
       if (cargoFrom && cargoT < 1) {
         const oldOrder = cargoFrom.indexOf(p);
         if (oldOrder >= 0) {
-          const oldIdx = ga.n - 1 - oldOrder;
-          const bxOld = tx + 6 + oldIdx * slotW;
+          const oldIdx = n - 1 - oldOrder;
+          const bxOld = boxX2 + 6 + oldIdx * slotW;
           bx = bxOld + (bxNew - bxOld) * cargoT;
         }
       }
-      let bh = Math.min(th - 40, (c.kg / maxKg) * (th - 60));
+      // 先画「空货位格」（虚线）
+      ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.roundRect(bxNew + 2, slotTop, slotW - 4, slotH, 4); ctx.stroke(); ctx.setLineDash([]);
+      // 托盘块：按重量上色，高度=重量比例（俯视下用「厚度」表达：越重越深）
+      let bh = Math.min(slotH - 6, (c.kg / maxKg) * (slotH - 12) + 8);
       if (cargoStagger != null) {
-        const local = Math.max(0, Math.min(1, (cargoStagger - loadIdx / ga.n * 0.6) / 0.4));
+        const local = Math.max(0, Math.min(1, (cargoStagger - loadIdx / n * 0.6) / 0.4));
         bh = bh * (1 - Math.pow(1 - local, 3));
       }
-      // 过渡中加阴影，强调「在动」
+      const py2 = slotBot - bh;
       if (cargoFrom && cargoT < 1 && Math.abs(bx - bxNew) > 0.5) {
         ctx.fillStyle = 'rgba(0,0,0,.35)';
-        ctx.fillRect(bx + 3, baseY - bh + 3, slotW - 4, bh);
+        ctx.fillRect(bx + 4, py2 + 3, slotW - 10, bh - 3);
       }
-      ctx.fillStyle = `rgba(90,162,255,${0.25 + 0.5 * (c.kg / maxKg)})`;
-      ctx.fillRect(bx + 1, baseY - bh, slotW - 4, bh);
-      ctx.strokeStyle = COL.blue; ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 1, baseY - bh, slotW - 4, bh);
+      ctx.fillStyle = `rgba(90,162,255,${0.30 + 0.5 * (c.kg / maxKg)})`;
+      ctx.beginPath(); ctx.roundRect(bx + 4, py2, slotW - 8, bh, 4); ctx.fill();
+      ctx.strokeStyle = COL.blue; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(bx + 4, py2, slotW - 8, bh, 4); ctx.stroke();
+      // 托盘上的「客户号 + 第几个送」
       ctx.fillStyle = COL.text; ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(p + 1), bx + slotW / 2 - 1, baseY - bh / 2);
-      ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
-      ctx.fillText('送' + (order + 1), bx + slotW / 2 - 1, baseY + 8);
+      ctx.fillText(String(p + 1), bx + slotW / 2, py2 + bh / 2 - 6);
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '8px ui-monospace,Menlo,monospace';
+      ctx.fillText('送' + (order + 1), bx + slotW / 2, py2 + bh / 2 + 7);
+      // 门侧刻度：第几个送
+      ctx.fillStyle = COL.text3; ctx.font = '7px ui-monospace,Menlo,monospace';
+      ctx.fillText('送' + (loadIdx + 1), bxNew + slotW / 2, slotBot + 12);
     });
 
     // 底部读数

@@ -633,6 +633,15 @@ export function gaSchedNext(pop, ga, rnd) {
    基因 = 一个排列：第 i 个位子放第几号托盘（排列用「段交换」交叉，不会重复）。
    slotCount 是可选项：7 位板 / 8 位板 只是车厢能摆几块板，同一套算法。
 --------------------------------------------------------------------------- */
+// 车型（决定车厢内长/内宽/内高 → 决定能放几排、每排几个托盘）
+//   真实数据（2026 在售 9.6m 厢式货车参数：箱内 9.6×2.45×2.5~2.95m）
+//   托盘 1200×1000：横放时宽 1.0m 沿车厢宽 → 2.45÷1.0 = 2 列；纵放 1.2m 沿车长 → 9.6÷1.2 = 8 排 → 16 位
+export const PACK_TRUCKS = {
+  '9.6m': { label: '9.6 米厢式', innerL: 9.6, innerW: 2.45, innerH: 2.6, cabL: 2.4, slots: 16, rows: 8 },
+  '6.8m': { label: '6.8 米厢式', innerL: 6.8, innerW: 2.45, innerH: 2.5, cabL: 2.2, slots: 10, rows: 5 },
+  '7.6m': { label: '7.6 米厢式', innerL: 7.6, innerW: 2.45, innerH: 2.5, cabL: 2.2, slots: 12, rows: 6 },
+};
+
 export const GA_PACK = {
   nSlots: 8,
   pop: 12,
