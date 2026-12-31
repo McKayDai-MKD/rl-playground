@@ -534,6 +534,11 @@ details.segcfg[open] summary::before{content:"− "}
           <button class="btn" id="orderUnload">卸车（先上后下）</button>
           <button class="btn" id="orderReset">重来</button>
         </div>
+        <div class="seg" id="orderDir" role="group" aria-label="装车方向">
+          <button type="button" class="on" data-dir="v">竖装（车头朝前）</button>
+          <button type="button" data-dir="h">横装（车头朝侧）</button>
+        </div>
+        <p class="lab-note" id="orderDirNote">竖装：1 位 1 辆，6 位 6 辆。横装：同一位子并排 2 辆 → 理论运力翻倍，但车宽 &gt; 1.95m 的放不下（要留通道）。</p>
       </div>
     </div>
   </section>

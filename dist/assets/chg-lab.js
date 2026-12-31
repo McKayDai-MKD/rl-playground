@@ -4,7 +4,7 @@ import { $, COL } from './rl-core.js';
 /* ================================================================= 28 EV·充电排班 ==
    4 辆车抢 2 个充电桩：每辆要充 need 个时段、有最晚充完时刻；
    同一时刻一个桩只服务一辆车（硬约束）。
-   穷举 = 真答案（6400 种排法，1320 种合法）；GA = 够好解对照（带惩罚）。
+   穷举 = 真答案（14400 种排法，4144 种合法）；GA = 够好解对照（带惩罚）。
    画布：2 个桩 × 5 个时段的时间轴色块；点色块循环安排。
    ★ 画布内开关（扰动预演）：点「桩 A」名字 → 这个桩被占 / 恢复；
      被占时 = 只剩 1 个桩、桩 A 时段 0 不可用（扰动层 B 的「桩被占」在画布内直接试）。
@@ -38,7 +38,7 @@ const CHG = (() => {
   // 低健康车「要充的时段翻倍」时，用它来算实际需要的时段数（健康度进调度：既限功率、又要多排）
   function effNeed(t) { return lowNeedDouble && t.soh < chg.cfg.lowSohThreshold ? t.need * 2 : t.need; }
   /* ---------------- 画布 ---------------- */
-  // 被占格子的统一判断：可点击的「桩-时段」格（4 车 × 2 桩 × 5 时段里，被占后不能再停车）
+  // 被占格子的统一判断：可点击的「桩-时段」格（4 车 × 2 桩 × 6 时段的格子里，被占后不能再停车）
   function isBlocked(c, s) { return blocked.includes(c + ',' + s); }
   // 某辆车当前的要排的格子是否碰到被占格
   function hitsBlocked(planArr) {
@@ -174,6 +174,7 @@ const CHG = (() => {
     const showCost = r.blocked ? r.totalCost - 9999 : r.totalCost;
     $('chgCost').textContent = Math.round(showCost) + ' 元';
     $('chgElec').textContent = Math.round(r.elec) + ' 元';
+    if ($('chgDemand')) $('chgDemand').textContent = Math.round(r.demand || 0) + ' 元';
     $('chgLate').textContent = r.late + ' 元';
     const st = $('chgState');
     if (st) {
@@ -193,7 +194,7 @@ const CHG = (() => {
           (ga ? `<br><span class="mini">GA 够好解：${Math.round(ga.res.totalCost)} 元 ${ga.res.feasible ? '✓ 合法' : '✗ 有冲突'}——只找「差不多」的，硬约束它管不住；差 ${Math.round(ga.res.totalCost - best.totalCost)} 元</span>` : '') + (best && best.lowSoh ? `<br><span class="mini">SOH 联动：${best.lowSoh} 个时段限功率（3 号车 SOH 72% 只充 8 折）</span>` : '');
       } else cmp.innerHTML = '';
     }
-    $('chgWhat').innerHTML = `<b>${cur ? '回看第 ' + (cur.i + 1) + ' 套方案' : '当前排班'}</b>：总费用 <b>${Math.round(r.totalCost)}</b> 元（电费 ${Math.round(r.elec)} + 迟到罚 ${Math.round(r.late)}）` +
+    $('chgWhat').innerHTML = `<b>${cur ? '回看第 ' + (cur.i + 1) + ' 套方案' : '当前排班'}</b>：总费用 <b>${Math.round(r.totalCost)}</b> 元（电费 ${Math.round(r.elec)} + 需量 ${Math.round(r.demand || 0)} + 迟到罚 ${Math.round(r.late)}）` +
       (r.blocked ? `<span style="color:var(--acc)"> —— 桩 A 时段 0 被占了，这个排班不合法：点「穷举最优」看重排后的结果。</span>`
         : r.feasible ? '。' : `<span style="color:var(--acc)"> —— 桩冲突 ${r.conflict} 处，同一时刻一个桩只能一辆车。</span>`) +
       (r.lowSoh ? `　<span style="color:var(--warn)">其中 ${r.lowSoh} 个时段是低健康车限功率充电（SOH<85% 只充 8 折）</span>` : '') +
@@ -206,7 +207,7 @@ const CHG = (() => {
           ? `　<span class="mini">低健康车（SOH<85）最早开始时段 <b>${lowStart}</b>，健康车最早 <b>${hiStart === 99 ? '—' : hiStart}</b>${lowStart < hiStart ? ' → 它被优先排上了（诊断优先 = 排进早时段）' : lowStart === hiStart ? ' → 与健康车同段起' : ' → 它被排到后面了'}</span>`
           : '';
       })() : '') +
-      `<br><span class="mini">「穷举最优」把 6400 种排法搜一遍；「用 GA 找」是同一题的另一条路（带惩罚项，可能不合法）——硬约束（桩冲突）靠穷举保证，不靠罚分碰运气。<br>健康度联动：SOH 低于 85% 的车（这里是 3 号车 72%）只充 8 折电量 → 电费按实充算，所以最优方案会把它往便宜的时段排。</span>`;
+      `<br><span class="mini">「穷举最优」把 14400 种排法搜一遍；「用 GA 找」是同一题的另一条路（带惩罚项，可能不合法）——硬约束（桩冲突）靠穷举保证，不靠罚分碰运气。<br>健康度联动：SOH 低于 85% 的车（这里是 3 号车 72%）只充 8 折电量 → 电费按实充算，所以最优方案会把它往便宜的时段排。</span>`;
     drawBoard();
     paintSteplist();
   }

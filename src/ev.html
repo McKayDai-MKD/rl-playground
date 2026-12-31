@@ -601,28 +601,28 @@ details.segcfg[open] summary::before{content:"− "}
       <span class="sec-n">④ 充电排班 · 原实验 28</span>
       <h2>几辆车抢 2 个桩：谁先充、哪个时段充</h2>
     </div>
-    <p class="sec-sub">4 辆电车都要充电，场站只有 <b>2 个充电桩</b>：每辆要充 1–2 个时段、有最晚充完的时刻。<b>同一时刻一个桩只能服务一辆车</b>——这是硬约束。你要排的是「哪辆车、哪个时段、用哪个桩」，让<b>电费 + 迟到罚</b>最少。</p>
+    <p class="sec-sub">4 辆电车都要充电，场站只有 <b>2 个充电桩</b>：每辆要充 1–2 个时段、有最晚充完的时刻。<b>同一时刻一个桩只能服务一辆车</b>——这是硬约束。你要排的是「哪辆车、哪个时段、用哪个桩」，让<b>电费 + 需量电费 + 迟到罚</b>最少。</p>
 
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
         <p><b>① 硬约束是什么？</b>同一个桩、同一时段，只能停一辆车。冲突了不是「扣点分」，而是<b>这个排班不合法</b>——所以要靠穷举 / 约束求解保证，不能靠惩罚项碰运气。</p>
-        <p><b>② 为什么不用 GA 当主工具？</b>GA 用「冲突罚 999」把硬约束软化了，它能给你一个「差不多好」的解，但可能不合法。<b>真答案用穷举</b>（4 车 × 2 桩 × 5 时段 = 6400 种排法里筛出 1320 种合法，取最便宜的）。</p>
-        <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。另外<b>电池健康度低的 3 号车（SOH 72%）只充 8 折功率</b>——健康度进调度。冷链版：<b>预冷窗口</b>（谷电先把冷量买足，白天少开冷机）是同一道题——充电与预冷共用桩和时段，像 CP-SAT 的区间变量一样互斥。</p>
-        <p><b>④ 健康度进「排序」，不只是进「功率」。</b>3 号车 SOH 72%：既限功率（8 折），又在<b>排班优先级</b>上被往前放——画布上带 ⚠ 的车就是它，底部会写出「低健康车最早开始时段 vs 健康车」，看它是不是被排到健康车前面。健康度是调度信号，不是只用来打折。</p>
+        <p><b>② 为什么不用 GA 当主工具？</b>GA 用「冲突罚 999」把硬约束软化了，它能给你一个「差不多好」的解，但可能不合法。<b>真答案用穷举</b>（4 车 × 2 桩 × 6 时段 = 14400 种排法里筛出 4144 种合法，取最便宜的）。</p>
+        <p><b>③ 为什么电价在变？</b>按<b>峰谷电价</b>：22:30 平 0.65、23:00–01:00 深谷 0.30、01:00 平 0.65、01:30 峰 1.01 元/kWh——「排得早」不一定最省，得算。再加一笔<b>需量电费</b>：同一时刻同时充电的桩数 × 单车功率 = 最大需量 kW，按 48 元/kW·月 摊到一晚——两把枪同时拉满，需量就是单枪的两倍。另外<b>电池健康度低的 3 号车（SOH 72%）只充 8 折功率</b>——健康度进调度。冷链版：<b>预冷窗口</b>（谷电先把冷量买足，白天少开冷机）是同一道题——充电与预冷共用桩和时段，像 CP-SAT 的区间变量一样互斥。</p>
         <p><b>④ 健康度进「排序」，不只是进「功率」。</b>3 号车 SOH 72%：既限功率（8 折），又在<b>排班优先级</b>上被往前放——画布上带 ⚠ 的车就是它，底部会写出「低健康车最早开始时段 vs 健康车」，看它是不是被排到健康车前面。健康度是调度信号，不是只用来打折。</p>
       </div>
     </div>
 
     <div class="stepper" id="chgStep">
       <div class="ga-left">
-        <canvas id="chgBoard" class="board" width="420" height="420" role="img" aria-label="充电排班时间轴：2 个充电桩 × 5 个时段的色块网格，每格是一辆车，下方是每辆车的充完时刻与时限"></canvas>
+        <canvas id="chgBoard" class="board" width="420" height="420" role="img" aria-label="充电排班时间轴：2 个充电桩 × 6 个时段的色块网格，每格是一辆车，下方是每辆车的充完时刻与时限"></canvas>
       </div>
       <div class="stepper-side">
         <div class="what" id="chgWhat" aria-live="polite"></div>
         <div class="statrow">
           <div class="stat"><span class="k">总费用</span><span class="v" id="chgCost">—</span></div>
           <div class="stat"><span class="k">电费</span><span class="v" id="chgElec">—</span></div>
+          <div class="stat"><span class="k">需量电费</span><span class="v" id="chgDemand">—</span></div>
           <div class="stat"><span class="k">迟到罚</span><span class="v" id="chgLate">—</span></div>
           <div class="stat"><span class="k">状态</span><span class="v" id="chgState">—</span></div>
           <div class="stat"><span class="k">桩占用（预演）</span><span class="v" id="chgOcc" style="font-size:13px">—</span></div>
@@ -645,13 +645,14 @@ details.segcfg[open] summary::before{content:"− "}
         <div class="fx-row">
           <span class="fx-tok">总费用</span><span class="fx-op">=</span>
           <span class="fx-tok">Σ 时段 × 30kWh × 电价</span><span class="fx-op">+</span>
+          <span class="fx-tok">需量 kW × 48 ÷ 30</span><span class="fx-op">+</span>
           <span class="fx-tok">迟到时段 × 120</span>
         </div>
         <div class="fx-row">
           <span class="fx-tok">约束</span><span class="fx-op">:</span>
           <span class="fx-tok">同一桩同一时段 ≤ 1 辆车</span>
         </div>
-        <div class="fx-note"><b>怎么读</b>：电费按每段占用的时段电价算（30 kWh × 0.30~0.60 元），迟到按每超一个时段罚 120 元；桩冲突直接判非法。</div>
+        <div class="fx-note"><b>怎么读</b>：电费按每段占用的时段电价算（30 kWh × 0.30~1.01 元）；<b>需量电费</b>按「同时充电的桩数 × 60kW = 最大需量」× 48 元/kW·月 ÷ 30 天；迟到按每超一个时段罚 120 元；桩冲突直接判非法。</div>
         <div><button class="fx-play" type="button" data-play="chg">▶ 播放</button></div>
       </div>
     </details>
@@ -885,7 +886,7 @@ details.segcfg[open] summary::before{content:"− "}
     <div class="scroll"><table class="tbl units-tbl" style="table-layout:auto">
       <tr><th style="white-space:nowrap">实验</th><th style="white-space:nowrap">成本叫什么</th><th style="white-space:nowrap">单位</th><th>里面有什么</th><th>换算</th></tr>
       <tr><td style="white-space:nowrap;min-width:88px"><b>27 电动货车</b></td><td>总成本</td><td><b>元</b></td><td>迟到分钟×40 元 + 抛锚 200 元 + 耗电 kWh×1.2 元</td><td>迟到 1 分钟 = 40 元；1 kWh = 1.2 元</td></tr>
-      <tr><td style="white-space:nowrap;min-width:88px"><b>28 充电排班</b></td><td>总费用</td><td><b>元</b></td><td>电费（kWh×时段电价）+ 迟到时段×120 元</td><td>迟到 1 个时段（30 分钟）= 120 元</td></tr>
+      <tr><td style="white-space:nowrap;min-width:88px"><b>28 充电排班</b></td><td>总费用</td><td><b>元</b></td><td>电费（kWh×峰谷电价）+ 需量电费（最大需量 kW×48÷30）+ 迟到时段×120 元</td><td>迟到 1 个时段（30 分钟）= 120 元；需量 1kW = 1.6 元/晚</td></tr>
       <tr><td style="white-space:nowrap;min-width:88px"><b>29 带电量路线</b></td><td>总成本</td><td><b>元</b></td><td>里程 km×1 元 + 充电罚 12 元 + 晚到分钟×0.8 元</td><td>里程 1 km = 1 元；晚到 1 分钟 = 0.8 元</td></tr>
       <tr><td style="white-space:nowrap;min-width:88px"><b>30 电池健康</b></td><td>总成本</td><td><b>元</b></td><td>误报×110 元 + 漏报×1800 元</td><td>1 次误报 = 110 元；1 次漏报 = 1800 元（≈16 次误报）</td></tr>
       <tr><td style="white-space:nowrap;min-width:88px"><b>扰动层</b></td><td>A / C 是 km · B 是 元</td><td><b>km / 元</b></td><td>路线扰动按里程差比；排班扰动按钱比</td><td>单位跟着业务走，不硬凑</td></tr>

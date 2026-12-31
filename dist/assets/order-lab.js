@@ -14,11 +14,14 @@ const ORDER = (() => {
   const board = $('orderBoard');
   const ctx = board.getContext('2d');
   const N = 6;
+  // 重车规则：kg >= 200 算「重车」—— 重车不能放上层（上层承重差），必须放下层
+  const HEAVY_KG = 200;
   const cars = [
     { n: 1, kg: 180, model: '轿' }, { n: 1, kg: 160, model: '轿' },
     { n: 2, kg: 240, model: 'SUV' }, { n: 2, kg: 170, model: '轿' },
     { n: 3, kg: 210, model: 'MPV' }, { n: 3, kg: 190, model: '轿' },
   ];
+  const isHeavy = (c) => c.kg >= HEAVY_KG;
   const COLORS = ['#ff5a3c', '#ffb02e', '#5aa2ff', '#35d07f', '#b78bff', '#ff8368'];
 
   // 位子：2 层（0=上层 / 1=下层）× 3 列（0=靠车头，2=靠车尾）
@@ -29,6 +32,9 @@ const ORDER = (() => {
   let unloaded = 0;
   let moving = null;
   let busy = false;
+  // 装车方向：竖装（车头朝前，1 位 1 辆）vs 横装（车头朝侧面，并排 2 辆占 1 个「位」宽）
+  // 横装：同样 6 个位子 → 每层每列可并 2 辆 → 理论上 2 倍运力，但车宽 > 1.95m 的放不下（要留通道）
+  let horizontal = false;
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -103,21 +109,38 @@ const ORDER = (() => {
       if (ci == null) continue;
       const car = cars[ci];
       const col = COLORS[ci % COLORS.length];
-      const bw = cw - 6, bh = ch - 6;
-      const bx = cx - bw / 2, by = cy - bh / 2;
-      ctx.fillStyle = col + '30'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = col + '22';
-      ctx.beginPath();
-      ctx.moveTo(bx + bw * 0.16, by + bh * 0.3); ctx.lineTo(bx + bw * 0.7, by + bh * 0.3);
-      ctx.lineTo(bx + bw * 0.84, by + bh * 0.52); ctx.lineTo(bx + bw * 0.1, by + bh * 0.52); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#0a0b0e';
-      ctx.beginPath(); ctx.arc(bx + bw * 0.24, by + bh - 2, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(bx + bw * 0.76, by + bh - 2, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = COL.text; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('站' + car.n, cx, cy - 8);
-      ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
-      ctx.fillText(car.model + ' ' + car.kg + 'kg', cx, cy + 5);
+      // 横装：每个位子并排 2 辆 → 每辆缩到一半宽（第二辆画淡色占位，示意「同一位子能塞 2 辆」）
+      const half = horizontal;
+      const perCar = half ? (cw - 8) / 2 : cw - 6;
+      const bh = ch - 6;
+      const drawOne = (bx0, ghost) => {
+        const bx = bx0, by = cy - bh / 2;
+        ctx.fillStyle = ghost ? 'rgba(90,162,255,.10)' : (col + '30');
+        ctx.strokeStyle = ghost ? COL.line2 : col; ctx.lineWidth = ghost ? 1 : 1.5;
+        ctx.beginPath(); ctx.roundRect(bx, by, perCar, bh, 4); ctx.fill(); ctx.stroke();
+        if (!ghost) {
+          ctx.fillStyle = col + '22';
+          ctx.beginPath();
+          ctx.moveTo(bx + perCar * 0.16, by + bh * 0.3); ctx.lineTo(bx + perCar * 0.7, by + bh * 0.3);
+          ctx.lineTo(bx + perCar * 0.84, by + bh * 0.52); ctx.lineTo(bx + perCar * 0.1, by + bh * 0.52); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#0a0b0e';
+          ctx.beginPath(); ctx.arc(bx + perCar * 0.24, by + bh - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(bx + perCar * 0.76, by + bh - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+        return bx;
+      };
+      const bx0 = half ? cx - cw / 2 + 3 : cx - perCar / 2;
+      drawOne(bx0, false);
+      if (half) drawOne(bx0 + perCar + 2, true);
+      ctx.fillStyle = COL.text; ctx.font = (half ? 'bold 8px' : 'bold 10px') + ' ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('站' + car.n, half ? bx0 + perCar / 2 : cx, cy - (half ? 6 : 8));
+      ctx.font = (half ? '7px' : '8px') + ' ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
+      ctx.fillText(half ? car.kg + 'kg' : car.model + ' ' + car.kg + 'kg', half ? bx0 + perCar / 2 : cx, cy + (half ? 5 : 5));
+      if (isHeavy(car) && s.row === 0) {
+        ctx.fillStyle = COL.acc; ctx.font = 'bold 8px ui-monospace,Menlo,monospace';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+        ctx.fillText('重✗', cx + cw / 2 - 4, cy - ch / 2 + 3);
+      }
     }
     if (moving) {
       const col = COLORS[moving.car % COLORS.length];
@@ -177,8 +200,11 @@ const ORDER = (() => {
     moving = null;
     loaded++;
     drawBoard(); refresh();
+    const heavyUp = isHeavy(cars[ci]) && s.row === 0;     // 重车放上层 = 违规
     $('orderWhat').innerHTML = `装车（先下后上）：第 <b>${loaded}</b> 个 —— 把 <b>站${station}</b> 的车装进<b>${s.row === 0 ? '上层' : '下层'}</b>` +
-      `（${s.col === 0 ? '靠车头' : s.col === 2 ? '靠车尾' : '中间'}）。${station === 1 ? '它最先卸 → 放最靠车尾。' : station === 3 ? '它最后卸 → 放最靠车头。' : ''}`;
+      `（${s.col === 0 ? '靠车头' : s.col === 2 ? '靠车尾' : '中间'}）。${station === 1 ? '它最先卸 → 放最靠车尾。' : station === 3 ? '它最后卸 → 放最靠车头。' : ''}` +
+      (heavyUp ? '<br><span style="color:var(--acc)">✗ 违规：这辆车 ' + cars[ci].kg + 'kg 是重车（≥200kg），上层承不了 → 重车必须放下层。</span>'
+               : (isHeavy(cars[ci]) ? '<br><span style="color:var(--ok)">重车放下层 ✓</span>' : ''));
     busy = false;
   }
 
@@ -235,6 +261,20 @@ const ORDER = (() => {
   $('orderLoad').addEventListener('click', loadNext);
   $('orderUnload').addEventListener('click', unloadNext);
   $('orderReset').addEventListener('click', reset);
+
+  // 装车方向切换（竖装 / 横装）
+  const dirSeg = $('orderDir');
+  if (dirSeg) dirSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dir]');
+    if (!b) return;
+    horizontal = b.dataset.dir === 'h';
+    dirSeg.querySelectorAll('[data-dir]').forEach((x) => x.classList.toggle('on', x === b));
+    const note = $('orderDirNote');
+    if (note) note.innerHTML = horizontal
+      ? '<b>横装</b>：同一位子并排 2 辆（车头朝侧面）→ 理论运力翻倍，但车宽 &gt; 1.95m 的放不下（要留通道），且每辆都要横着进去、装车更慢。'
+      : '竖装：1 位 1 辆，6 位 6 辆。横装：同一位子并排 2 辆 → 理论运力翻倍，但车宽 &gt; 1.95m 的放不下（要留通道）。';
+    drawBoard();
+  });
 
   reset();
   return {};

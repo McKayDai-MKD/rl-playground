@@ -1676,12 +1676,18 @@ export function makeEV(overrides) {
    教学参数，非真实标定。
 --------------------------------------------------------------------------- */
 export const EV_CHG = {
-  nSlots: 5,                                   // 5 个时段，每段 30 分钟
+  nSlots: 6,                                   // 6 个时段，每段 30 分钟（22:30 → 01:30）
   slots: [
-    { t: 0,  label: '00:00' }, { t: 1, label: '00:30' }, { t: 2, label: '01:00' },
-    { t: 3, label: '01:30' }, { t: 4, label: '02:00' },
+    { t: 0, label: '22:30' }, { t: 1, label: '23:00' }, { t: 2, label: '23:30' },
+    { t: 3, label: '00:00' }, { t: 4, label: '00:30' }, { t: 5, label: '01:00' },
   ],
-  price: [0.35, 0.30, 0.30, 0.45, 0.60],       // 时段电价 元/kWh（教学）
+  // 峰谷电价（元/kWh，教学：深谷 0.30 / 平段 0.65 / 峰 1.01，只取夜里的相邻几段）
+  //   22:30-23:00 平 → 23:00-01:00 深谷 → 01:00-01:30 平 → 01:30-02:00 峰（示例）
+  price: [0.65, 0.30, 0.30, 0.30, 0.65, 1.01],
+  // 需量电费（元/kW·月，教学：安徽最大需量 48 元/kW·月）——按「同一时段同时充电的桩数 × 单车功率」算最大需量
+  demandPrice: 48,
+  // 一晚 24 小时按 30 天折算：需量 ¥/月 ÷ 30 天 → 这一晚的需量成本
+  demandFactor: 1 / 30,
   // 每辆车：要充几个时段（每次 30 分钟）、最晚几点得充完（按 00:00 起算的时段序号）、功率 kW
   // ★ SOH（电池健康度）：健康度低的电池不许「满功率快充」——充电功率按 soh 打折，实际充入的电量变少，
   //   于是「need 个时段也充不满」→ 要更早排、花更多时段。这就是「健康进调度」。
@@ -1731,8 +1737,17 @@ export function makeChgSchedule(overrides) {
         if (f < 1) lowSoh++;
       }
     }
-    const totalCost = elec + late;
-    return { occ, conflict, outOfRange, late, lateBy, elec, lowSoh, totalCost, feasible: conflict === 0 && outOfRange === 0, plan };
+    // 需量电费：同一时段「同时充电的桩数 × 单车功率」取最大 → 最大需量 kW
+    //   ¥ = 最大需量 × 需量单价（48 元/kW·月）× 1/30（按一晚摊）
+    let maxKw = 0;
+    for (let s = 0; s < nS; s++) {
+      let kw = 0;
+      for (let c = 0; c < nC; c++) if (occ[c][s] !== null) kw += cfg.trucks[occ[c][s]].kw || 60;
+      if (kw > maxKw) maxKw = kw;
+    }
+    const demand = maxKw * cfg.demandPrice * cfg.demandFactor;
+    const totalCost = elec + late + demand;
+    return { occ, conflict, outOfRange, late, lateBy, elec, lowSoh, demand, maxKw, totalCost, feasible: conflict === 0 && outOfRange === 0, plan };
   }
 
   // 穷举：方案数 = Π 每辆车自由选项数（很小，直接全搜）
