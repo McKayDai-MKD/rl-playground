@@ -46,7 +46,7 @@ for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-ima
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'img', f)));
 }
 writeFileSync(resolve(DIST, 'site.webmanifest'), readFileSync(resolve(SRC, 'site.webmanifest')));
-for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'evan-lab.js', 'nn-math.js', 'nn-e2e.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-model.js', 'ort-lab.js']) {
+for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'evan-lab.js', 'chg-lab.js', 'evvrp-lab.js', 'nn-math.js', 'nn-e2e.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-model.js', 'ort-lab.js']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }
 
@@ -102,6 +102,6 @@ writeFileSync(resolve(DIST, '404.html'), `<!DOCTYPE html>
 <body><div style="text-align:center"><h1>404</h1><p>这个地址没有内容。回实验台首页 → <a href="/">labplay.dev</a></p></div></body></html>`);
 
 console.log('built ->', DIST);
-for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'nn/index.html', 'logistics/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'assets/sched-lab.js', 'assets/pack-lab.js', 'assets/route-lab.js', 'assets/load-lab.js', 'assets/agv-lab.js', 'assets/sort-lab.js', 'assets/truck-lab.js', 'assets/order-lab.js', 'assets/evan-lab.js', 'assets/nn-math.js', 'assets/nn-lab.js', 'assets/nn-apps.js', 'assets/nav.js', 'assets/ort-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
+for (const f of ['index.html', 'rl/index.html', 'ga/index.html', 'nn/index.html', 'logistics/index.html', 'wiki/index.html', 'path/index.html', 'trends/index.html', 'about/index.html', 'assets/sims.js', 'assets/rl-core.js', 'assets/rl-lab.js', 'assets/ga-lab.js', 'assets/sched-lab.js', 'assets/pack-lab.js', 'assets/route-lab.js', 'assets/load-lab.js', 'assets/agv-lab.js', 'assets/sort-lab.js', 'assets/truck-lab.js', 'assets/order-lab.js', 'assets/evan-lab.js', 'assets/chg-lab.js', 'assets/evvrp-lab.js', 'assets/nn-math.js', 'assets/nn-lab.js', 'assets/nn-apps.js', 'assets/nav.js', 'assets/ort-lab.js', 'robots.txt', 'sitemap.xml', '_headers', '404.html']) {
   console.log(' ', f, statSync(resolve(DIST, f)).size, 'bytes');
 }

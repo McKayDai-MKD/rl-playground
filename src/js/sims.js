@@ -1507,3 +1507,224 @@ export function makeEV(overrides) {
   return { cfg, nSeg, nS, segs, ACTS, usePct, kwhOf, driveMin, evaluate, bruteForce, stIdx, runQ, totalQStates: nSt, step };
 }
 
+/*---------------------------------------------------------------------------
+   28 · 几辆车抢 2 个桩（路线 C · 电动化车队）
+   4 辆车各有交付时限与电量缺口，2 个充电桩（同一时刻一个桩只能一辆车）。
+   要做的事：决定「每辆车用哪个桩、哪个时段充电」，让总费用最小：
+     高峰电价贵、超时交付罚、桩冲突/排不开罚。
+   硬约束由穷举行调度保证（不做惩罚项碰运气）；GA 只作「够好解」的对照。
+   规模：4 车 × 2 桩 × 5 时段 = 10 个「桩-时段」格子（每格最多 1 车）。
+   教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export const EV_CHG = {
+  nSlots: 5,                                   // 5 个时段，每段 30 分钟
+  slots: [
+    { t: 0,  label: '00:00' }, { t: 1, label: '00:30' }, { t: 2, label: '01:00' },
+    { t: 3, label: '01:30' }, { t: 4, label: '02:00' },
+  ],
+  price: [0.35, 0.30, 0.30, 0.45, 0.60],       // 时段电价 元/kWh（教学）
+  // 每辆车：要充几个时段（每次 30 分钟）、最晚几点得充完（按 00:00 起算的时段序号）、功率 kW
+  trucks: [
+    { id: 'T1', name: '1 号车', need: 2, deadline: 2, kw: 60 },
+    { id: 'T2', name: '2 号车', need: 1, deadline: 4, kw: 60 },
+    { id: 'T3', name: '3 号车', need: 2, deadline: 4, kw: 60 },
+    { id: 'T4', name: '4 号车', need: 1, deadline: 3, kw: 60 },
+  ],
+  chargers: ['桩 A', '桩 B'],
+  latePenalty: 120,       // 每超 1 个时段（30 分钟）罚 120 元（教学）
+  kwhPerSlot: 30,         // 每个充电时段充入的电量 kWh（教学：60kW × 0.5h）
+};
+
+export function makeChgSchedule(overrides) {
+  const cfg = Object.assign({}, EV_CHG, overrides || {});
+  const nT = cfg.trucks.length, nC = cfg.chargers.length, nS = cfg.nSlots;
+
+  // 方案 = 每辆车一个「谁在哪个时段、哪个桩」：{c, start}（连续占 need 个时段）
+  function evaluate(plan) {
+    const occ = Array.from({ length: nC }, () => new Array(nS).fill(null)); // occ[桩][时段] = 车序号
+    let conflict = 0, outOfRange = 0;
+    for (let i = 0; i < nT; i++) {
+      const p = plan[i], need = cfg.trucks[i].need;
+      for (let k = 0; k < need; k++) {
+        const s = p.start + k;
+        if (s >= nS || p.c < 0 || p.c >= nC) { outOfRange++; continue; }
+        if (occ[p.c][s] !== null) conflict++; else occ[p.c][s] = i;
+      }
+    }
+    let late = 0; const lateBy = [];
+    for (let i = 0; i < nT; i++) {
+      const end = plan[i].start + cfg.trucks[i].need;
+      if (end > cfg.trucks[i].deadline) { late += (end - cfg.trucks[i].deadline) * cfg.latePenalty; lateBy.push({ i, d: end - cfg.trucks[i].deadline }); }
+    }
+    // 电费：每个被占用的时段 → kwhPerSlot × 该时段电价
+    let elec = 0, nOcc = 0;
+    for (let c = 0; c < nC; c++) for (let s = 0; s < nS; s++) {
+      if (occ[c][s] !== null) { elec += cfg.kwhPerSlot * cfg.price[s]; nOcc++; }
+    }
+    const totalCost = elec + late;
+    return { occ, conflict, outOfRange, late, lateBy, elec, totalCost, feasible: conflict === 0 && outOfRange === 0, plan };
+  }
+
+  // 穷举：方案数 = Π 每辆车自由选项数（很小，直接全搜）
+  function bruteForce() {
+    const options = [];
+    for (let i = 0; i < nT; i++) {
+      const need = cfg.trucks[i].need, opts = [];
+      for (let c = 0; c < nC; c++) for (let s = 0; s <= nS - need; s++) opts.push({ c, start: s });
+      options.push(opts);
+    }
+    let best = null, bestAny = null;
+    const plan = new Array(nT);
+    const rec = (i) => {
+      if (i === nT) {
+        const r = evaluate(plan.slice());
+        if (r.feasible && (!best || r.totalCost < best.totalCost)) best = r;
+        if (!bestAny || r.totalCost < bestAny.totalCost) bestAny = r;
+        return;
+      }
+      for (const o of options[i]) { plan[i] = o; rec(i + 1); }
+    };
+    rec(0);
+    const totalCombos = options.reduce((a, o) => a * o.length, 1);
+    // 同时统计「有多少种排法满足硬约束（无桩冲突）」
+    let feasCount = 0;
+    const rec2 = (i) => {
+      if (i === nT) { if (evaluate(plan.slice()).feasible) feasCount++; return; }
+      for (const o of options[i]) { plan[i] = o; rec2(i + 1); }
+    };
+    // 注：为避免重复递归两遍，这里只算 feasCount 一次
+    rec2(0);
+    return { best, bestAny, totalCombos, feasCount };
+  }
+
+  /* ---------------- GA 对照：够好解（带惩罚，求「松约束」版本的近似） ---------------- */
+  // 基因 = 每辆车的 {c, start}；适应度 = −(电费 + 迟到 + 冲突罚 + 越界罚)
+  function randPlan(rnd) {
+    return cfg.trucks.map((t) => ({ c: Math.floor(rnd() * nC), start: Math.floor(rnd() * (nS - t.need + 1)) }));
+  }
+  function gaRun(iters, seed) {
+    const rnd = rng(seed || 12345);
+    const POP = 40;
+    let pop = [];
+    for (let i = 0; i < POP; i++) pop.push(randPlan(rnd));
+    const fit = (p) => { const r = evaluate(p); return -(r.totalCost + r.conflict * 999 + r.outOfRange * 500); };
+    let best = pop[0], bestF = -Infinity;
+    for (let it = 0; it < iters; it++) {
+      const scored = pop.map((p) => ({ p, f: fit(p) })).sort((a, b) => b.f - a.f);
+      if (scored[0].f > bestF) { bestF = scored[0].f; best = scored[0].p; }
+      const next = [scored[0].p, scored[1].p];
+      while (next.length < POP) {
+        const a = scored[Math.floor(rnd() * Math.min(6, POP))].p, b = scored[Math.floor(rnd() * Math.min(6, POP))].p;
+        const child = a.map((pa, i) => (rnd() < 0.5 ? { c: pa.c, start: pa.start } : { c: b[i].c, start: b[i].start }));
+        if (rnd() < 0.25) { const k = Math.floor(rnd() * nT); const t = cfg.trucks[k]; child[k] = { c: Math.floor(rnd() * nC), start: Math.floor(rnd() * (nS - t.need + 1)) }; }
+        next.push(child);
+      }
+      pop = next;
+    }
+    return { plan: best, res: evaluate(best) };
+  }
+
+  return { cfg, nT, nC, nS, evaluate, bruteForce, gaRun };
+}
+
+/*---------------------------------------------------------------------------
+   29 · 带电量的路线（E-VRP，路线 C · 电动化车队）
+   6 个客户要送，一辆电车从仓库出发。
+   目标：跑完所有客户、电量不归零、总成本（里程 + 充电罚）最低。
+   和实验 14 的区别：14 是「禁行路网 + 绕路」，29 是「电量不够就得先绕去充电站」。
+   主工具：穷举（6! = 720 条路线全试，能核对）；对照：最近邻贪心（更短视）。
+   规模很小，真答案直接穷举。
+   教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export const EV_VRP = {
+  depot: { x: 0, y: 0 },
+  customers: [
+    { id: 'A', x: 6,  y: 2 },
+    { id: 'B', x: 10, y: 6 },
+    { id: 'C', x: 3,  y: 8 },
+    { id: 'D', x: 7,  y: 9 },
+    { id: 'E', x: 12, y: 2 },
+    { id: 'F', x: 14, y: 8 },
+  ],
+  station: { x: 8, y: 4 },      // 中途唯一的充电站（可以经过，也可以不经过）
+  range: 40,                    // 满电可跑里程（教学）——不够跑全程，必须中途充电
+  chargeAdd: 0.8,               // 到站充一次，电量补满 80%
+  chargePenalty: 12,            // 充电罚（时间成本，元）—— 只作成本
+  speedCostPerKm: 1,            // 每公里成本
+};
+
+export function makeEvVrp(overrides) {
+  const cfg = Object.assign({}, EV_VRP, overrides || {});
+  const pts = [cfg.depot].concat(cfg.customers);       // 0 = 仓库, 1..6 = 客户
+  const n = cfg.customers.length;
+  const station = cfg.station;
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  const D = pts.map((a) => pts.map((b) => dist(a, b)));
+
+  // 给一条「客户顺序 + 是否回充电站」的路线，算 总成本/是否可行
+  // route = [1..6 的排列]；useStation = 是否在电量不足时绕去充电站
+  function evaluate(order, useStation) {
+    let x = cfg.depot.x, y = cfg.depot.y;
+    let remain = cfg.range, total = 0, charged = 0, feasible = true, chargeAt = -1;
+    for (let k = 0; k < n; k++) {
+      const c = cfg.customers[order[k] - 1];
+      let d = Math.hypot(c.x - x, c.y - y);
+      // 若电量不够到下一个客户，而 useStation：先绕去充电站
+      if (d > remain && useStation) {
+        const ds = Math.hypot(station.x - x, station.y - y) + Math.hypot(c.x - station.x, c.y - station.y);
+        total += ds; x = c.x; y = c.y; remain = cfg.range * cfg.chargeAdd; charged = 1; chargeAt = k; continue;
+      }
+      if (d > remain) { feasible = false; return { total: total + d + cfg.chargePenalty, feasible, charged, chargeAt, x: c.x, y: c.y }; }
+      total += d; remain -= d; x = c.x; y = c.y;
+    }
+    // 回仓库
+    const back = Math.hypot(cfg.depot.x - x, cfg.depot.y - y);
+    if (back > remain && useStation) { total += Math.hypot(station.x - x, station.y - y) + Math.hypot(cfg.depot.x - station.x, cfg.depot.y - station.y); charged = 1; }
+    else if (back > remain) { feasible = false; }
+    total += back;
+    return { total: total * cfg.speedCostPerKm + charged * cfg.chargePenalty, feasible, charged, chargeAt };
+  }
+
+  // 穷举 6! = 720 条顺序 × 2 种是否用充电站
+  function bruteForce() {
+    const idx = [1, 2, 3, 4, 5, 6];
+    let best = null, bestAny = null;
+    const perm = idx.slice();
+    const permute = (k) => {
+      if (k === n) {
+        for (const useSt of [false, true]) {
+          const r = evaluate(perm, useSt);
+          const rec = { order: perm.slice(), useStation: useSt, ...r };
+          if (r.feasible && (!best || r.total < best.total)) best = rec;
+          if (!bestAny || r.total < bestAny.total) bestAny = rec;
+        }
+        return;
+      }
+      for (let i = k; i < n; i++) { [perm[k], perm[i]] = [perm[i], perm[k]]; permute(k + 1); [perm[k], perm[i]] = [perm[i], perm[k]]; }
+    };
+    permute(0);
+    return { best, bestAny, totalCombos: 720 * 2 };
+  }
+
+  // 对照：最近邻贪心（从仓库出发，每次去最近的没去过客户）
+  function nearestGreedy() {
+    const left = [1, 2, 3, 4, 5, 6]; const order = [];
+    let cx = cfg.depot.x, cy = cfg.depot.y;
+    while (left.length) {
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < left.length; i++) {
+        const c = cfg.customers[left[i] - 1];
+        const d = Math.hypot(c.x - cx, c.y - cy);
+        if (d < bd) { bd = d; bi = i; }
+      }
+      const id = left.splice(bi, 1)[0];
+      order.push(id);
+      const c = cfg.customers[id - 1]; cx = c.x; cy = c.y;
+    }
+    return order;
+  }
+
+  return { cfg, customers: cfg.customers, station, depot: cfg.depot, evaluate, bruteForce, nearestGreedy, n };
+}
+

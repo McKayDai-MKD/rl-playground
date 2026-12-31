@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>物流应用 · 强化学习实验台</title>
-<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。八个浏览器内可跑的物流实验（7 个物流 + 电动货车电耗）。零依赖、纯本地、不上传。">
+<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十个浏览器内可跑的物流实验（7 个物流 + 电动化车队 3 个）。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
@@ -388,9 +388,11 @@ a.card:hover .cgo{opacity:1}
   <div class="flowbar" id="evfleet" aria-label="电动化车队">
     <div class="flowbar-t">电动化车队 —— 从柴油货车的「装一车货」再往前走一步</div>
     <div class="flowbar-b">
+      <a href="#evvrplab"><b>29 带电量的路线</b><span>跑得完再谈最短</span></a><i>→</i>
+      <a href="#chglab"><b>28 充电排班</b><span>几辆车抢 2 个桩</span></a><i>→</i>
       <a href="#evlab"><b>27 电动货车</b><span>电花在哪了</span></a>
     </div>
-    <p class="flowbar-note">这一段只做一件事：把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算</b>。后面的 28 充电排班、29 带电量的路线、30 电池健康与预警都会落在这里。</p>
+    <p class="flowbar-note">这一段把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算、路线跑不跑得完</b>。30 电池健康与预警、扰动层还在后面。</p>
   </div>
 
   <section class="sec" id="packlab">
@@ -676,6 +678,118 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <!-- ===================== 电动化车队 · 实验 29 ===================== -->
+  <section class="sec" id="evvrplab">
+    <div class="sec-h">
+      <span class="sec-n">实验 29 · 电动化车队 · 带电量的路线</span>
+      <h2>带电量配送：先算「跑不完」，再谈「最短」</h2>
+    </div>
+    <p class="sec-sub">6 个客户要送，一辆电车从仓库出发。<b>满电只能跑 40 km</b>——不够跑全程？那就得在<b>唯一的充电站</b>补一次电。这时候「最短路线」不一定是「能跑的路线」：你要挑一条<b>跑得完</b>的路线，再看总成本（里程 + 充电罚）。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 和实验 14 有什么不同？</b>14 是「禁行路网 → 绕路」，29 是「<b>电量不够 → 必须先绕去充电站</b>」。路是同一张图，约束换成了「续航」。</p>
+        <p><b>② 为什么用穷举？</b>6 个客户的顺序只有 6! = 720 种，再乘「充不充电」2 种 = 1440 种，<b>全试一遍就是真答案</b>。这就是小规模教学的好处：能核对。</p>
+        <p><b>③ 贪心为什么不是最优？</b>最近邻只看「下一步谁最近」，可能先去了一个顺路但把电量耗光的客户，后面反而绕远。穷举把「续航」一并算了进去。</p>
+      </div>
+    </div>
+    <div class="stepper" id="vrpStep">
+      <div class="ga-left">
+        <canvas id="vrpBoard" class="board" width="420" height="420" role="img" aria-label="带电量的路线：仓库、6 个客户与 1 个充电站，连线为路线，标出充电与总成本"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="vrpWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">总成本</span><span class="v" id="vrpCost">—</span></div>
+          <div class="stat"><span class="k">路线顺序</span><span class="v" id="vrpOrder">—</span></div>
+          <div class="stat"><span class="k">中途充电</span><span class="v" id="vrpCharge">—</span></div>
+          <div class="stat"><span class="k">状态</span><span class="v" id="vrpState">—</span></div>
+        </div>
+        <div class="steplist" id="vrpSteps" aria-label="记录下来的路线，点一下回看"></div>
+        <div class="stepctl">
+          <button class="btn primary" id="vrpBrute">穷举最优</button>
+          <button class="btn" id="vrpGreedy">最近邻贪心</button>
+          <button class="btn" id="vrpReset">重来</button>
+        </div>
+        <p class="cap" id="vrpCompare"></p>
+      </div>
+    </div>
+    <details class="math" id="mVRP">
+      <summary class="mx"><b>数学版</b>：电量与成本</summary>
+      <div class="fx-panel" data-fx="vrp">
+        <div class="fx-row">
+          <span class="fx-tok">总成本</span><span class="fx-op">=</span>
+          <span class="fx-tok">总里程 km</span><span class="fx-op">+</span>
+          <span class="fx-tok">充电次数 × 12</span>
+        </div>
+        <div class="fx-row">
+          <span class="fx-tok">约束</span><span class="fx-op">:</span>
+          <span class="fx-tok">每段里程 ≤ 当前电量</span><span class="fx-op">;</span>
+          <span class="fx-tok">充电站补到 80%</span>
+        </div>
+        <div class="fx-note"><b>怎么读</b>：里程按公里数算成本，充电一次加 12 元罚时；电量从 40 km 起步，路过充电站补到 80%。</div>
+        <div><button class="fx-play" type="button" data-play="vrp">▶ 播放</button></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===================== 电动化车队 · 实验 28 ===================== -->
+  <section class="sec" id="chglab">
+    <div class="sec-h">
+      <span class="sec-n">实验 28 · 电动化车队 · 充电排班</span>
+      <h2>几辆车抢 2 个桩：谁先充、哪个时段充</h2>
+    </div>
+    <p class="sec-sub">4 辆电车都要充电，场站只有 <b>2 个充电桩</b>：每辆要充 1–2 个时段、有最晚充完的时刻。<b>同一时刻一个桩只能服务一辆车</b>——这是硬约束。你要排的是「哪辆车、哪个时段、用哪个桩」，让<b>电费 + 迟到罚</b>最少。</p>
+
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 硬约束是什么？</b>同一个桩、同一时段，只能停一辆车。冲突了不是「扣点分」，而是<b>这个排班不合法</b>——所以要靠穷举 / 约束求解保证，不能靠惩罚项碰运气。</p>
+        <p><b>② 为什么不用 GA 当主工具？</b>GA 用「冲突罚 999」把硬约束软化了，它能给你一个「差不多好」的解，但可能不合法。<b>真答案用穷举</b>（4 车 × 2 桩 × 5 时段 = 6400 种排法里筛出 1320 种合法，取最便宜的）。</p>
+        <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。</p>
+      </div>
+    </div>
+
+    <div class="stepper" id="chgStep">
+      <div class="ga-left">
+        <canvas id="chgBoard" class="board" width="420" height="420" role="img" aria-label="充电排班时间轴：2 个充电桩 × 5 个时段的色块网格，每格是一辆车，下方是每辆车的充完时刻与时限"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="chgWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">总费用</span><span class="v" id="chgCost">—</span></div>
+          <div class="stat"><span class="k">电费</span><span class="v" id="chgElec">—</span></div>
+          <div class="stat"><span class="k">迟到罚</span><span class="v" id="chgLate">—</span></div>
+          <div class="stat"><span class="k">状态</span><span class="v" id="chgState">—</span></div>
+        </div>
+        <div class="steplist" id="chgSteps" aria-label="记录下来的排班，点一下回看"></div>
+        <div class="stepctl">
+          <button class="btn primary" id="chgBrute">穷举最优</button>
+          <button class="btn" id="chgGA">用 GA 找</button>
+          <button class="btn" id="chgReset">重来</button>
+        </div>
+        <p class="cap" id="chgCompare"></p>
+      </div>
+    </div>
+
+    <details class="math" id="mCHG">
+      <summary class="mx"><b>数学版</b>：费用与约束怎么写</summary>
+      <div class="fx-panel" data-fx="chg">
+        <div class="fx-row">
+          <span class="fx-tok">总费用</span><span class="fx-op">=</span>
+          <span class="fx-tok">Σ 时段 × 30kWh × 电价</span><span class="fx-op">+</span>
+          <span class="fx-tok">迟到时段 × 120</span>
+        </div>
+        <div class="fx-row">
+          <span class="fx-tok">约束</span><span class="fx-op">:</span>
+          <span class="fx-tok">同一桩同一时段 ≤ 1 辆车</span>
+        </div>
+        <div class="fx-note"><b>怎么读</b>：电费按每段占用的时段电价算（30 kWh × 0.30~0.60 元），迟到按每超一个时段罚 120 元；桩冲突直接判非法。</div>
+        <div><button class="fx-play" type="button" data-play="chg">▶ 播放</button></div>
+      </div>
+    </details>
+  </section>
+
   <!-- ===================== 电动化车队 · 实验 27 ===================== -->
   <section class="sec" id="evlab">
     <div class="sec-h">
@@ -786,5 +900,7 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/truck-lab.js"></script>
 <script type="module" src="/assets/order-lab.js"></script>
 <script type="module" src="/assets/evan-lab.js"></script>
+<script type="module" src="/assets/chg-lab.js"></script>
+<script type="module" src="/assets/evvrp-lab.js"></script>
 </body>
 </html>
