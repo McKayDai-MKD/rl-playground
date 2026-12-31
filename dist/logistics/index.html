@@ -692,6 +692,7 @@ a.card:hover .cgo{opacity:1}
         <p><b>① 和实验 14 有什么不同？</b>14 是「禁行路网 → 绕路」，29 是「<b>电量不够 → 必须先绕去充电站</b>」。路是同一张图，约束换成了「续航」。</p>
         <p><b>② 为什么用穷举？</b>6 个客户的顺序只有 6! = 720 种，再乘「充不充电」2 种 = 1440 种，<b>全试一遍就是真答案</b>。这就是小规模教学的好处：能核对。</p>
         <p><b>③ 贪心为什么不是最优？</b>最近邻只看「下一步谁最近」，可能先去了一个顺路但把电量耗光的客户，后面反而绕远。穷举把「续航」一并算了进去。</p>
+      <p><b>④ 冷链下「最短里程」和「最短时间」不是一条路线。</b>每个客户有收货时间窗（release）要等——先到要等，等的是时间不是里程。所以<b>里程最优 46.6 km（122 分钟）</b> 和 <b>时间最优 51.8 km（114 分钟）</b> 会分叉：多跑 5 km，省 8 分钟。</p>
       </div>
     </div>
     <div class="stepper" id="vrpStep">
@@ -838,6 +839,9 @@ a.card:hover .cgo{opacity:1}
         </div>
         <div class="ctl">
           <div class="row"><label for="evDoors">开门次数</label><input id="evDoors" type="range" min="0" max="6" step="1" value="0"><output id="evDoorsO">0</output></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn" id="evPreCool">谷电预冷（冷量时移）</button>
         </div>
         <div class="stepctl">
           <button class="btn" id="evLoad">满载</button>

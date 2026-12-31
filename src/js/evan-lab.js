@@ -17,7 +17,7 @@ const EV = (() => {
   const CAN_CHARGE = ev.segs.map((s) => s.type === 'charge');
 
   let load = false, temp = false;
-  let cargo = 'dry', doors = 0;
+  let cargo = 'dry', doors = 0, preCool = false;
   let acts = ['slow', 'slow', 'slow', 'slow', 'slow'];
   let viewing = null;          // 回看某一步
   let best = null;             // 穷举最优
@@ -44,7 +44,7 @@ const EV = (() => {
     const n = ev.nSeg;
     const stopX = (i) => padX + (w - padX * 2) * (i / n);
     const cur = viewing != null ? steps[viewing] : null;
-    const r = cur ? cur.res : ev.evaluate(acts, load, temp, cargo, doors);
+    const r = cur ? cur.res : ev.evaluate(acts, load, temp, cargo, doors, preCool);
 
     // 标题
     ctx.fillStyle = COL.text3; ctx.font = '11px ui-monospace,Menlo,monospace';
@@ -102,7 +102,7 @@ const EV = (() => {
   /* ---------------- 读数 ---------------- */
   function refresh() {
     const cur = viewing != null ? steps[viewing] : null;
-    const r = cur ? cur.res : ev.evaluate(acts, load, temp, cargo, doors);
+    const r = cur ? cur.res : ev.evaluate(acts, load, temp, cargo, doors, preCool);
     $('evSoc').textContent = Math.round(r.socPct) + '%';
     $('evCost').textContent = fmtCost(r.cost) + ' 分';
     $('evTime').textContent = r.t + ' 分';
@@ -110,7 +110,7 @@ const EV = (() => {
     const st = $('evState');
     if (st) {
       const tempBad = r.tempOk === false;
-      st.textContent = r.feasible ? '✓ 可行' : (tempBad ? '✗ 断链（温度越界）' : r.minSoc < 0 ? '✗ 抛锚（电量归零）' : `✗ 迟到 ${r.late} 分`);
+      st.textContent = r.feasible ? (preCool ? '✓ 可行（已预冷）' : '✓ 可行') : (tempBad ? '✗ 断链（温度越界）' : r.minSoc < 0 ? '✗ 抛锚（电量归零）' : `✗ 迟到 ${r.late} 分`);
       st.style.color = r.feasible ? 'var(--ok)' : 'var(--acc)';
     }
     // 最优对照提示
@@ -162,8 +162,8 @@ const EV = (() => {
   function runBrute() {
     if (busy) return;
     busy = true;
-    best = ev.bruteForce(load, temp, cargo, doors);
-    if (best) { acts = best.acts.slice(); viewing = null; steps.push({ acts: acts.slice(), res: ev.evaluate(acts, load, temp, cargo, doors), i: steps.length }); }
+    best = ev.bruteForce(load, temp, cargo, doors, preCool);
+    if (best) { acts = best.acts.slice(); viewing = null; steps.push({ acts: acts.slice(), res: ev.evaluate(acts, load, temp, cargo, doors, preCool), i: steps.length }); }
     refresh();
     busy = false;
   }
@@ -174,13 +174,13 @@ const EV = (() => {
     qRes = ev.evaluate(qPlan, load, temp, cargo, doors);
     qNoTime = ev.runQ(0.1, 2000, { timeAware: false });
     qNoTimeRes = ev.evaluate(qNoTime, load, temp, cargo, doors);
-    if (qRes.feasible) { acts = qPlan.slice(); viewing = null; steps.push({ acts: acts.slice(), res: ev.evaluate(acts, load, temp, cargo, doors), i: steps.length }); }
+    if (qRes.feasible) { acts = qPlan.slice(); viewing = null; steps.push({ acts: acts.slice(), res: ev.evaluate(acts, load, temp, cargo, doors, preCool), i: steps.length }); }
     refresh();
     busy = false;
   }
   function resetAll() {
     acts = ['slow', 'slow', 'slow', 'slow', 'slow']; viewing = null; steps = []; best = null; qPlan = null; qRes = null;
-    cargo = 'dry'; doors = 0;
+    cargo = 'dry'; doors = 0; preCool = false; if ($('evPreCool')) $('evPreCool').classList.remove('on');
     if ($('evDoors')) { $('evDoors').value = '0'; $('evDoorsO').textContent = '0'; }
     [['evCargoDry', 'dry'], ['evCargoFresh', 'fresh'], ['evCargoFrozen', 'frozen'], ['evCargoPharma', 'pharma']].forEach(([id, key]) => { const el = $(id); if (el) el.classList.toggle('on', key === 'dry'); });
     refresh();
@@ -199,6 +199,7 @@ const EV = (() => {
   bind('evCargoFresh', () => setCargo('fresh'));
   bind('evCargoFrozen', () => setCargo('frozen'));
   bind('evCargoPharma', () => setCargo('pharma'));
+  bind('evPreCool', () => { preCool = !preCool; const el = $('evPreCool'); if (el) el.classList.toggle('on', preCool); viewing = null; refresh(); });
   const doorsSl = $('evDoors');
   if (doorsSl) doorsSl.addEventListener('input', (e) => { doors = +e.target.value; if ($('evDoorsO')) $('evDoorsO').textContent = doors; viewing = null; refresh(); });
   bind('evTemp', () => { temp = !temp; if ($('evTemp')) $('evTemp').classList.toggle('on', temp); viewing = null; refresh(); });
