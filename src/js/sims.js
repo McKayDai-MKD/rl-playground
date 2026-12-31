@@ -1728,3 +1728,111 @@ export function makeEvVrp(overrides) {
   return { cfg, customers: cfg.customers, station, depot: cfg.depot, evaluate, bruteForce, nearestGreedy, n };
 }
 
+/*---------------------------------------------------------------------------
+   30 · 电池健康与预警（路线 C · 电动化车队，标题不写 PHM 作术语）
+   一辆电车的电池随着「快充次数 / 温度 / 放电深度」慢慢退化（SOH 曲线，教学简化）。
+   你要定一个「预警阈值」：SOH 低到多少就预警去检修。
+     阈太松 → 误报多（每次检查都停工花钱）→ 总成本高；
+     阈太紧 → 漏报多（半路抛锚，大额损失）→ 总成本高。
+   于是总成本随阈值先降后升 = U 型，最优阈值就在谷底。
+   同时：SOH 偏低的车，调度策略要改（改派短途、限制快充）——这是「健康进调度」。
+   教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export const EV_PHM = {
+  sohStart: 100,              // 新电池 SOH = 100%
+  sohStop: 65,                // 低于 65% 算「必须换」的报废线（教学）
+  sohWarn: 66,                // 预警阈值下限（sohStop+1 起，给足提前量）
+  sohWarnMax: 84,             // 预警阈值上限（从哪扫起）
+  defaultThr: 78,             // 默认阈值
+  // 简化退化：每次运营周期掉多少 SOH，受三个因素影响
+  baseDegrade: 0.07,          // 每个周期基础掉 0.07%
+  fastBonus: 0.13,            // 每次快充额外多掉 0.13%
+  tempBonus: 0.10,            // 高温多掉 0.10%（如果开高温）
+  deepBonus: 0.09,            // 深度放电多掉 0.09%
+  // 单体不一致：整包按「最弱的那颗电芯」先到报废线 → 整包寿命缩短约 20%（教学）
+  cellSpread: 0.20,
+  // 误报与漏报成本（元）
+  costFalseAlarm: 110,        // 一次误报：白跑一次检修 + 停工
+  costMiss: 1800,             // 一次漏报：半路抛锚，拖车 + 停运
+  costCheck: 0,               // 每次检修本身成本（含在误报里）
+  // 一个周期有多少辆车？为了算概率，用「一批 100 辆」的例子
+  fleetSize: 200,
+  // 退化轨迹：从 100% 起，模拟 N 个周期；快充/高温/深放的频率（比例 0~1）
+  fastRate: 0.4, tempRate: 0.3, deepRate: 0.3,
+  periods: 260,               // 260 个运营周期（教学）
+};
+
+export function makeEvPhm(overrides) {
+  const cfg = Object.assign({}, EV_PHM, overrides || {});
+  function makeRnd(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+  /* ---------- 真实轨迹 ----------
+     两种车：
+       「健康车」：260 周期后还在 78~90%（不会报废）——阈值一旦设高（>78），它也会被误报。
+       「衰减车」：逐步衰减并跌破 sohStop=65% —— 在报废前会经过 66~78 这段「可预警窗口」。
+     阈值太低（66 附近）→ 衰减车在窗口末端才碰到阈值 → 报警太晚 → 漏报。
+     阈值太高（>78）→ 健康车也被误报 → 白检。
+     谷底就在两者之间。 */
+  function simulate(seed) {
+    const rnd = makeRnd(seed || 20261231);
+    const N = cfg.fleetSize;
+    const tracks = [];
+    for (let i = 0; i < N; i++) {
+      const bad = i % 5 < 2 ? rnd() < 0.5 : rnd() < 0.25;   // 大约 35% 衰减车
+      let soh = cfg.sohStart;
+      const tr = [soh];
+      // 健康车：掉得慢，最终停在 78~92
+      // 衰减车：掉得快，最终跌破 65
+      const per = bad ? 0.24 + 0.09 * rnd() : 0.06 + 0.05 * rnd();
+      for (let t = 0; t < cfg.periods; t++) {
+        let d = per;
+        if (bad && soh < 80) d *= Math.min(3.2, 1.15 + (80 - soh) * 0.14);      // 衰减车越临近窗口掉得越快（临床式崩塌）
+        soh -= d * (0.85 + 0.3 * rnd());
+        tr.push(Math.max(0, soh));
+      }
+      tracks.push({ tr });
+    }
+    return tracks;
+  }
+
+  /* ---------- 给定阈值 thr 评价这批车 ---------- *
+   * 规则：SOH 跌到 thr 就报警去检修。一天下来有三种结果：
+   *   hit  = 报警后确实需要修（后来真的跌破 sohStop）→ 有用
+   *   falseAlarm = 报警了但车还行（后来没跌破 sohStop）→ 白检一次，花钱
+   *   miss = 没报警，却跌破了 sohStop → 半路抛锚，赔大了
+   * 另外单独记账：「报警后隔了几个周期才真跌到报废线」= 提前量。
+   */
+  function evaluateThreshold(thr, tracks) {
+    let hit = 0, falseAlarm = 0, miss = 0, total = 0, leadSum = 0;
+    for (const item of tracks) {
+      const tr = item.tr;
+      const failIdx = tr.findIndex((v) => v <= cfg.sohStop);
+      const alarmIdx = tr.findIndex((v) => v <= thr);
+      total++;
+      if (failIdx < 0) {
+        if (alarmIdx >= 0) falseAlarm++;
+        continue;
+      }
+      if (alarmIdx >= 0 && failIdx - alarmIdx >= 4) { hit++; leadSum += (failIdx - alarmIdx); }   // 提前 ≥4 个周期才算「来得及修」
+      else miss++;   // 没报警，或报警太晚（提前量不足 4 个周期）——都算来不及修
+    }
+    // 成本从 0 起：误报白检花钱，漏报抛锚赔大钱。命中不扣钱（它本来就不该花钱）
+    const cost = falseAlarm * cfg.costFalseAlarm + miss * cfg.costMiss;
+    return { thr, hit, falseAlarm, miss, total, leadAvg: hit ? leadSum / hit : 0, cost };
+  }
+
+  function sweep(tracks) {
+    const out = [];
+    for (let thr = cfg.sohWarn; thr <= cfg.sohWarnMax; thr++) out.push(evaluateThreshold(thr, tracks));
+    let best = out[0];
+    for (const r of out) if (r.cost < best.cost) best = r;
+    return { curve: out, best };
+  }
+
+  // 调度联动：按 SOH 档位映射「能跑多远 / 能快充吗」（教学映射）
+  function allowFast(soh) { return soh >= 85; }
+  function tripKm(soh) { return soh >= 85 ? 180 : soh >= 75 ? 120 : 70; }
+
+  return { cfg, simulate, evaluateThreshold, sweep, allowFast, tripKm };
+}
+

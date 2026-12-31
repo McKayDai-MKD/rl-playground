@@ -1,0 +1,145 @@
+import { makeEvPhm } from './sims.js';
+import { $, COL } from './rl-core.js';
+
+/* ================================================================= 30 EV·电池健康与预警 ==
+   一辆电车的电池健康状况（SOH）随周期退化。你要定一个「预警阈值」：
+   太松漏报（半路抛锚赔大钱），太紧误报（白检白修）。
+   画布：左边 200 辆车的 SOH 散点/轨迹带，右边成本-阈值曲线（U 型）；
+   拖动阈值滑块 → 看误报/漏报怎么变、总成本怎么变。
+   ========================================================================= */
+
+const PHM = (() => {
+  const board = $('phmBoard'); if (!board) return;
+  const ctx = board.getContext('2d');
+  const phm = makeEvPhm();
+
+  let seed = 20261231;
+  let tracks = phm.simulate(seed);
+  let sw = phm.sweep(tracks);
+  let thr = 71;                     // 当前阈值（滑块）
+  let cur = phm.evaluateThreshold(thr, tracks);
+  let busy = false;
+
+  function sizeCanvas(c) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth || c.width, h = c.clientHeight || c.height;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [w, h];
+  }
+  const fmt = (v) => (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('zh-CN');
+
+  /* ---------------- 画布：左 轨迹图，右 成本曲线 ---------------- */
+  function drawBoard() {
+    const [w, h] = sizeCanvas(board);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+
+    const pad = 16;
+    const midX = Math.round(w * 0.54);
+    const topY = 26, botY = h - 30;
+    const plotH = botY - topY;
+
+    // ===== 左：SOH 轨迹（200 辆车） =====
+    const x0 = pad + 26, x1 = midX - 10;
+    const ySoh = (v) => topY + (1 - (v - 40) / 60) * plotH;   // 40~100
+    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('每辆车一年 SOH%（左）', pad, 14);
+    // 轴
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, topY); ctx.lineTo(x0, botY); ctx.lineTo(x1, botY); ctx.stroke();
+    // 刻度 40/65/80/100
+    [40, 65, 80, 100].forEach((v) => {
+      const y = ySoh(v);
+      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.fillStyle = COL.text3; ctx.textAlign = 'right'; ctx.font = '9px ui-monospace,Menlo,monospace';
+      ctx.fillText(v + '%', x0 - 4, y + 3);
+    });
+    // 报废线
+    ctx.strokeStyle = COL.acc; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x0, ySoh(65)); ctx.lineTo(x1, ySoh(65)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COL.acc; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left';
+    ctx.fillText('报废线 65%', x0 + 4, ySoh(65) - 4);
+    // 阈值线
+    ctx.strokeStyle = COL.ok; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, ySoh(thr)); ctx.lineTo(x1, ySoh(thr)); ctx.stroke();
+    ctx.fillStyle = COL.ok; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right';
+    ctx.fillText(`阈值 ${thr}%`, x1 - 2, ySoh(thr) - 5);
+
+    // 轨迹：每条折线轻描；按阈值分组着色
+    const nT = tracks.length, nP = tracks[0].tr.length;
+    const xOf = (i) => x0 + (i / (nP - 1)) * (x1 - x0);
+    for (const item of tracks) {
+      const tr = item.tr;
+      const fail = tr.some((v) => v <= 65);
+      let alerted = false;
+      for (const v of tr) if (v <= thr) { alerted = true; break; }
+      ctx.strokeStyle = alerted ? (fail ? 'rgba(255,90,60,.30)' : 'rgba(255,176,46,.22)') : (fail ? 'rgba(255,90,60,.16)' : 'rgba(255,255,255,.10)');
+      ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < nP; i += Math.max(1, Math.floor(nP / 60))) { const px = xOf(i), py = ySoh(Math.max(40, Math.min(100, tr[i]))); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+    }
+
+    // ===== 右：成本-阈值曲线 =====
+    const rx0 = midX + 26, rx1 = w - pad;
+    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('总成本（右）', midX + 2, 14);
+    const curve = sw.curve;
+    const cMin = Math.min(...curve.map((c) => c.cost)), cMax = Math.max(...curve.map((c) => c.cost));
+    const yC = (v) => botY - ((v - cMin) / (cMax - cMin || 1)) * plotH;
+    const xC = (t) => rx0 + ((t - curve[0].thr) / (curve[curve.length - 1].thr - curve[0].thr || 1)) * (rx1 - rx0);
+    ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(rx0, topY); ctx.lineTo(rx0, botY); ctx.lineTo(rx1, botY); ctx.stroke();
+    // 曲线
+    ctx.strokeStyle = COL.warn; ctx.lineWidth = 2; ctx.beginPath();
+    curve.forEach((c, i) => { const px = xC(c.thr), py = yC(c.cost); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+    ctx.stroke();
+    // 当前阈值点
+    const pc = xC(thr), pcy = yC(cur.cost);
+    ctx.fillStyle = COL.acc; ctx.beginPath(); ctx.arc(pc, pcy, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COL.acc; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(pc, topY); ctx.lineTo(pc, botY); ctx.stroke(); ctx.setLineDash([]);
+    // 谷底
+    if (sw.best) {
+      const bx = xC(sw.best.thr), by = yC(sw.best.cost);
+      ctx.strokeStyle = COL.ok; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = COL.ok; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center';
+      ctx.fillText('谷底 ' + sw.best.thr + '%', bx, by - 10);
+    }
+    // x 轴刻度
+    ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center';
+    [66, 72, 78, 84].forEach((t) => { if (t >= curve[0].thr && t <= curve[curve.length - 1].thr) ctx.fillText(String(t), xC(t), botY + 12); });
+  }
+
+  /* ---------------- 读数 ---------------- */
+  function refresh() {
+    cur = phm.evaluateThreshold(thr, tracks);
+    const r = cur;
+    $('phmThr').textContent = thr + '%';
+    $('phmCost').textContent = fmt(r.cost) + ' 元';
+    $('phmFalse').textContent = r.falseAlarm + ' 次';
+    $('phmMiss').textContent = r.miss + ' 次';
+    $('phmLead').textContent = r.leadAvg.toFixed(1) + ' 周期';
+    const cmp = $('phmCompare');
+    if (cmp) {
+      const d = r.cost - sw.best.cost;
+      const opt = sw.curve.filter((c) => c.cost === sw.best.cost).map((c) => c.thr + '%').join('~');
+      cmp.innerHTML = `最优阈值区间 <b>${opt}</b>　你的阈值 <b>${thr}%</b>` + (d > 0 ? `　<span style="color:var(--acc)">高 ${fmt(d)} 元</span>` : '　<span style="color:var(--ok)">在最优区间里</span>');
+    }
+    $('phmWhat').innerHTML = `阈值 <b>${thr}%</b> 时：命中 <b>${r.hit}</b> 辆（真预警）、误报 <b>${r.falseAlarm}</b> 次（白检）、漏报 <b>${r.miss}</b> 次（抛锚）；提前量平均 <b>${r.leadAvg.toFixed(1)}</b> 个周期。` +
+      `<br><span class="mini">阈值太低 → 电池快报废了才报警，来不及修 → 漏报；阈值太高 → 好车也被叫去检修 → 误报。总成本先降后升，谷底就是最优阈值。</span>`;
+    drawBoard();
+  }
+
+  /* ---------------- 交互 ---------------- */
+  const slider = $('phmSlider');
+  if (slider) slider.addEventListener('input', (e) => { thr = +e.target.value; $('phmThrO').textContent = thr; refresh(); });
+
+  const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
+  bind('phmNew', () => { seed = (seed * 7 + 13) % 100000; tracks = phm.simulate(seed); sw = phm.sweep(tracks); refresh(); });
+  bind('phmBest', () => { thr = sw.best.thr; if (slider) slider.value = String(thr); if ($('phmThrO')) $('phmThrO').textContent = String(thr); refresh(); });
+  bind('phmReset', () => { thr = 71; if (slider) slider.value = '71'; if ($('phmThrO')) $('phmThrO').textContent = '71'; refresh(); });
+
+  if ($('phmThrO')) $('phmThrO').textContent = String(thr);
+  refresh();
+  return { phm, refresh, thr };
+})();
+
+export default PHM;

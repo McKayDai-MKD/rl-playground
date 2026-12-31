@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>物流应用 · 强化学习实验台</title>
-<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十个浏览器内可跑的物流实验（7 个物流 + 电动化车队 3 个）。零依赖、纯本地、不上传。">
+<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十一个浏览器内可跑的物流实验（7 个物流 + 电动化车队 4 个）。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
@@ -388,11 +388,12 @@ a.card:hover .cgo{opacity:1}
   <div class="flowbar" id="evfleet" aria-label="电动化车队">
     <div class="flowbar-t">电动化车队 —— 从柴油货车的「装一车货」再往前走一步</div>
     <div class="flowbar-b">
-      <a href="#evvrplab"><b>29 带电量的路线</b><span>跑得完再谈最短</span></a><i>→</i>
+      <a href="#evlab"><b>27 电动货车</b><span>电花在哪了</span></a><i>→</i>
       <a href="#chglab"><b>28 充电排班</b><span>几辆车抢 2 个桩</span></a><i>→</i>
-      <a href="#evlab"><b>27 电动货车</b><span>电花在哪了</span></a>
+      <a href="#evvrplab"><b>29 带电量的路线</b><span>跑得完再谈最短</span></a><i>→</i>
+      <a href="#phmlab"><b>30 电池健康</b><span>SOH 阈值怎么定</span></a>
     </div>
-    <p class="flowbar-note">这一段把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算、路线跑不跑得完</b>。30 电池健康与预警、扰动层还在后面。</p>
+    <p class="flowbar-note">这一段把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算、路线跑不跑得完、电池健康怎么管</b>。扰动层还在后面。</p>
   </div>
 
   <section class="sec" id="packlab">
@@ -858,6 +859,64 @@ a.card:hover .cgo{opacity:1}
     </details>
   </section>
 
+  <!-- ===================== 电动化车队 · 实验 30 ===================== -->
+  <section class="sec" id="phmlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 30 · 电动化车队 · 电池健康与预警</span>
+      <h2>SOH 掉到多少该去检修？太松会抛锚，太紧白检</h2>
+    </div>
+    <p class="sec-sub">一块电车的电池健康度（SOH）会随周期慢慢下降。你可以定一条<b>预警阈值</b>：SOH 跌到它，就叫车去检修。<b>阈值松了</b>——电池快报废才报警，来不及修、半路抛锚；<b>阈值紧了</b>——好车也被叫去白检，浪费工时。拖一下滑块，看总成本怎么变。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 三种结局：</b>报警后确实要报废 → <b>命中</b>（提前修好，省下抛锚损失）；报警了但车好好 → <b>误报</b>（白检一次）；没报警却报废了 → <b>漏报</b>（半路抛锚，赔最多）。</p>
+        <p><b>② 为什么总成本是 U 型？</b>阈值一低，漏报变多（罚钱）；阈值一高，误报变多（白检）。两头都贵，中间便宜——<b>谷底就是最优阈值</b>。</p>
+        <p><b>③ 为什么不用深度学习？</b>这是「阈值决策」问题：有明确的成本（误报 110 元、漏报 1800 元），用<strong>成本曲线</strong>就能算，不需要黑箱模型。<b>预警的价值不在「预测得准」，而在「预警能接上检修与调度」。</b></p>
+      </div>
+    </div>
+    <div class="stepper" id="phmStep">
+      <div class="ga-left">
+        <canvas id="phmBoard" class="board" width="420" height="420" role="img" aria-label="电池健康与预警：左边 200 辆车的 SOH 轨迹，右边总成本随阈值的 U 型曲线"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="phmWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">当前阈值</span><span class="v" id="phmThr">—</span></div>
+          <div class="stat"><span class="k">总成本</span><span class="v" id="phmCost">—</span></div>
+          <div class="stat"><span class="k">误报</span><span class="v" id="phmFalse">—</span></div>
+          <div class="stat"><span class="k">漏报</span><span class="v" id="phmMiss">—</span></div>
+          <div class="stat"><span class="k">平均提前量</span><span class="v" id="phmLead">—</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="phmSlider">预警阈值</label><input id="phmSlider" type="range" min="66" max="84" step="1" value="71"><output id="phmThrO">71</output></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="phmBest">跳到最优阈值</button>
+          <button class="btn" id="phmNew">换一批车</button>
+          <button class="btn" id="phmReset">重来</button>
+        </div>
+        <p class="cap" id="phmCompare"></p>
+      </div>
+    </div>
+    <details class="math" id="mPHM">
+      <summary class="mx"><b>数学版</b>：总成本 = 误报 × 110 + 漏报 × 1800</summary>
+      <div class="fx-panel" data-fx="phm">
+        <div class="fx-row">
+          <span class="fx-tok">总成本</span><span class="fx-op">=</span>
+          <span class="fx-tok">误报次数 × 110</span><span class="fx-op">+</span>
+          <span class="fx-tok">漏报次数 × 1800</span>
+        </div>
+        <div class="fx-row">
+          <span class="fx-tok">SOH</span><span class="fx-op">→</span>
+          <span class="fx-tok">快充次数 + 温度 + 放电深度</span><span class="fx-op">→</span>
+          <span class="fx-tok">退化曲线</span>
+        </div>
+        <div class="fx-note"><b>怎么读</b>：漏报一次（半路抛锚）的代价是误报一次（白检）的 10 倍——所以阈值不能太低。但也不能太高，否则「好车也被叫去检修」。</div>
+        <div><button class="fx-play" type="button" data-play="phm">▶ 播放</button></div>
+      </div>
+    </details>
+  </section>
+
   <section class="sec" id="cross">
     <div class="verdict" style="margin-bottom:18px">
       <h3>配板的另一种解法：OR-Tools</h3>
@@ -902,5 +961,6 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/evan-lab.js"></script>
 <script type="module" src="/assets/chg-lab.js"></script>
 <script type="module" src="/assets/evvrp-lab.js"></script>
+<script type="module" src="/assets/phm-lab.js"></script>
 </body>
 </html>
