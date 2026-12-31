@@ -73,13 +73,37 @@ const VRP = (() => {
         ctx.fillStyle = '#0a0b0e'; ctx.font = '700 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('⚡', q.x, q.y + 1);
       }
-    } else {
-      const q = P(vrp.station);
-      ctx.fillStyle = COL.blue; ctx.beginPath(); ctx.arc(q.x, q.y, 9, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0a0b0e'; ctx.font = '700 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⚡', q.x, q.y + 1);
-    }
-
+      // ============ 车 + 每段电量（让「电量够不够」看得见） ============
+      // 每段画一个「电量小条」：满格 = 本次可跑里程，走一段就掉一点。
+      const effKm = effRange();
+      // 小车图标画在出发点（仓库）
+      const car = P(vrp.depot);
+      ctx.fillStyle = COL.warn;
+      ctx.beginPath(); ctx.roundRect(car.x - 16, car.y - 22, 16, 10, 3); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(car.x, car.y - 18, 8, 8, 2); ctx.fill();
+      ctx.fillStyle = '#0a0b0e';
+      ctx.beginPath(); ctx.arc(car.x - 12, car.y - 11, 2.4, 0, Math.PI * 2); ctx.arc(car.x + 4, car.y - 11, 2.4, 0, Math.PI * 2); ctx.fill();
+      // 电量：从 100% 起，每段减 (段长 / eff) * 100；充电后回到 80%
+      let soc = 100, px = vrp.depot.x, py = vrp.depot.y;
+      const legs = [];
+      for (const id of order) { const c = vrp.customers[id - 1]; legs.push({ from: { x: px, y: py }, to: c, km: Math.hypot(c.x - px, c.y - py) }); px = c.x; py = c.y; }
+      legs.push({ from: { x: px, y: py }, to: vrp.depot, km: Math.hypot(vrp.depot.x - px, vrp.depot.y - py) });
+      legs.forEach((lg, i) => {
+        const qa = P(lg.from), qb = P(lg.to);
+        // 段中点的小电池条（长度=本段消耗占满电的比例）
+        const mx = (qa.x + qb.x) / 2, my = (qa.y + qb.y) / 2;
+        const used = Math.min(1, lg.km / effKm);
+        ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(mx - 12, my - 3, 24, 5);
+        ctx.fillStyle = used > 0.5 ? COL.acc : used > 0.25 ? COL.warn : COL.ok;
+        ctx.fillRect(mx - 12, my - 3, 24 * used, 5);
+      });
+      // 充电时在充电站旁标「+80%」
+      if (route.charged) {
+        const q = P(vrp.station);
+        ctx.fillStyle = COL.blue; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('充电 +80%', q.x + 12, q.y);
+      }
+    }   // ← 补 if (route) 的闭合
     // 仓库
     const dq = P(vrp.depot);
     ctx.fillStyle = COL.ok; ctx.beginPath(); ctx.arc(dq.x, dq.y, 10, 0, Math.PI * 2); ctx.fill();

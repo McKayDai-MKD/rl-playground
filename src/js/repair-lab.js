@@ -73,22 +73,68 @@ const REPAIR = (() => {
     ctx.fillText('部件：剩余寿命 / 失败损失 / 是否已修', pad, 44);
 
     const set = new Set(picked);
-    const y0 = 70, rowH = 56;
+    const y0 = 70, rowH = 62;
     PARTS.forEach((p, i) => {
       const y = y0 + i * rowH;
       const done = set.has(p.key);
       const pr = prob(p);
-      ctx.fillStyle = done ? COL.ok : COL.acc;
-      ctx.beginPath(); ctx.arc(pad + 6, y + 12, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = COL.text; ctx.font = '700 12px ui-monospace,Menlo,monospace';
-      ctx.fillText(p.name, pad + 18, y + 16);
-      ctx.fillStyle = COL.text2; ctx.font = '10px ui-monospace,Menlo,monospace';
-      ctx.fillText(`剩 ${p.rul} 期 · 失败 ${p.failCost} 元 · 修 ${p.fixCost} 元`, pad + 18, y + 32);
+      // 部件「卡片」：一条圆角框，里面放部件图形 + 三条状态
+      const bx = pad, bw = w - pad * 2, bh = rowH - 10;
+      ctx.fillStyle = done ? 'rgba(53,208,127,.06)' : 'rgba(255,255,255,.025)';
+      ctx.strokeStyle = done ? COL.ok : COL.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(bx, y, bw, bh, 8); ctx.fill(); ctx.stroke();
+
+      // 部件图形（左侧小图标：电池 / 冷机 / 刹车 / 轮胎）
+      const ix = bx + 16, iy = y + bh / 2;
+      ctx.save(); ctx.translate(ix, iy);
+      if (p.key === 'batt') {   // 电池：横矩形 + 正极
+        ctx.strokeStyle = done ? COL.ok : COL.warn; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(-11, -7, 20, 14, 3); ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(9, -4, 3, 8);
+        ctx.fillStyle = done ? 'rgba(53,208,127,.5)' : 'rgba(255,176,46,.45)';
+        ctx.fillRect(-9, -5, 14, 10);
+      } else if (p.key === 'reef') {  // 冷机：雪花
+        ctx.strokeStyle = done ? COL.ok : COL.blue; ctx.lineWidth = 1.5;
+        for (let a = 0; a < 3; a++) {
+          ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, 9);
+          ctx.stroke(); ctx.rotate(Math.PI / 3);
+        }
+      } else if (p.key === 'brake') {  // 刹车：圆盘 + 卡钳
+        ctx.strokeStyle = done ? COL.ok : COL.acc; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(7, -5, 5, 10);
+      } else {                        // 轮胎：圆 + 内圈
+        ctx.strokeStyle = done ? COL.ok : COL.text2; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+
+      // 名字 + 剩余寿命条（横条从右往左缩：RUL 越短条越短）
+      ctx.fillStyle = COL.text; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(p.name, bx + 36, y + 18);
+      // 剩余寿命条：满 10 期
+      const barX = bx + 36, barY = y + 26, barW = bw - 120, barH = 7;
+      ctx.fillStyle = 'rgba(255,255,255,.07)';
+      ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 3); ctx.fill();
+      const f = Math.max(0.06, Math.min(1, p.rul / 10));
+      ctx.fillStyle = p.rul <= 3 ? COL.acc : p.rul <= 6 ? COL.warn : COL.ok;
+      ctx.beginPath(); ctx.roundRect(barX, barY, barW * f, barH, 3); ctx.fill();
+      ctx.fillStyle = COL.text2; ctx.font = '9px ui-monospace,Menlo,monospace';
+      ctx.fillText(`剩 ${p.rul} 期`, barX + barW + 8, y + 33);
+
+      // 第二行：失败损失 / 维修成本
       ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
-      ctx.fillText(`失败概率 ${(pr * 100).toFixed(0)}%　期望损失 ${Math.round(p.failCost * pr)} 元`, pad + 18, y + 46);
-      // 状态
-      ctx.textAlign = 'right'; ctx.fillStyle = done ? COL.ok : COL.text3; ctx.font = '700 10px ui-monospace,Menlo,monospace';
-      ctx.fillText(done ? '✓ 已修' : '待修', w - pad, y + 16);
+      ctx.fillText(`失败 ${p.failCost} 元 · 修 ${p.fixCost} 元 · 失败概率 ${(pr * 100).toFixed(0)}%`, bx + 36, y + 46);
+
+      // 右上：已修 / 待修徽章
+      ctx.textAlign = 'right'; ctx.font = '700 10px ui-monospace,Menlo,monospace';
+      if (done) {
+        ctx.fillStyle = COL.ok; ctx.fillText('✓ 已修', bx + bw - 10, y + 18);
+      } else {
+        ctx.fillStyle = COL.acc; ctx.fillText('待修', bx + bw - 10, y + 18);
+      }
       ctx.textAlign = 'left';
     });
     // 底部

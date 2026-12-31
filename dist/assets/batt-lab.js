@@ -114,26 +114,69 @@ const BATT = (() => {
     ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
     ctx.fillText('剩余', cx, cy + rad + 14);
 
-    // 三条比例条：驱动 / 制冷 / 快充
-    const rows = [
-      { k: '驱动', v: r.drivePct, col: COL.acc,   detail: `${r.driveKwh.toFixed(1)} kWh` },
-      { k: '制冷', v: r.coolPct,  col: COL.warn,  detail: `${r.coolKwh.toFixed(1)} kWh` },
-      { k: '快充', v: r.chgPct,   col: COL.blue,  detail: `${r.charge} 次` },
+    // ============ 一块大电池：驱动 + 制冷 把 100% 吃掉，快充补回来 ============
+    //   口径：电池满格 100% → 驱动吃一块 + 制冷吃一块 → 快充补回一块 → 剩余
+    //   所以电池条按「驱动 | 制冷 | 剩余」切；快充用下方「充电箭头」表示「补了多少」
+    const batX = pad, batY = 72, bwid = w - pad * 2 - 108, bhgt = 84;
+    // 电池外壳
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(batX, batY, bwid, bhgt, 10); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(batX + bwid, batY + bhgt / 2 - 10, 8, 20, 3); ctx.fillStyle = COL.line2; ctx.fill();
+    // 内部格
+    ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+    for (let k = 1; k < 12; k++) { const gx = batX + (bwid / 12) * k; ctx.beginPath(); ctx.moveTo(gx, batY + 4); ctx.lineTo(gx, batY + bhgt - 4); ctx.stroke(); }
+
+    const segs = [
+      { v: r.drivePct, col: COL.acc, label: '驱动', detail: `${r.driveKwh.toFixed(1)} kWh` },
+      { v: r.coolPct,  col: COL.warn, label: '制冷', detail: `${r.coolKwh.toFixed(1)} kWh` },
     ];
-    const y0 = 96, barH = 22, gap = 30, x0 = pad + 42, x1 = w - pad - 56;
-    const mx = Math.max(100, ...rows.map((x) => x.v), 1);
-    rows.forEach((row, i) => {
-      const y = y0 + i * (barH + gap);
-      ctx.fillStyle = COL.text2; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(row.k, pad, y + barH / 2);
-      ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.beginPath(); ctx.roundRect(x0, y, x1 - x0, barH, 6); ctx.fill();
-      const bw = Math.max(3, (row.v / mx) * (x1 - x0));
-      ctx.fillStyle = row.col; ctx.beginPath(); ctx.roundRect(x0, y, bw, barH, 6); ctx.fill();
-      ctx.fillStyle = COL.text; ctx.font = '700 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left';
-      ctx.fillText(Math.round(row.v) + '%', x0 + bw + 6, y + barH / 2);
-      ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
-      ctx.fillText(row.detail, x0 + bw + 6, y + barH / 2 + 13);
+    const innerW = bwid - 6, innerH = bhgt - 6;
+    let cursor = batX + 3;
+    segs.forEach((sg) => {
+      const wSeg = Math.max(0, Math.min(1, sg.v / 100)) * innerW;
+      if (wSeg > 1) {
+        ctx.fillStyle = sg.col; ctx.globalAlpha = 0.75;
+        ctx.beginPath(); ctx.roundRect(cursor, batY + 3, wSeg, innerH, 4); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (wSeg > 30) {
+          ctx.fillStyle = '#0a0b0e'; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(Math.round(sg.v) + '%', cursor + wSeg / 2, batY + 3 + innerH / 2 - 6);
+          ctx.font = '8px ui-monospace,Menlo,monospace';
+          ctx.fillText(sg.label, cursor + wSeg / 2, batY + 3 + innerH / 2 + 9);
+        }
+      }
+      cursor += wSeg;
     });
+    // 剩余（100 − 驱动 − 制冷，再加上快充补回的）
+    const remainPct = Math.max(0, Math.min(100, r.socEnd));
+    const rw = Math.min(batX + bwid - 6 - cursor, (remainPct / 100) * innerW);
+    if (rw > 1) {
+      ctx.fillStyle = 'rgba(53,208,127,.14)';
+      ctx.beginPath(); ctx.roundRect(cursor, batY + 3, rw, innerH, 4); ctx.fill();
+      if (rw > 30) {
+        ctx.fillStyle = COL.ok; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(Math.round(remainPct) + '%', cursor + rw / 2, batY + 3 + innerH / 2 - 6);
+        ctx.font = '8px ui-monospace,Menlo,monospace';
+        ctx.fillText('剩余', cursor + rw / 2, batY + 3 + innerH / 2 + 9);
+      }
+    }
+    // 图例（电池下方）：驱动 / 制冷 / 剩余 / 快充补回
+    ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let lx = batX;
+    segs.forEach((sg) => {
+      ctx.fillStyle = sg.col; ctx.fillRect(lx, batY + bhgt + 10, 8, 8);
+      ctx.fillStyle = COL.text2; ctx.fillText(`${sg.label} ${Math.round(sg.v)}%`, lx + 12, batY + bhgt + 15);
+      lx += 96;
+    });
+    ctx.fillStyle = COL.ok; ctx.fillRect(lx, batY + bhgt + 10, 8, 8);
+    ctx.fillStyle = COL.text2; ctx.fillText(`剩余 ${Math.round(remainPct)}%`, lx + 12, batY + bhgt + 15);
+    lx += 96;
+    ctx.fillStyle = COL.blue; ctx.fillRect(lx, batY + bhgt + 10, 8, 8);
+    ctx.fillStyle = COL.text2; ctx.fillText(`快充补回 ${Math.round(r.chgPct)}%`, lx + 12, batY + bhgt + 15);
+
+    // 环形（右侧）
+    // const cx = w - 70, cy = 68, rad = 30; —— 已在上面画
+
 
     // 底部结论
     const by = h - 26;

@@ -45,14 +45,28 @@ const LOAD = (() => {
     const boxY = padTop, boxH = h - padTop - padBottom;
     const boxX = padX, boxW = w - padX * 2;
 
-    // 车厢
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
+    // ============ ① 车厢俯视轮廓（车头左 / 车门右） ============
+    ctx.fillStyle = 'rgba(255,255,255,.02)';
+    ctx.beginPath(); ctx.roundRect(boxX, boxY, boxW, boxH, 10); ctx.fill();
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.roundRect(boxX, boxY, boxW, boxH, 10); ctx.stroke();
+    // 车头小鼻子
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.roundRect(boxX - 10, boxY + boxH * 0.30, 10, boxH * 0.40, 4); ctx.fill();
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
+    // 车门开缝（右边缘虚线）
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = COL.line2;
+    ctx.beginPath(); ctx.moveTo(boxX + boxW - 1, boxY + 6); ctx.lineTo(boxX + boxW - 1, boxY + boxH - 6); ctx.stroke();
+    ctx.setLineDash([]);
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText('车头', boxX + 4, boxY - 10);
+    ctx.font = '9px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('左列', boxX + 14, boxY + 6);
+    ctx.fillText('右列', boxX + 14, boxY + boxH * 0.56);
     ctx.textAlign = 'right';
-    ctx.fillText('车门', boxX + boxW - 4, boxY - 10);
+    ctx.fillText('车门（先卸）', boxX + boxW - 4, boxY - 10);
 
     const sbw = 56, sbh = 46;
     for (let a = 0; a < n; a++) {

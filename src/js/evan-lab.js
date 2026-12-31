@@ -64,7 +64,7 @@ const EV = (() => {
     ctx.fillStyle = r.feasible ? COL.ok : COL.acc;
     ctx.fillText(r.feasible ? '✓ 可行' : (r.late > 0 ? `迟到 ${r.late} 分` : '✗ 抛锚'), w - padX, 24);
 
-    // 电量条
+    // 电量条（顶部）
     const barX = padX, barY = 34, barW = w - padX * 2, barH = 10;
     ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 5); ctx.fill();
     const socW = Math.max(0, Math.min(1, r.socPct / 100)) * barW;
@@ -74,10 +74,41 @@ const EV = (() => {
     ctx.fillText('0%', barX, barY + barH + 12);
     ctx.textAlign = 'right'; ctx.fillText('100%', barX + barW, barY + barH + 12);
 
-    // 路线折线
+    // ============ 路线：一条路 + 小卡车 + 每段电量 ============
     const laneY = h * 0.52;
+    // 路（带一点厚度，像公路）
+    ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(stopX(0), laneY); ctx.lineTo(stopX(n), laneY); ctx.stroke();
     ctx.strokeStyle = COL.line2; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(stopX(0), laneY); ctx.lineTo(stopX(n), laneY); ctx.stroke();
+
+    // 小卡车图标：画在路线起点（途中用「当前段」位置表示车停在哪）
+    const truckAt = (x, y, col) => {
+      ctx.save();
+      ctx.translate(x, y);
+      // 车厢
+      ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-16, -9, 20, 12, 3); ctx.fill();
+      // 驾驶室
+      ctx.beginPath(); ctx.roundRect(4, -6, 9, 9, 2); ctx.fill();
+      // 轮子
+      ctx.fillStyle = '#0a0b0e';
+      ctx.beginPath(); ctx.arc(-9, 5, 3.2, 0, Math.PI * 2); ctx.arc(7, 5, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    };
+    // 每个客户段的电量消耗 → 在段下标一个小电池（绿/黄/红）
+    for (let k = 0; k < n; k++) {
+      const x0 = stopX(k), x1 = stopX(k + 1), mx = (x0 + x1) / 2;
+      const a = cur ? (cur.acts[k] || 'slow') : acts[k];
+      const used = ev.usePct(k, a === 'fast', load, temp);
+      // 电池小柱：高度按本段耗电
+      const bh = Math.min(18, 4 + used * 0.20);
+      ctx.fillStyle = used > 30 ? COL.acc : used > 18 ? COL.warn : COL.ok;
+      ctx.beginPath(); ctx.roundRect(mx - 3, laneY - 30 - bh, 6, bh, 2); ctx.fill();
+      ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(used.toFixed(0) + '%', mx, laneY - 32 - bh);
+    }
+    // 车停在起点（第一段）
+    truckAt(stopX(0) + 30, laneY - 56, COL.warn);
 
     for (let k = 0; k < n; k++) {
       const x0 = stopX(k), x1 = stopX(k + 1), mx = (x0 + x1) / 2;

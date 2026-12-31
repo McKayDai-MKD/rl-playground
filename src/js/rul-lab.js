@@ -72,20 +72,35 @@ const RUL = (() => {
     for (let i = at; i < tr.length; i++) { const x = xOf(i), y = yOf(tr[i]); if (i === at) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
     ctx.stroke(); ctx.setLineDash([]);
 
-    // 两条外推：线性 / 加速（从当前点往右画到 65%）
     const cur = tr[at], rate = r.rate;
+
+    // ============ 电池小图标（左上角，电量随当前 SOH 变） ============
+    const batX = w - pad - 92, batY = 26, batW = 44, batH = 14;
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(batX, batY, batW, batH, 3); ctx.stroke();
+    ctx.fillStyle = COL.line2; ctx.fillRect(batX + batW, batY + 4, 3, batH - 8);   // 电池正极
+    const lvl = Math.max(0, Math.min(1, (cur - 65) / 35));                        // 65%→0, 100%→1
+    ctx.fillStyle = lvl > 0.5 ? COL.ok : lvl > 0.25 ? COL.warn : COL.acc;
+    ctx.fillRect(batX + 2, batY + 2, Math.max(0, (batW - 4) * lvl), batH - 4);
+    ctx.fillStyle = COL.text2; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(`电池 ${cur.toFixed(0)}%`, batX + batW + 10, batY + batH / 2 + 1);
+
+    // 两条外推：线性 / 加速（从当前点往右画到 65%）
     const drawExtrap = (ratePer, col, label) => {
       if (ratePer <= 1e-6 || cur <= 65) return;
       const steps = Math.min(tr.length - 1 - at, Math.ceil((cur - 65) / ratePer) + 2);
-      ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.beginPath();
+      ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.beginPath();
       for (let k = 0; k <= steps; k++) {
         const i = at + k, v = Math.max(0, cur - ratePer * k);
         const x = xOf(Math.min(i, tr.length - 1)), y = yOf(v);
         if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
-      ctx.fillStyle = col; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left';
-      ctx.fillText(label, xOf(Math.min(at + steps, tr.length - 1)) - 26, yOf(Math.max(0, cur - ratePer * steps)) - 6);
+      // 标注用底衬，避免压在线上
+      const lx = xOf(Math.min(at + steps, tr.length - 1)) - 30, ly = yOf(Math.max(0, cur - ratePer * steps)) - 8;
+      ctx.fillStyle = COL.surface; ctx.fillRect(lx - 3, ly - 7, 26, 12);
+      ctx.fillStyle = col; ctx.font = '700 9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(label, lx, ly + 3);
     };
     drawExtrap(rate, COL.warn, '线性');
     drawExtrap(rate * 1.3, COL.blue, '加速');

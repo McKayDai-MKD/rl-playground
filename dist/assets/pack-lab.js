@@ -58,19 +58,27 @@ const PACK = (() => {
   // 颜色：按卸货点分（1=红最先卸，4=灰最后卸）
   const STOP_COLOR = { 1: '#ff5a3c', 2: '#ffb02e', 3: '#5aa2ff', 4: '#8b93a1' };
 
+  // 车厢俯视图几何：先把「车厢轮廓 + 货位网格」画出来（7 位板 = 右列第 4 格空着），
+  // 再把「托盘（当前方案）」叠到格子里 —— 托盘有脚、有重量条，不再是一排色块。
   function slotGeom(w, h) {
-    const padX = 16, padTop = 40, padBottom = 46;
-    const topH = 34;                    // 车头/车尾标注区
-    const boxX = padX + 4, boxY = padTop + topH;
-    const boxW = w - padX * 2 - 8, boxH = h - padTop - topH - padBottom;
+    const padX = 14;
+    const boxX = padX, boxW = w - padX * 2;
+    const boxY = 78, boxH = h - boxY - 60;      // 上面留标题 + 车头/车尾，下面留偏载条
+    // 货位格：4 列 × 2 行（L 行 / R 行）。7 位板时右列第 4 格空（按 ga.slots 长度决定）
+    const nCols = 4;
+    const gx0 = boxX + 26, gx1 = boxX + boxW - 8;
+    const gw = (gx1 - gx0) / nCols;
+    const rowY = [boxY + boxH * 0.13, boxY + boxH * 0.56];
+    const gh = boxH * 0.34;
     const n = ga.nSlots;
-    // 每个位子的中心 (x,y)
-    const centers = ga.slots.map((s) => {
-      const cx = boxX + 10 + s.x * (boxW - 20);
-      const cy = s.side === 'L' ? boxY + boxH * 0.30 : boxY + boxH * 0.70;
-      return { cx, cy, side: s.side, zone: s.zone };
+    const centers = ga.slots.map((s, i) => {
+      // 列 = 第几个「同侧位」；slot 的 x 值决定列序（0.12/0.37/0.62/0.87）
+      const col = Math.max(0, Math.min(nCols - 1, Math.round((s.x - 0.12) / 0.25)));
+      const cx = gx0 + col * gw + gw / 2;
+      const cy = (s.side === 'L' ? rowY[0] : rowY[1]) + gh / 2;
+      return { cx, cy, side: s.side, zone: s.zone, col, row: s.side === 'L' ? 0 : 1 };
     });
-    return { boxX, boxY, boxW, boxH, centers, n };
+    return { boxX, boxY, boxW, boxH, centers, n, nCols, gx0, gw, rowY, gh, gx1 };
   }
 
   function drawBoard(p, opts) {
@@ -82,26 +90,61 @@ const PACK = (() => {
     const g = slotGeom(w, h);
     const ev = o.ev || evalOf(p);
 
-    // 车厢外框
+    // ============ ① 车厢轮廓（模型的骨架） ============
+    // 车身（带一点填充，看得出这是「一个车厢」）
+    ctx.fillStyle = 'rgba(255,255,255,.02)';
+    ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 12); ctx.fill();
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 12); ctx.stroke();
+    // 车头小鼻子（左）、车门开缝（右）
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.roundRect(g.boxX - 12, g.boxY + g.boxH * 0.28, 12, g.boxH * 0.44, 5); ctx.fill();
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
     ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(g.boxX, g.boxY, g.boxW, g.boxH, 10); ctx.stroke();
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(g.boxX + g.boxW - 1, g.boxY + 6); ctx.lineTo(g.boxX + g.boxW - 1, g.boxY + g.boxH - 6); ctx.stroke();
+    ctx.setLineDash([]);
 
-    // 车头（左）车门（右）标注
+    // 车头（左）车门（右） + 纵深方向
     ctx.fillStyle = COL.text3; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('车头', g.boxX + 2, g.boxY - 10);
-    ctx.fillText('← 纵深 →', g.boxX + g.boxW / 2 - 26, g.boxY - 10);
+    ctx.fillText('车头', g.boxX + 2, g.boxY - 12);
+    ctx.fillText('左列', g.boxX + 6, g.rowY[0] + g.gh / 2);
+    ctx.fillText('右列', g.boxX + 6, g.rowY[1] + g.gh / 2);
     ctx.textAlign = 'right';
-    ctx.fillText('车门', g.boxX + g.boxW - 2, g.boxY - 10);
+    ctx.fillText('车门（先卸）', g.boxX + g.boxW - 2, g.boxY - 12);
+    // 门侧的卸货先后刻度（1 最靠门）
+    ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.fillStyle = COL.text3;
+    for (let k = 0; k < 4; k++) {
+      const zoneNo = 4 - k;     // 第 k 列对应「第 zoneNo 卸」
+      ctx.fillText('卸' + zoneNo, g.gx0 + k * g.gw + g.gw / 2, g.boxY + g.boxH - 14);
+    }
 
-    // 左右两侧标注（左列 / 右列）
-    ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('左', g.boxX + 6, g.boxY + g.boxH * 0.30);
-    ctx.fillText('右', g.boxX + 6, g.boxY + g.boxH * 0.70);
+    // ============ ② 货位网格（模型里「哪有位子」） ============
+    // 先画全部 8 个格子（4 列 × 2 行），再按 ga.slots 的占用判断哪些位子存在
+    const usedKey = new Set(ga.slots.map((sl) => `${sl.side}${Math.round((sl.x - 0.12) / 0.25)}`));
+    for (let row = 0; row < 2; row++) {
+      const side = row === 0 ? 'L' : 'R';
+      for (let col = 0; col < g.nCols; col++) {
+        const x = g.gx0 + col * g.gw + 2, y = g.rowY[row] + 2, ww = g.gw - 4, hh = g.gh - 4;
+        const exists = usedKey.has(`${side}${col}`);
+        if (exists) {
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x, y, ww, hh, 6); ctx.stroke(); ctx.setLineDash([]);
+        } else {
+          // 7 位板：这一格「没有位」——画成斜线空位（一眼看出跟 8 位板差在哪）
+          ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x, y, ww, hh, 6); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,.12)';
+          ctx.beginPath(); ctx.moveTo(x + 6, y + hh - 6); ctx.lineTo(x + ww - 6, y + 6); ctx.stroke();
+          ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('空位', x + ww / 2, y + 12);
+        }
+      }
+    }
 
-    // 每个位子 + 托盘（块大一点，4 列布局：8 位板时左右各 4 列）
-    const sbw = 58, sbh = 46;
+    // ============ ③ 托盘（当前方案，叠在格子中心） ============
+    const sbw = Math.min(74, g.gw - 8), sbh = Math.min(60, g.gh - 8);
     // 滑动：o.slide = { to: 目标排列, t: 0..1 } —— 每个托盘从「当前位」滑到「目标位」
     const slideTo = (o.slide && o.slide.to) || null;
     const slideT = o.slide ? (o.slide.t != null ? o.slide.t : 1) : 1;

@@ -78,6 +78,70 @@ const DIST = (() => {
     };
   }
 
+  // ============ A 环节的地图：客户位置 + 搬家前后 + 路线 ============
+  // 先画「地图底」（仓库 + 6 个客户 + 坐标网格），再叠「搬家」箭头与重规划路线。
+  function drawRouteMap(w, h, padX) {
+    const r = resA;
+    const x0 = padX, y0 = 46;                 // 地图区左上
+    const mapW = w - padX * 2, mapH = h - 186;
+    // 坐标系：x 0..20, y 0..12 → 画到 map 里
+    const SX = (x) => x0 + (x / 20) * mapW;
+    const SY = (y) => y0 + mapH - (y / 12) * mapH;
+    // 网格
+    ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+    for (let gx = 0; gx <= 20; gx += 5) { ctx.beginPath(); ctx.moveTo(SX(gx), y0); ctx.lineTo(SX(gx), y0 + mapH); ctx.stroke(); }
+    for (let gy = 0; gy <= 12; gy += 4) { ctx.beginPath(); ctx.moveTo(x0, SY(gy)); ctx.lineTo(x0 + mapW, SY(gy)); ctx.stroke(); }
+    // 仓库（左下角）
+    ctx.fillStyle = COL.text2;
+    ctx.beginPath(); ctx.roundRect(SX(0) - 8, SY(0) - 8, 16, 16, 4); ctx.fill();
+    ctx.fillStyle = '#0a0b0e'; ctx.font = 'bold 8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('库', SX(0), SY(0) + 1);
+    const drawRoute = (pts, order, col, dash) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 2; if (dash) ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      let px = 0, py = 0; ctx.moveTo(SX(px), SY(py));
+      for (const id of order) { const p = pts[id - 1]; ctx.lineTo(SX(p.x), SY(p.y)); px = p.x; py = p.y; }
+      ctx.lineTo(SX(0), SY(0));
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    // 原计划路线（灰）
+    drawRoute(r.after.customer, r.before.order, 'rgba(255,255,255,.25)', true);
+    // 重规划路线（绿）
+    drawRoute(r.after.customer, r.newBest.order, COL.ok, false);
+    // 客户点：搬家的 B 画「旧位 + 新位 + 箭头」
+    //   注意：r.before 只有 {order, km}；旧客户位置要从 makeDisturb 的 ADDR 取
+    const beforeCust = r.after.customer.map((p, i) => (i === 1 ? { id: 'B', x: 10, y: 6 } : p));
+    r.after.customer.forEach((p, i) => {
+      const moved = p.x !== beforeCust[i].x || p.y !== beforeCust[i].y;
+      ctx.beginPath(); ctx.arc(SX(p.x), SY(p.y), 10, 0, Math.PI * 2);
+      ctx.fillStyle = moved ? COL.acc : COL.blue; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.id, SX(p.x), SY(p.y) + 1);
+      if (moved) {
+        const ob = beforeCust[i];
+        // 旧位（空心圈）+ 箭头
+        ctx.strokeStyle = COL.acc; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(SX(ob.x), SY(ob.y), 8, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = COL.acc; ctx.font = '9px ui-monospace,Menlo,monospace';
+        ctx.fillText('旧', SX(ob.x), SY(ob.y) - 14);
+        ctx.strokeStyle = COL.acc; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(SX(ob.x), SY(ob.y)); ctx.lineTo(SX(p.x), SY(p.y)); ctx.stroke();
+        // 箭头
+        const ang = Math.atan2(SY(p.y) - SY(ob.y), SX(p.x) - SX(ob.x));
+        ctx.beginPath(); ctx.moveTo(SX(p.x), SY(p.y));
+        ctx.lineTo(SX(p.x) - 8 * Math.cos(ang - 0.4), SY(p.y) - 8 * Math.sin(ang - 0.4));
+        ctx.moveTo(SX(p.x), SY(p.y));
+        ctx.lineTo(SX(p.x) - 8 * Math.cos(ang + 0.4), SY(p.y) - 8 * Math.sin(ang + 0.4));
+        ctx.stroke();
+      }
+    });
+    // 图例
+    ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillText('┄ 原计划路线', x0 + 4, y0 + mapH - 14);
+    ctx.fillStyle = COL.ok; ctx.fillText('— 重规划路线', x0 + 100, y0 + mapH - 14);
+    ctx.fillStyle = COL.acc; ctx.fillText('● 搬家的客户', x0 + 200, y0 + mapH - 14);
+  }
+
   function drawBoard() {
     const [w, h] = sizeCanvas(board);
     ctx.clearRect(0, 0, w, h);
@@ -90,13 +154,15 @@ const DIST = (() => {
     ctx.fillStyle = COL.acc; ctx.font = '11px ui-monospace,Menlo,monospace';
     ctx.fillText(sm.sub, padX, 50);
 
-    // 三根横条：原计划 / 直接套 / 重规划
+    // A 环节：先画地图（客户搬家），条形图压到下方
+    const isA = active === 0;
+    if (isA) drawRouteMap(w, h, padX);
     const vals = sm.rows.map((r) => parseFloat(String(r[1]).replace(/[^\d.]/g, '')) || 0);
     const mx = Math.max(...vals, 1);
     const grow = Math.max(0, Math.min(1, animT));
     const labels = sm.isTime ? sm.rows.map((r) => r[0]) : ['原计划', '直接套', '重规划'];
     const colors = sm.isTime ? [COL.warn, COL.warn, COL.warn, COL.acc] : [COL.text2, COL.acc, COL.ok];
-    const y0 = 76, barH = 26, gap = 18, x0 = padX + 70, x1 = w - padX - 60;
+    const y0 = isA ? (h - 138) : 76, barH = isA ? 18 : 26, gap = isA ? 10 : 18, x0 = padX + 70, x1 = w - padX - 60;
     sm.rows.forEach((r, i) => {
       const y = y0 + i * (barH + gap);
       ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
@@ -108,7 +174,7 @@ const DIST = (() => {
       ctx.fillText(String(r[1]), x0 + bw + 8, y + barH / 2);
     });
     // 底部结论
-    const by = y0 + 3 * (barH + gap) + 16;
+    const by = isA ? h - 26 : (y0 + 3 * (barH + gap) + 16);
     ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     if (sm.isTime) { ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.fillText(sm.verdict, padX, by); }
     else if (sm.verdict) { ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.fillText(`${sm.verdict} → 重规划多花 ${(-sm.saved).toFixed(1)} ${sm.unit}（但合法）`, padX, by); }

@@ -58,43 +58,63 @@ const ORDER = (() => {
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
     const g = geom(w, h);
 
-    // 车厢外框
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.roundRect(g.pad, g.top, g.boxW, g.boxH, 10); ctx.stroke();
-    // 车头/车门标注
+    // ============ ① 车厢剖面（侧视图）：车头在左（封闭），车门在右（开口） ============
+    // 车顶 + 地板：两条粗线，把「车厢」框出来
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(g.pad + 6, g.top); ctx.lineTo(g.pad + g.boxW, g.top);            // 车顶
+    ctx.moveTo(g.pad + 6, g.top + g.boxH); ctx.lineTo(g.pad + g.boxW, g.top + g.boxH); // 地板
+    ctx.stroke();
+    // 车头（左侧竖墙 + 小鼻子）
+    ctx.beginPath(); ctx.moveTo(g.pad + 6, g.top); ctx.lineTo(g.pad + 6, g.top + g.boxH); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.roundRect(g.pad - 10, g.top + g.boxH * 0.30, 14, g.boxH * 0.40, 4); ctx.fill();
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
+    // 车门（右侧开口，两条斜线像敞开的门）
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(g.pad + g.boxW, g.top + 4); ctx.lineTo(g.pad + g.boxW + 12, g.top - 8);
+    ctx.moveTo(g.pad + g.boxW, g.top + g.boxH - 4); ctx.lineTo(g.pad + g.boxW + 12, g.top + g.boxH + 8);
+    ctx.stroke();
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('车头（最里面）', g.pad + 2, g.top - 12);
+    ctx.fillText('车头（最里面）', g.pad + 2, g.top - 14);
     ctx.textAlign = 'right';
-    ctx.fillText('车门', g.doorX - 2, g.top - 12);
+    ctx.fillText('车门（最后装 / 先卸）', g.doorX - 2, g.top - 14);
 
-    // 6 个位子 + 货
+    // ============ ② 6 个货位（虚线格）+ 编号 ============
     for (let i = 0; i < N; i++) {
       const x = g.x(i), cw = g.slotW;
-      // 位子虚线框
-      ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.roundRect(x + 4, g.top + 6, cw - 8, g.boxH - 12, 5); ctx.stroke();
       ctx.setLineDash([]);
-      // 位子号
       ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('位' + (i + 1), g.cx(i), g.top + g.boxH - 2);
+      ctx.fillText('位' + (i + 1), g.cx(i), g.top + g.boxH - 4);
+    }
 
+    // ============ ③ 货位上的托盘（当前装载状态） ============
+    for (let i = 0; i < N; i++) {
+      const x = g.x(i), cw = g.slotW;
       const stop = slot[i];
       if (stop != null) {
         const data = stops.find((s) => s.n === stop);
         const cc = COLORS[stop - 1];
-        // 托盘块
-        ctx.fillStyle = cc + '33';
-        ctx.beginPath(); ctx.roundRect(x + 7, g.top + 10, cw - 14, g.boxH - 20, 6); ctx.fill();
+        // 托盘（带托盘脚的箱子：底部一条浅色底座）
+        const bx = x + 8, by = g.top + 12, bw = cw - 16, bh = g.boxH - 26;
+        ctx.fillStyle = cc + '30';
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.fill();
         ctx.strokeStyle = cc; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.roundRect(x + 7, g.top + 10, cw - 14, g.boxH - 20, 6); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.stroke();
+        // 托盘脚（底部横条）
+        ctx.fillStyle = cc + '88';
+        ctx.fillRect(bx + 2, by + bh - 5, bw - 4, 4);
         ctx.fillStyle = COL.text; ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('站' + stop, g.cx(i), g.cy());
+        ctx.fillText('站' + stop, g.cx(i), g.cy() - 4);
         ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
-        ctx.fillText(data.kg + 'kg', g.cx(i), g.cy() + 14);
+        ctx.fillText(data.kg + 'kg', g.cx(i), g.cy() + 9);
       }
     }
 

@@ -25,7 +25,7 @@ const SORT = (() => {
     return [w, h];
   }
 
-  /* ---------- 画布 ---------- */
+  /* ---------- 画布：一条分拣线（输送带 → 滑槽 → 格口） ---------- */
   // o.drop = {b, t} 包裹落入格口 b；o.flash = {b, t} 满格闪清空；o.peakFlash = t 高峰黄闪
   function drawBoard(o) {
     o = o || {};
@@ -34,84 +34,114 @@ const SORT = (() => {
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
 
     const K = so.K;
-    const padX = 18, padTop = 52, padBottom = 42;
-    const boxH = h - padTop - padBottom;
+    const padX = 18;
+    const beltY = 58, beltH = 18;          // 顶部输送带
+    const chuteH = 26;                     // 滑槽（斜口）
+    const binTop = beltY + beltH + chuteH; // 格口顶部
+    const binBottom = h - 34;
+    const binH = binBottom - binTop;
     const boxW = (w - padX * 2 - (K - 1) * 14) / K;
     const load = so.load();
 
+    // 顶部状态行（高峰/已分拣）
+    ctx.fillStyle = so.lastPeak ? COL.warn : COL.text2;
+    ctx.font = '11px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(so.lastPeak ? '高峰期' : '平峰', padX, 18);
+    ctx.fillStyle = COL.text3;
+    ctx.fillText('已分拣 ' + so.n, padX + 70, 18);
+    ctx.textAlign = 'right';
+    ctx.fillText(so.lastPeak ? '容量变小了' : '容量正常', w - padX, 18);
+
+    // ① 输送带（贯穿顶部）：一条带 + 滚轮刻度
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.roundRect(padX, beltY, w - padX * 2, beltH, 5); ctx.fill();
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(padX, beltY, w - padX * 2, beltH, 5); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.10)';
+    for (let tx = padX + 8; tx < w - padX - 4; tx += 14) ctx.fillRect(tx, beltY + 3, 6, beltH - 6);
+    // 带上的包裹（排队）
+    if (o.queue != null) {
+      ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('传送带', padX + 2, beltY - 5);
+      const bw = 12, gap = 6;
+      for (let q = 0; q < Math.min(o.queue, 14); q++) {
+        const qx = padX + 44 + q * (bw + gap);
+        ctx.fillStyle = q === 0 ? 'rgba(255,176,46,.95)' : 'rgba(255,176,46,.35)';
+        ctx.beginPath(); ctx.roundRect(qx, beltY + 3, bw, beltH - 6, 2); ctx.fill();
+      }
+    }
+
     for (let b = 0; b < K; b++) {
       const x = padX + b * (boxW + 14);
-      const y = padTop;
+      const cx = x + boxW / 2;
       const cap = so.capOf(b);
       let fill = Math.min(1, load[b] / Math.max(1, cap));
-      // 装载条缓动：o.fillTween = {b, fill} 时，这一个格口用插值后的 fill
       if (o.fillTween && o.fillTween.b === b) fill = o.fillTween.fill;
-      // 格子底
+
+      // ② 滑槽：从输送带斜落到本格口的两个斜边
+      ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - boxW * 0.20, beltY + beltH);
+      ctx.lineTo(x + 4, binTop);
+      ctx.moveTo(cx + boxW * 0.20, beltY + beltH);
+      ctx.lineTo(x + boxW - 4, binTop);
+      ctx.stroke();
+
+      // ③ 格口（开口朝上的箱子：左/右/底三边，顶边是开口）
       ctx.fillStyle = 'rgba(255,255,255,.03)';
+      ctx.beginPath(); ctx.moveTo(x, binTop); ctx.lineTo(x, binBottom - 6); ctx.quadraticCurveTo(x, binBottom, x + 6, binBottom);
+      ctx.lineTo(x + boxW - 6, binBottom); ctx.quadraticCurveTo(x + boxW, binBottom, x + boxW, binBottom - 6);
+      ctx.lineTo(x + boxW, binTop); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = load[b] >= cap ? COL.acc : COL.line;
       ctx.lineWidth = load[b] >= cap ? 2 : 1;
-      ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 8);
-      ctx.fill(); ctx.stroke();
-      // 装载条（从下往上）
-      const bh = Math.min(1, fill) * (boxH - 12);
-      const col = load[b] >= cap ? 'rgba(255,90,60,.55)' : `rgba(53,208,127,${0.3 + 0.45 * fill})`;
-      ctx.fillStyle = col;
-      ctx.fillRect(x + 4, y + boxH - 4 - bh, boxW - 8, bh);
-      // 格口名
+      ctx.beginPath();
+      ctx.moveTo(x, binTop); ctx.lineTo(x, binBottom - 6); ctx.quadraticCurveTo(x, binBottom, x + 6, binBottom);
+      ctx.lineTo(x + boxW - 6, binBottom); ctx.quadraticCurveTo(x + boxW, binBottom, x + boxW, binBottom - 6);
+      ctx.lineTo(x + boxW, binTop); ctx.stroke();
+
+      // 格口里的包裹堆：按装载比例堆小包裹块（3 列小格）
+      const stackTop = binTop + 22, stackBot = binBottom - 6;
+      const stackH = stackBot - stackTop;
+      const nShow = Math.round(fill * 12);
+      for (let k = 0; k < nShow; k++) {
+        const row = Math.floor(k / 3), colp = k % 3;
+        const pw = (boxW - 16) / 3 - 2, ph = Math.min(8, stackH / 5);
+        const px = x + 8 + colp * (pw + 2), py = stackBot - 4 - (row + 1) * (ph + 2);
+        ctx.fillStyle = load[b] >= cap ? 'rgba(255,90,60,.7)' : 'rgba(53,208,127,.55)';
+        ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 2); ctx.fill();
+      }
+      // 装载条（贴着底边，让人读得出比例）
+      const bh = Math.min(1, fill) * stackH;
+      ctx.fillStyle = load[b] >= cap ? 'rgba(255,90,60,.28)' : 'rgba(53,208,127,.16)';
+      ctx.fillRect(x + 3, stackBot - bh, boxW - 6, bh);
+
+      // 格口名 + 计数
       ctx.fillStyle = COL.text; ctx.font = 'bold 12px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('格口 ' + (b + 1), x + boxW / 2, y - 16);
+      ctx.fillText('格口 ' + (b + 1), cx, binTop + 11);
       ctx.fillStyle = load[b] >= cap ? COL.acc : COL.text2;
       ctx.font = '10px ui-monospace,Menlo,monospace';
-      ctx.fillText(load[b] + ' / ' + cap, x + boxW / 2, y + 16);
+      ctx.fillText(load[b] + ' / ' + cap, cx, binTop + 26);
 
-      // 满格闪清空：整格闪一下
+    // 满格闪清空：整格闪一下
       if (o.flash && o.flash.b === b) {
         const t = o.flash.t != null ? o.flash.t : 1;
         ctx.fillStyle = `rgba(255,90,60,${0.35 * (1 - t)})`;
-        ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 8); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(x, binTop, boxW, binH, 8); ctx.fill();
       }
       // 包裹落入：一个亮色小方块从上方掉进格口
       if (o.drop && o.drop.b === b) {
         const t = o.drop.t != null ? o.drop.t : 1;
         const e = 1 - Math.pow(1 - t, 3);
         const dx = x + boxW / 2;
-        const dy = y - 20 + e * (boxH * 0.5);
+        const dy = binTop - 12 + e * (binH * 0.55);
         ctx.fillStyle = 'rgba(255,176,46,.95)';
         ctx.beginPath(); ctx.roundRect(dx - 7, dy - 7, 14, 14, 3); ctx.fill();
         ctx.strokeStyle = COL.warn; ctx.lineWidth = 1.4; ctx.stroke();
       }
     }
-
-    // 传送带：在顶部状态行（y≈20）右侧画一排排队的小包裹
-    if (o.queue != null) {
-      const qx0 = padX + 140, qy = 20;
-      ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText('传送带', qx0, qy + 3);
-      // 一排小方块（等待的包裹）
-      const bw = 9, gap = 4;
-      for (let q = 0; q < o.queue; q++) {
-        const qx = qx0 + 38 + q * (bw + gap);
-        ctx.fillStyle = q === 0 ? 'rgba(255,176,46,.9)' : 'rgba(255,176,46,.35)';
-        ctx.beginPath(); ctx.roundRect(qx, qy - 5, bw, 9, 2); ctx.fill();
-      }
-    }
-
-    // 顶部状态（高峰黄闪）
-    const peak = so.lastPeak;
-    if (o.peakFlash) {
-      ctx.fillStyle = `rgba(255,176,46,${0.10 * (1 - o.peakFlash)})`;
-      ctx.fillRect(0, 0, w, h);
-    }
-    ctx.fillStyle = peak ? COL.warn : COL.text2;
-    ctx.font = '11px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(peak ? '高峰期' : '平峰', padX, 20);
-    ctx.fillStyle = COL.text3;
-    ctx.fillText('已分拣 ' + so.n, padX + 70, 20);
-    ctx.textAlign = 'right';
-    ctx.fillText(peak ? '容量变小了' : '容量正常', w - padX, 20);
 
     // 老虎机类比：3 个格口 = 3 台老虎机，装满算中奖
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
