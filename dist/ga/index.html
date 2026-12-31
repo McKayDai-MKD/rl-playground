@@ -160,6 +160,49 @@ details.fix .fixbody code{font-family:var(--mono);font-size:12px;color:var(--tex
 .phasebar .ph:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:560px){.phasebar{grid-template-columns:1fr}}
 
+/* ===== 编码 / 解码 / 适应度 演示区块 ===== */
+.codemap{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}
+.cm-row{display:flex;gap:14px;align-items:flex-start}
+.cm-tag{flex:0 0 62px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--text-3);text-transform:uppercase;padding-top:3px}
+.cm-body{flex:1;min-width:0}
+.cm-title{font-size:13px;color:var(--text-2);margin-bottom:6px}
+.cm-title b{color:var(--text)}
+.cm-sub{font-family:var(--mono);font-size:11px;color:var(--text-3);margin-left:8px}
+.cm-hint{font-size:11px;color:var(--text-3);margin-top:4px}
+.cm-shifts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.cm-shift{border:1px solid var(--line);border-radius:7px;padding:5px 2px 4px;text-align:center;background:var(--bg-lift);opacity:.35}
+.cm-shift.on{opacity:1}
+.cm-shift.lit{border-color:var(--acc);background:rgba(255,90,60,.10)}
+.cm-shift b{display:block;font-family:var(--mono);font-size:9px;color:var(--text-3);font-weight:500}
+.cm-shift i{display:block;font-style:normal;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text)}
+.cm-shift i.p0{color:#ff8368} .cm-shift i.p1{color:#5aa2ff} .cm-shift i.p2{color:#35d07f} .cm-shift i.p3{color:#b78bff}
+.cm-bits{display:flex;flex-wrap:wrap;gap:4px;font-family:var(--mono)}
+.cm-bit{width:24px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg-lift);color:var(--text-3);opacity:.4}
+.cm-bit.on{opacity:1;color:var(--text-2)}
+.cm-bit.lit{background:rgba(255,90,60,.14);border-color:var(--acc);color:var(--acc-2)}
+.cm-bit.one{color:var(--text)}
+.cm-groups{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:5px;font-family:var(--mono);font-size:10px;color:var(--text-3);text-align:center}
+.cm-groups span{opacity:0;transition:opacity .2s ease}
+.cm-groups span.on{opacity:1}
+.cm-groups span.lit{color:var(--acc-2)}
+.cm-decode-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.cm-decode{font-family:var(--mono);font-size:12px;text-align:center;padding:5px 0;border:1px dashed var(--line);border-radius:7px;color:var(--text-2);opacity:.35}
+.cm-decode.on{opacity:1}
+.cm-decode.lit{border-color:var(--acc);color:var(--acc-2)}
+.cm-decode.ok{border-color:rgba(53,208,127,.5);color:var(--ok)}
+.cm-fi{display:inline-flex;align-items:baseline;gap:4px;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;background:var(--bg-lift);border:1px solid var(--line);color:var(--text-2);margin-right:6px;margin-bottom:6px;opacity:0;transition:opacity .3s ease}
+.cm-fi.on{opacity:1}
+.cm-fi b{color:var(--text);font-size:13px}
+.cm-fi.bad b{color:var(--acc)}
+.cm-fi.ok b{color:var(--ok)}
+.cm-arrow{display:flex;align-items:center;gap:8px;padding-left:76px;font-family:var(--mono);font-size:10.5px;color:var(--acc-2);letter-spacing:.02em}
+.cm-arrow::before{content:"";flex:0 0 1px;height:14px;background:var(--acc-line)}
+@media(max-width:640px){
+  .cm-tag{flex-basis:44px;font-size:9px}
+  .cm-shifts,.cm-groups,.cm-decode-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cm-shift i{font-size:11px}
+}
+
 /* explain block + stepper: the "read me first" panel every lab needs */
 .explain{border-left:2px solid var(--acc);padding:2px 0 2px 18px;margin:0 0 18px}
 .explain h3{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}
@@ -356,6 +399,74 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <section class="sec" id="gacode">
+    <div class="sec-h">
+      <span class="sec-n">先补一节 · 编码与解码</span>
+      <h2>问题域 → 基因：GA 之前，得先把题改写成一条 01 串</h2>
+    </div>
+    <p class="sec-sub">遗传算法只认一样东西：<b>一条 01 串</b>。所以动手之前必须先干一件事——<b>把「排班」这样的真实问题翻译成 0/1</b>（编码），算适应度的时候再翻译回来（解码）。这一步错了，后面跑再久也是白跑：GA 优化的是<b>它看到的那条串</b>，不是你以为的业务问题。</p>
+
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+      <p><b>① 编码（问题域 → 基因）</b>：一个班次排给谁？总共 4 个人，用 <b>2 位二进制</b>就够（00=0号、01=1号、10=2号、11=3号）。8 个班连起来就是 <b>8 × 2 = 16 位</b>的基因串。</p>
+      <p><b>② 解码（基因 → 问题域）</b>：反过来，拿到一条 16 位串，每 2 位切一刀、按「00→0号…11→3号」读回来，就得到一张 8 班排班表。中间不丢信息，这一步必须<b>一一对应</b>。</p>
+      <p><b>③ 适应度（在问题域里算）</b>：解码回到排班表，才谈得上「满意度」——每个人干的是不是他爱干的班（偏好表），有没有超班、有没有连上夜班。适应度函数永远写在<b>问题域</b>，不在 01 串上。</p>
+      </div>
+    </div>
+
+    <div class="codemap" id="gacodeMap">
+      <div class="cm-row cm-problem">
+        <div class="cm-tag">问题域</div>
+        <div class="cm-body">
+          <div class="cm-title">排班表 · 8 个班次 × 4 个店员</div>
+          <div class="cm-shifts" id="gaShifts"></div>
+          <div class="cm-hint">↑ 这是你真正关心的事：第 1 班让谁上、第 2 班让谁上……</div>
+        </div>
+      </div>
+      <div class="cm-arrow"><span>编码 ↓ 每个班次 1 个人 = 2 位二进制（00/01/10/11 → 0/1/2/3 号店员）</span></div>
+      <div class="cm-row cm-gene">
+        <div class="cm-tag">基因</div>
+        <div class="cm-body">
+          <div class="cm-title">16 位 01 串<span class="cm-sub" id="gaGeneNote"></span></div>
+          <div class="cm-bits" id="gaBits"></div>
+          <div class="cm-groups" id="gaGroups"></div>
+        </div>
+      </div>
+      <div class="cm-arrow"><span>解码 ↓ 每 2 位读回一个人</span></div>
+      <div class="cm-row cm-decode">
+        <div class="cm-tag">读回来</div>
+        <div class="cm-body">
+          <div class="cm-title">同一份排班（应该和上面一模一样）</div>
+          <div class="cm-decode-row" id="gaDecodeRow"></div>
+        </div>
+      </div>
+      <div class="cm-row cm-fit">
+        <div class="cm-tag">适应度</div>
+        <div class="cm-body">
+          <div class="cm-title">在问题域里打分 —— <span id="gaFitNote">这一个排法的适应度</span></div>
+          <div class="cm-fit-row" id="gaFitRow"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btns" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn" id="gaDecodePlay">▶ 看一遍「编码 → 解码 → 适应度」</button>
+      <button class="btn" id="gaDecodeNew">换一条 01 串</button>
+      <span class="kbd" id="gaDecodeHint">先点「看一遍」：每 2 位亮一次，看它怎么变成一个人</span>
+    </div>
+
+    <div class="explain" style="margin-top:18px">
+      <h3>同一个套路，换一道题怎么编码？</h3>
+      <div class="grid2">
+      <p><b>① 0/1 串（实验 07）</b>：题目叫「找出隐藏的 16 位答案」——答案本身就是 01 串，<b>编码 = 原样</b>，解码也是原样。适应度就是「对上几位」。</p>
+      <p><b>② 排班（实验 08）</b>：班次 → 人 → 2 位二进制，8 个班拼成 16 位；解码后算满意度 − 违规惩罚。</p>
+      <p><b>③ 配板（实验 09）</b>：位子 → 托盘 → 排列编码（第 i 位写第 i 个位子放几号托盘），<b>排列不是二进制</b>——这就是「编码方式要跟着问题选」。</p>
+      <p><b>④ 路线（实验 10）</b>：客户 → 访问顺序，同样是排列编码；交叉时不能简单切开拼接（会重复/丢客户），要用专门的交叉。</p>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="galab">
     <div class="sec-h">
       <span class="sec-n">实验 07 · 另一条路</span>
@@ -402,7 +513,7 @@ a.card:hover .cgo{opacity:1}
         </div>
       </div>
       <div class="grid2">
-      <p><b>① 它在"学"什么？</b>不懂。它不记表、不记路——只维持<b>一群候选答案</b>，让"好"的个体多得后代。</p>
+      <p><b>① 它在"学"什么？</b>不懂。它不记表、不记路——只维持<b>一群候选答案</b>，让"好"的个体多得后代。这道题里「编码」最简单：答案本来就是 16 位 01 串，<b>原样就是基因</b>（详见页面顶部「编码与解码」）。</p>
       <p><b>② 怎么推进？</b>四步循环：<b>选择</b>（好的优先留）→ <b>交叉</b>（两个孩子各拿一半基因）→ <b>变异</b>（偶尔翻一位）→ 得到下一代。</p>
       <p><b>③ 跟 RL 的区别？</b>RL 是「走一步、改一点、再走」；GA 是「一群一起试、好的互相配对」。<b>没有梯度、没有 Q 表，只有选择与遗传。</b></p>
       </div>
@@ -476,7 +587,7 @@ a.card:hover .cgo{opacity:1}
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
-      <p><b>① 基因是什么？</b>一条 8 位的染色体——第 i 位写着「第 i 个班给谁」（0~3 号员工）。一共 4⁸ = 65536 种排法。</p>
+      <p><b>① 基因是什么？</b>一条 16 位的染色体——每 2 位写一个班给谁（00→0号…11→3号），8 个班拼成 16 位，一共 4⁸ = 65536 种排法。<b>这就是「编码」</b>；适应度前要先「解码」回排班表再看满不满意（<a href="#gacode">看上面的编码/解码演示 ↑</a>）。</p>
       <p><b>② 适应度怎么算？</b>「满意度」——每个人干的那几个班，他有多喜欢（偏好表 ÷ 总分）。超班 / 连上夜班要<b>扣分</b>。</p>
       <p><b>③ 怎么推进？</b>跟实验 07 一模一样：<b>选满意度高的当父母 → 交叉（交换半天排班）→ 变异（某人换班）→ 下一代</b>。</p>
       </div>
@@ -556,6 +667,7 @@ a.card:hover .cgo{opacity:1}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/nav.js"></script>
+<script type="module" src="/assets/ga-code.js"></script>
 <script type="module" src="/assets/ga-lab.js"></script>
 <script type="module" src="/assets/sched-lab.js"></script>
 </body>

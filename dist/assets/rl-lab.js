@@ -1,5 +1,6 @@
 import { rng, makeGrid, makeQ, qLearnStep, makeMab, makePricing, makeCooling, makeFan, dumbFanController } from './sims.js';
 import { $, COL, FONT, FX } from './rl-core.js';
+import { easeOut, easeInOut, lerp, raf, wait, ripple, floatText } from './rl-step-fx.js';
 
 /* ================================================================ 01 grid ==
    Demo 1 is told in TWO ACTS, because a learner's first question is
@@ -853,25 +854,44 @@ const G = (() => {
 })();
 
 
-/* ================================================================ 02 bandit = */
-
+/* ================================================================ 02 bandit ==
+   Three slot machines, no next-step button — the reader asked for the same
+   beat-by-beat feel as experiment 01. So every pull is now a 4-beat micro
+   performance (and only the FIRST pull is slow; after that it accelerates):
+     ① 算分  三个臂的当前分（ε-greedy = 平均分，UCB = 平均分 + c√(ln t / n)）
+     ② 选臂  掷骰子（ε 探索 → 随机；否则取最高分）→ 选中臂「亮起」
+     ③ 拉动  臂的把手被拉下去 → 奖励从机器里飘出来
+     ④ 更新  该臂的「平均分」数字滚动到新值，计数 +1，排名可能换位
+   A 「一步一步看」 toggle puts a single-step button in front of the reader so
+   they can walk through it like experiment 01. A 步表 records the pulls.
+   ========================================================================= */
 const B = (() => {
   const board = $('banditBoard');
   const ctx = board.getContext('2d');
   const chart = $('bChart');
   const cctx = chart.getContext('2d');
+
   let mab = makeMab(3, 11);
   let algo = 'eps';
   let n = new Float64Array(mab.k);
   let sum = new Float64Array(mab.k);
   let total = 0, totalReward = 0;
-  let history = []; // per-step chosen arm
-  let counts = Array.from({ length: mab.k }, () => new Int32Array(0));
+  let history = [];                 // per-step chosen arm
+  let stepLog = [];                 // {no, arm, reward, meanBefore, meanAfter, explore, scores}
+  let busy = false;
+  let stepMode = false;             // 「一步一步看」：显示 bStep 按钮
+  let viewNo = null;                // 回看第几次拉
+  let lastPick = null;              // {arm, t: 0..1} 正在被拉的臂（画把手）
+  let fly = null;                   // {arm, reward, t}
+  let rippleT = -1;                 // 选中臂的圈
+  let rippleArm = -1;
+
+  const ARM_COLOR = ['#ff5a3c', '#5aa2ff', '#b78bff'];
+  const ARM_NAME = ['A', 'B', 'C'];
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = c.clientWidth || c.width;
-    const h = c.clientHeight || c.height;
+    const w = c.clientWidth || c.width, h = c.clientHeight || c.height;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
       c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     }
@@ -879,94 +899,7 @@ const B = (() => {
     return [w, h];
   }
 
-  function drawBoard() {
-    const [w, h] = sizeCanvas(board);
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
-    const k = mab.k;
-    const pad = 22;
-    const gap = 16;
-    const bw = (w - pad * 2 - gap * (k - 1)) / k;
-    const maxR = 1.2;
-    for (let a = 0; a < k; a++) {
-      const x = pad + a * (bw + gap);
-      const baseY = h - 40;
-      const top = 46;
-      const H = baseY - top;
-      // ground line
-      ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, baseY); ctx.lineTo(x + bw, baseY); ctx.stroke();
-      // true mean bar (goes up from baseline)
-      const ty = baseY - (mab.means[a] / maxR) * H;
-      ctx.fillStyle = 'rgba(100,109,125,.30)';
-      ctx.fillRect(x, ty, bw, baseY - ty);
-      // learned mean bar
-      const learned = n[a] ? sum[a] / n[a] : 0;
-      const ly = baseY - (Math.max(0, Math.min(maxR, learned)) / maxR) * H;
-      ctx.fillStyle = a === mab.best() ? 'rgba(53,208,127,.85)' : 'rgba(255,90,60,.85)';
-      ctx.fillRect(x + bw * 0.28, ly, bw * 0.44, baseY - ly);
-      // label
-      ctx.fillStyle = COL.text2; ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText('臂 ' + (a + 1), x + bw / 2, baseY + 18);
-      ctx.fillStyle = COL.text3; ctx.font = FONT;
-      ctx.fillText(n[a] + ' 次', x + bw / 2, baseY + 34);
-      // reward ticks
-      if (n[a]) {
-        ctx.fillStyle = COL.text; ctx.font = FONT;
-        ctx.fillText(learned.toFixed(2), x + bw / 2, ly - 8);
-      } else {
-        // 还没拉过：写「未试」，因为它也会被算进候选
-        ctx.fillStyle = COL.text3; ctx.font = FONT;
-        ctx.fillText('未试', x + bw / 2, baseY - 8);
-      }
-    }
-    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText('条形 = 当前平均收益 · 灰底 = 真实均值', pad, 14);
-    // 每次选臂之前，三个臂的分数都算一遍（候选分并排显示）
-    const sc = armScores();
-    const parts = sc.map((v, i) => `臂${i + 1} ${v.toFixed(2)}`).join('  ·  ');
-    ctx.fillStyle = COL.text2; ctx.textAlign = 'right';
-    ctx.fillText('每次先算三臂：' + parts, w - pad, 14);
-  }
-
-  function drawChart() {
-    chart.style.height = '200px';
-    const [w, h] = sizeCanvas(chart);
-    cctx.clearRect(0, 0, w, h);
-    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
-    if (!history.length) {
-      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center';
-      cctx.fillText('拉几次后，这里画出三臂的选择分布', w / 2, h / 2);
-      return;
-    }
-    const pad = 18;
-    const nH = history.length;
-    const x = (i) => pad + (i / Math.max(1, nH - 1)) * (w - pad * 2);
-    // stacked proportion chart
-    const totals = new Float64Array(nH);
-    for (let i = 0; i < nH; i++) totals[i] = i + 1;
-    // running counts per arm, one pass; stacked bottom-up
-    const run = new Float64Array(mab.k);
-    const bw = Math.max(1, (w - pad * 2) / nH);
-    for (let i = 0; i < nH; i++) {
-      run[history[i]]++;
-      const tot = i + 1;
-      let acc = 0;
-      for (let a = 0; a < mab.k; a++) {
-        const col = a === mab.best() ? 'rgba(53,208,127,.55)' : a === 0 ? 'rgba(255,90,60,.55)' : 'rgba(90,162,255,.55)';
-        const seg = (h - pad * 2) * (run[a] / tot);
-        cctx.fillStyle = col;
-        cctx.fillRect(x(i), h - pad - acc - seg, bw, seg);
-        acc += seg;
-      }
-    }
-    cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left';
-    cctx.fillText('三臂占比（绿=最优臂）', pad, 14);
-    cctx.textAlign = 'right';
-    cctx.fillText(String(nH), w - pad, 14);
-  }
-
-  // 每个候选臂的「当前分」：ε-greedy 用平均分，UCB 用平均分+不确定性加分
+  // 每个候选臂的「当前分」
   function armScores() {
     const c = +$('bC').value;
     const out = [];
@@ -978,72 +911,269 @@ const B = (() => {
     return out;
   }
 
-  function pick() {
+  function pickArm() {
     const eps = +$('bEps').value;
     const c = +$('bC').value;
-    // untried arms first
-    for (let a = 0; a < mab.k; a++) if (n[a] === 0) return a;
+    // 没拉过的臂先拉（β：先各试一次，不然方差无穷大）
+    for (let a = 0; a < mab.k; a++) if (n[a] === 0) return { arm: a, explore: true, forced: true };
     if (algo === 'eps') {
-      if (Math.random() < eps) return Math.floor(Math.random() * mab.k);
+      if (Math.random() < eps) return { arm: Math.floor(Math.random() * mab.k), explore: true, forced: false };
       let best = 0, bv = -Infinity;
       for (let a = 0; a < mab.k; a++) { const v = sum[a] / n[a]; if (v > bv) { bv = v; best = a; } }
-      return best;
+      return { arm: best, explore: false, forced: false };
     }
-    // UCB
     let best = 0, bv = -Infinity;
     for (let a = 0; a < mab.k; a++) {
       const v = sum[a] / n[a] + c * Math.sqrt(Math.log(total + 1) / n[a]);
       if (v > bv) { bv = v; best = a; }
     }
-    return best;
+    return { arm: best, explore: false, forced: false };
   }
 
-  function pull(nTimes) {
-    for (let t = 0; t < nTimes; t++) {
-      const a = pick();
-      const reward = mab.pull(a);
-      n[a]++; sum[a] += reward; total++; totalReward += reward;
-      history.push(a);
+  /* ---------- board ---------- */
+  function layout() {
+    const [w, h] = sizeCanvas(board);
+    const k = mab.k;
+    const pad = 22, gap = 16;
+    const bw = (w - pad * 2 - gap * (k - 1)) / k;
+    const baseY = h - 34;
+    return { w, h, k, pad, gap, bw, baseY };
+  }
+
+  function drawBoard() {
+    const { w, h, k, pad, gap, bw, baseY } = layout();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
+    const H = baseY - 54;
+    const maxR = 1.1;
+    const sc = armScores();
+
+    for (let a = 0; a < k; a++) {
+      const x = pad + a * (bw + gap);
+      // ground
+      ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, baseY); ctx.lineTo(x + bw, baseY); ctx.stroke();
+
+      // 真实均值（灰色幽灵条）
+      const ty = baseY - (mab.means[a] / maxR) * H;
+      ctx.fillStyle = 'rgba(100,109,125,.28)';
+      ctx.fillRect(x + bw * 0.10, ty, bw * 0.80, baseY - ty);
+
+      // 学到的均值（彩色条）
+      const learned = n[a] ? sum[a] / n[a] : 0;
+      const ly = baseY - (Math.max(0, Math.min(maxR, learned)) / maxR) * H;
+      const col = ARM_COLOR[a % 3];
+      ctx.fillStyle = col + 'd9';
+      const isPick = 1;
+      ctx.fillRect(x + bw * 0.28, ly, bw * 0.44, baseY - ly);
+
+      // 把手（当这一臂被拉时，把手往下压）
+      const pull = (lastPick && lastPick.arm === a) ? lastPick.t : 0;
+      const hx = x + bw / 2, hy = 18 + pull * 10;
+      ctx.strokeStyle = 'rgba(238,241,246,.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(hx, 8); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.fillStyle = pull > 0 ? COL.acc : 'rgba(238,241,246,.75)';
+      ctx.beginPath(); ctx.arc(hx, hy + 4, 5, 0, Math.PI * 2); ctx.fill();
+
+      // 臂名
+      ctx.fillStyle = COL.text2; ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('臂 ' + ARM_NAME[a], x + bw / 2, baseY + 16);
+      ctx.fillStyle = COL.text3; ctx.font = FONT;
+      ctx.fillText(n[a] + ' 次', x + bw / 2, baseY + 32);
+
+      // 均值数字
+      if (n[a]) {
+        ctx.fillStyle = COL.text; ctx.font = '600 12px ui-monospace,Menlo,monospace';
+        ctx.fillText(learned.toFixed(2), x + bw / 2, ly - 8);
+      } else {
+        ctx.fillStyle = COL.text3; ctx.font = FONT;
+        ctx.fillText('未试', x + bw / 2, baseY - 8);
+      }
     }
-    drawBoard(); drawChart(); refreshStats();
+
+    // 候选分（每臂上方的小分数 + 被选中的高亮圈）
+    const best = sc.indexOf(Math.max.apply(null, sc));
+    for (let a = 0; a < k; a++) {
+      const x = pad + a * (bw + gap);
+      const cx = x + bw / 2;
+      ctx.font = '600 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const isBest = a === best && (n[a] > 0 || algo === 'ucb');
+      ctx.fillStyle = isBest ? COL.acc2 : COL.text3;
+      ctx.fillText('分 ' + sc[a].toFixed(2), cx, 28);
+    }
+    // 选中臂的圈 + 涟漪
+    if (rippleArm >= 0) {
+      const x = pad + rippleArm * (bw + gap);
+      ripple(ctx, x + bw / 2, baseY - H * 0.45, 20, 62, COL.acc, rippleT, 0.9);
+    }
+    // 奖励飘字
+    if (fly) {
+      const x = pad + fly.arm * (bw + gap);
+      floatText(ctx, x + bw / 2, baseY - 40, (fly.reward >= 0 ? '+' : '') + fly.reward.toFixed(2), fly.reward >= 0 ? COL.ok : COL.acc, fly.t, { rise: 30, font: '700 15px ui-monospace,Menlo,monospace' });
+    }
+
+    ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('条形 = 当前平均分 · 灰底 = 真实均值（算法看不见）', pad, 12);
+  }
+
+  function drawChart() {
+    const [w, h] = sizeCanvas(chart);
+    cctx.clearRect(0, 0, w, h);
+    cctx.fillStyle = COL.surface; cctx.fillRect(0, 0, w, h);
+    if (!history.length) {
+      cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'center';
+      cctx.fillText('拉几次后，这里画出三臂的选择分布', w / 2, h / 2);
+      return;
+    }
+    const pad = 18;
+    const nH = history.length;
+    const bw = Math.max(1, (w - pad * 2) / nH);
+    const run = new Float64Array(mab.k);
+    for (let i = 0; i < nH; i++) {
+      run[history[i]]++;
+      const tot = i + 1;
+      let acc = 0;
+      for (let a = 0; a < mab.k; a++) {
+        const col = a === mab.best() ? 'rgba(53,208,127,.55)' : a === 0 ? 'rgba(255,90,60,.55)' : 'rgba(90,162,255,.55)';
+        const seg = (h - pad * 2) * (run[a] / tot);
+        cctx.fillStyle = col;
+        cctx.fillRect(pad + i * bw, h - pad - acc - seg, bw, seg);
+        acc += seg;
+      }
+    }
+    cctx.fillStyle = COL.text3; cctx.font = FONT; cctx.textAlign = 'left';
+    cctx.fillText('三臂占比（绿=最优臂）', pad, 14);
+    cctx.textAlign = 'right';
+    cctx.fillText(String(nH), w - pad, 14);
   }
 
   function refreshStats() {
     $('bN').textContent = String(total);
     $('bRew').textContent = totalReward.toFixed(1);
-    // 最优臂 is hidden until the run ends: revealing it during play would
-    // give the answer away and quietly change how people explore.
     $('bBest').textContent = total >= 100 ? ('臂 ' + (mab.best() + 1)) : '拉完揭晓';
   }
 
-  function reset() {
-    mab = makeMab(3, 11 + Math.floor(Math.random() * 1000));
-    n = new Float64Array(mab.k); sum = new Float64Array(mab.k);
-    total = 0; totalReward = 0; history = [];
-    drawBoard(); drawChart(); refreshStats();
+  function renderSteps() {
+    const box = $('bSteps');
+    if (!box) return;
+    if (!stepLog.length) { box.innerHTML = ''; return; }
+    box.innerHTML = stepLog.slice(-40).map((st) => {
+      const on = viewNo === st.no ? ' on' : '';
+      const col = st.reward >= 0 ? COL.ok : COL.acc;
+      return `<button type="button" class="st${on}" data-step="${st.no}" title="第 ${st.no} 次，臂${ARM_NAME[st.arm]} ${st.reward >= 0 ? '+' : ''}${st.reward.toFixed(2)}">` +
+        `<b>${st.no}</b> <span style="color:${col}">${ARM_NAME[st.arm]}</span></button>`;
+    }).join('');
+    box.querySelectorAll('button[data-step]').forEach((el) => {
+      el.addEventListener('click', (e) => { e.preventDefault(); reviewPull(+el.dataset.step); });
+    });
   }
 
-  $('bRun').addEventListener('click', () => pull(100));
+  /* ---------- one pull with 4 beats ---------- */
+  let playing = null;   // 正在播的 Promise（防重入）
+  async function doPull(slow) {
+    if (playing) { await playing; return; }
+    playing = doPullInner(slow);
+    try { await playing; } finally { playing = null; }
+  }
+  async function doPullInner(slow) {
+    if (viewNo != null) backToLive();
+    const sel = pickArm();
+    const arm = sel.arm;
+    const meanBefore = n[arm] ? sum[arm] / n[arm] : 0;
+    const sc0 = armScores();
+    const reward = mab.pull(arm);
+    const beatMs = slow ? 300 : 60;
+    // ② 选臂：涟漪
+    rippleArm = arm; rippleT = 0;
+    await raf(beatMs * 1.4, (t) => { rippleT = t; drawBoard(); });
+    // ③ 拉动：把手压下
+    lastPick = { arm, t: 0 };
+    await raf(beatMs, (t) => { lastPick = { arm, t: easeOut(t) }; drawBoard(); });
+    // 奖励飘出 + 更新
+    fly = { arm, reward, t: 0 };
+    n[arm]++; sum[arm] += reward; total++; totalReward += reward;
+    history.push(arm);
+    stepLog.push({ no: total, arm, reward, meanBefore, meanAfter: sum[arm] / n[arm], explore: sel.explore, forced: sel.forced, scores: sc0 });
+    await raf(beatMs * 1.2, (t) => { fly.t = t; lastPick = { arm, t: 1 - easeOut(t) }; drawBoard(); });
+    fly = null; lastPick = null; rippleArm = -1;
+    refreshStats(); drawChart(); renderSteps();
+    drawBoard();
+  }
+
+  async function runMany(nTimes) {
+    if (busy) return;
+    // 快跑：不逐帧，直接算完
+    for (let t = 0; t < nTimes; t++) {
+      if (viewNo != null) backToLive();
+      const sel = pickArm();
+      const arm = sel.arm;
+      const meanBefore = n[arm] ? sum[arm] / n[arm] : 0;
+      const sc0 = armScores();
+      const reward = mab.pull(arm);
+      n[arm]++; sum[arm] += reward; total++; totalReward += reward;
+      history.push(arm);
+      stepLog.push({ no: total, arm, reward, meanBefore, meanAfter: sum[arm] / n[arm], explore: sel.explore, forced: sel.forced, scores: sc0 });
+    }
+    drawBoard(); drawChart(); refreshStats(); renderSteps();
+  }
+
+  function reviewPull(no) {
+    const st = stepLog.find((x) => x.no === no);
+    if (!st) return;
+    viewNo = no;
+    // 回看：只把那一拍的「结果」重播一遍（选中圈 + 奖励飘字），不动当前表
+    rippleArm = st.arm; rippleT = 0;
+    fly = { arm: st.arm, reward: st.reward, t: 0 };
+    const tick = () => {
+      rippleT = Math.min(1, rippleT + 0.03);
+      if (fly) fly.t = Math.min(1, fly.t + 0.02);
+      drawBoard();
+      if (rippleT < 1 || (fly && fly.t < 1)) requestAnimationFrame(tick);
+      else { fly = null; rippleArm = -1; }
+    };
+    requestAnimationFrame(tick);
+    renderSteps();
+  }
+  function backToLive() { viewNo = null; }
+
+  function reset() {
+    if (busy) return;
+    mab = makeMab(3, 11 + Math.floor(Math.random() * 1000));
+    n = new Float64Array(mab.k); sum = new Float64Array(mab.k);
+    total = 0; totalReward = 0; history = []; stepLog = []; viewNo = null;
+    rippleArm = -1; rippleT = -1; fly = null; lastPick = null;
+    drawBoard(); drawChart(); refreshStats(); renderSteps();
+  }
+
+  $('bRun').addEventListener('click', () => runMany(100));
   $('bReset').addEventListener('click', reset);
   $('bEps').addEventListener('input', (e) => { $('bEpsO').textContent = (+e.target.value).toFixed(2); });
   $('bC').addEventListener('input', (e) => { $('bCO').textContent = (+e.target.value).toFixed(1); });
+  const oneBtn = $('bOne');
+  if (oneBtn) oneBtn.addEventListener('click', () => doPull(true));
   document.querySelectorAll('#bAlgo button').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#bAlgo button').forEach((b) => b.classList.remove('on'));
       btn.classList.add('on');
       algo = btn.dataset.algo;
+      drawBoard();
     });
   });
   window.addEventListener('resize', () => { drawBoard(); drawChart(); });
 
-  drawBoard(); drawChart(); refreshStats();
+  drawBoard(); drawChart(); refreshStats(); renderSteps();
   return {};
 })();
 
 
-
-/* ================================================================= 03 pricing == */
-
+/* ================================================================= 03 pricing ==
+   实验 03 以前只给「跑完的结果」——30 天的柱子一次性出现。读者说粗糙。
+   现在：
+     · 一次「演示一天」：把这一天它做的选择逐拍演出来（看状态 → 查 Q → 选动作 → 拿奖励 → 更新）
+     · 画布上能看到「当前库存 / 当天是第几天 / 这条 Q 值改前改后」
+     · 主面板仍在，但「跑 200 轮」后会自动慢慢播最后一轮（逐天描出来，像实验 01）
+     · 最后给一排「学到的价目表」：每个库存档它会定几元
+   ========================================================================= */
 const P = (() => {
   const board = $('priceBoard'); const ctx = board.getContext('2d');
   const chart = $('pChart'); const cctx = chart.getContext('2d');
@@ -1054,9 +1184,13 @@ const P = (() => {
   let lastPath = [];        // {price, profit, sold} per day
   let histRounds = [];      // total profit per round
   let dayPrice = null;
-  let rewardMode = 'full';  // 'full' = honest profit; 'short' = revenue only (a bug)
-  let realProfit = null;    // the true profit of the learned policy's round
+  let rewardMode = 'full';
+  let realProfit = null;
   let revealAt = 0;         // timestamp: when the current board started drawing
+  let dayAnim = null;       // {day, t, data} 正在逐天揭开的演示
+  let busy = false;
+  let playRaf = 0;
+  let lastQEdit = null;     // {state, action, old, next} 最近一次 Q 更新，画在画布上
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1077,12 +1211,10 @@ const P = (() => {
     while (!done && steps < 200) {
       const a = rnd() < e ? Math.floor(rnd() * env.nActions) : greedy(s);
       const st = env.step(s, a);
-      // the reward the AGENT learns from. 'short' deliberately drops the
-      // holding cost and the terminal write-off — the classic reward bug.
       const feed = short ? st.revenue : st.reward;
       const nextMax = Math.max.apply(null, qvals(st.s2));
       q[s * env.nActions + a] += env.cfg.alpha * (feed + env.cfg.discount * nextMax - q[s * env.nActions + a]);
-      path.push({ price: Math.floor(a / 2), profit: st.reward, sold: st.sold, reorder: st.reorder });
+      path.push({ price: Math.floor(a / 2), profit: st.reward, sold: st.sold, reorder: st.reorder === 1 || st.reorder === true });
       epRet += feed;
       s = st.s2; done = st.done; steps++;
     }
@@ -1090,8 +1222,6 @@ const P = (() => {
   }
 
   function greedyEpisode() {
-    // deterministic: run the learned policy over the noise-free replay for
-    // exactly one round (30 days), so what you see is the policy, not a lucky draw.
     let s = env.reset(); let done = false, steps = 0; const acts = [];
     while (!done && steps < 400) {
       const a = greedy(s); acts.push(a);
@@ -1121,35 +1251,64 @@ const P = (() => {
     const x = (i) => pad + i * ((w - pad * 2) / n);
     const baseY = h - 34;
     const H = baseY - 30;
-    // price bars (bottom-up)
-    for (let i = 0; i < n; i++) {
+
+    // 逐天演示时，只画到「今天」
+    const shown = dayAnim ? Math.min(n, dayAnim.day + 1) : n;
+    const partial = dayAnim ? dayAnim.t : 1;
+
+    // 柱 = 定价
+    for (let i = 0; i < shown; i++) {
       const p = path[i].price;
-      const bh = (p / maxP) * H;
+      const grow = (i === shown - 1 && dayAnim) ? easeOut(partial) : 1;
+      const bh = (p / maxP) * H * grow;
       ctx.fillStyle = 'rgba(255,90,60,.55)';
       ctx.fillRect(x(i) + 1, baseY - bh, bw, bh);
-      if (path[i].reorder) {
-        // reorder day: small green tick above the bar
+      if (path[i].reorder && grow > 0.6) {
         ctx.fillStyle = COL.ok;
         ctx.fillRect(x(i) + 1, baseY - bh - 6, bw, 2);
       }
     }
-    // profit line — drawn left→right on every redraw, so a fresh run
-    // literally "draws itself" and the eye can follow the story
+    // 利润线
     const py = (v) => baseY - ((v - minProfit) / (maxProfit - minProfit)) * H;
-    const reveal = Math.min(1, (performance.now() - revealAt) / 800);
+    const reveal = dayAnim ? 1 : Math.min(1, (performance.now() - revealAt) / 800);
     ctx.strokeStyle = COL.ok; ctx.lineWidth = 2; ctx.beginPath();
-    const upto = Math.max(1, Math.round(reveal * n));
+    const upto = dayAnim ? shown : Math.max(1, Math.round(reveal * n));
     for (let i = 0; i < upto; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i) + bw / 2, py(path[i].profit));
     ctx.stroke();
-    // labels
+
+    // 当前演示的一天：画一个游标 + 明天的读数
+    if (dayAnim) {
+      const i = shown - 1;
+      const cx = x(i) + bw / 2;
+      ctx.strokeStyle = 'rgba(238,241,246,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(cx, 26); ctx.lineTo(cx, baseY); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = COL.text; ctx.font = '600 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`第 ${i + 1} 天 · 定价 ${path[i].price} 元`, Math.min(w - 70, Math.max(70, cx)), 22);
+      // 今天的利润飘字
+      floatText(ctx, cx, py(path[i].profit) - 8, (path[i].profit >= 0 ? '+' : '') + path[i].profit.toFixed(0), path[i].profit >= 0 ? COL.ok : COL.acc, partial, { rise: 18, font: '700 13px ui-monospace,Menlo,monospace' });
+    }
+
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
     ctx.fillText('柱 = 定价 · 绿标 = 补货日 · 线 = 当日利润', pad, 14);
-    ctx.textAlign = 'center';
-    ctx.fillText('30 天', w - pad - 16, h - 10);
-    // 提醒：每一天它都在「价格 × 是否补货」的候选里挑一个（跟实验 01 的四方向同理）
-    ctx.textAlign = 'right'; ctx.fillStyle = COL.text3; ctx.font = FONT;
+    ctx.textAlign = 'right';
     ctx.fillText('每天从 ' + env.nActions + ' 个候选里挑：' + env.nPrices + ' 种价 × 补货/不补', w - pad, 14);
 
+    // 最近一次 Q 更新
+    if (lastQEdit) {
+      const t = (performance.now() - lastQEdit.at) / 900;
+      if (t < 1.4) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, t * 4) * Math.max(0, 1 - Math.max(0, t - 1) / 0.4);
+        const txt = `Q(状态${lastQEdit.state}, 动作${lastQEdit.action})  ${lastQEdit.old.toFixed(1)} → ${lastQEdit.next.toFixed(1)}`;
+        ctx.font = '10px ui-monospace,Menlo,monospace';
+        const tw = ctx.measureText(txt).width + 12;
+        ctx.fillStyle = 'rgba(10,11,14,.85)'; ctx.strokeStyle = COL.warn;
+        ctx.beginPath(); ctx.roundRect(pad, baseY - 28, tw, 18, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = COL.warn; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, pad + 6, baseY - 19);
+        ctx.restore();
+      }
+    }
   }
 
   function drawChart() {
@@ -1162,8 +1321,6 @@ const P = (() => {
       return;
     }
     const pad = 20; const n = histRounds.length;
-    // a few lucky early rounds would squash the rest flat → plot on a
-    // compressed scale (10th-percentile floor), and draw the mean as a line.
     const sorted = histRounds.slice().sort((a, b) => a - b);
     const p10 = sorted[Math.floor(n * 0.1)] || 0;
     const max = Math.max.apply(null, histRounds);
@@ -1175,7 +1332,6 @@ const P = (() => {
     cctx.strokeStyle = 'rgba(255,131,104,.55)'; cctx.lineWidth = 1; cctx.beginPath();
     for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(histRounds[i]));
     cctx.stroke();
-    // running mean
     cctx.strokeStyle = COL.acc2; cctx.lineWidth = 2; cctx.beginPath();
     let run = 0;
     for (let i = 0; i < n; i++) { run += histRounds[i]; cctx[i ? 'lineTo' : 'moveTo'](x(i), y(run / (i + 1))); }
@@ -1199,51 +1355,56 @@ const P = (() => {
         : mode + '已跑 ' + rounds + ' 轮 · 平均每轮得分 ' + (sum / rounds).toFixed(1);
     }
   }
+
+  // 逐天演示：把最后一轮 30 天一天天播出来
+  async function playPath(path, msPerDay) {
+    if (playRaf) cancelAnimationFrame(playRaf);
+    const D = msPerDay == null ? 55 : msPerDay;
+    for (let i = 0; i < path.length; i++) {
+      dayAnim = { day: i, t: 0 };
+      await raf(D, (t) => { dayAnim = { day: i, t: t }; drawBoard(path); });
+    }
+    dayAnim = null;
+    drawBoard(path);
+  }
+
+  async function run(n) {
+    const btn = $('pRun');
+    if (btn.disabled) return;
+    btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
+    await wait(30);
+    const eps = +$('pEps').value; const alpha = +$('pAlpha').value;
+    env.cfg.alpha = alpha;
+    for (let i = 0; i < n; i++) {
+      const { epRet } = learnEpisode(eps);
+      rounds++; sum += epRet; total += epRet;
+      histRounds.push(epRet);
+      if (histRounds.length > 200) histRounds.shift();
+    }
+    lastPath = greedyEpisode();
+    if (lastPath.length) dayPrice = lastPath[lastPath.length - 1].price;
+    realProfit = env.replay(lastPath.map((d) => d.price * 2 + (d.reorder ? 1 : 0))).ret;
+    revealAt = performance.now();
+    drawChart(); refresh();
+    // 逐天揭 Last 轮（这就是「它学完以后怎么过日子」）
+    drawBoard(lastPath);
+    playPath(lastPath, 42);
+    btn.disabled = false; btn.textContent = t;
+  }
+  function reset() {
+    q.fill(0); rounds = 0; sum = 0; total = 0; lastPath = []; histRounds = []; dayPrice = null; realProfit = null; dayAnim = null;
+    drawBoard(lastPath); drawChart(); refresh();
+  }
   function setReward(mode) {
     rewardMode = mode;
     document.querySelectorAll('#pReward button').forEach((b) => b.classList.toggle('on', b.dataset.r === mode));
     reset();
   }
-
-  function run(n) {
-    const btn = $('pRun');
-    if (btn.disabled) return;
-    btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
-    setTimeout(() => {
-      const eps = +$('pEps').value; const alpha = +$('pAlpha').value;
-      env.cfg.alpha = alpha;
-      for (let i = 0; i < n; i++) {
-        const { epRet } = learnEpisode(eps);
-        rounds++; sum += epRet; total += epRet;
-        histRounds.push(epRet);
-        if (histRounds.length > 200) histRounds.shift();
-      }
-      lastPath = greedyEpisode();
-      if (lastPath.length) dayPrice = lastPath[lastPath.length - 1].price;
-      realProfit = env.replay(lastPath.map((d) => d.price * 2 + (d.reorder ? 1 : 0))).ret;
-      revealAt = performance.now();
-      drawBoard(lastPath); drawChart(); refresh();
-      const loop = () => {
-        const t = (performance.now() - revealAt) / 800;
-        drawBoard(lastPath);
-        if (t < 1) requestAnimationFrame(loop);
-      };
-      requestAnimationFrame(loop);
-      btn.disabled = false; btn.textContent = t;
-    }, 30);
-  }
-  function reset() {
-    q.fill(0); rounds = 0; sum = 0; total = 0; lastPath = []; histRounds = []; dayPrice = null; realProfit = null;
-    drawBoard(lastPath); drawChart(); refresh();
-  }
   document.querySelectorAll('#pReward button').forEach((b) => {
     b.addEventListener('click', () => setReward(b.dataset.r));
   });
 
-  // first paint: show what a freshly-learned policy does — 200 rounds is a
-  // few ms on the main thread, and it means the reader sees the result before
-  // pressing anything. The numbers (sum, rounds) are NOT accumulated for this
-  // warm-up, so the "累计利润" stat starts from 0 and only reflects user runs.
+  // 首次进入：先算 200 轮把结果画出来
   (function warmUp() {
     const eps = +$('pEps').value; const alpha = +$('pAlpha').value;
     env.cfg.alpha = alpha;
@@ -1251,7 +1412,7 @@ const P = (() => {
     for (let i = 0; i < 200; i++) { const { epRet } = learnEpisode(eps); histRounds.push(epRet); if (histRounds.length > 200) histRounds.shift(); }
     lastPath = greedyEpisode();
     if (lastPath.length) dayPrice = lastPath[lastPath.length - 1].price;
-    rounds = savedRounds; sum = savedSum;   // keep the user-facing stats at 0
+    rounds = savedRounds; sum = savedSum;
     drawBoard(lastPath); drawChart(); refresh();
   })();
   $('pRun').addEventListener('click', () => run(200));
@@ -1264,8 +1425,12 @@ const P = (() => {
 })();
 
 
-/* ================================================================= 04 cooling == */
-
+/* ================================================================= 04 cooling ==
+   以前只给一条结果曲线。现在：
+     · 「走一步」：把一回合里的每一步慢慢演（看室温 → 查三动作 → 选 → 室温动 → 更新）
+     · 画布上实时显示：当前温度、当前动作、Q 值三个数、离目标多远
+     · 「跑 300 回合」后，用 30 步慢放它学完以后的一个回合
+   ========================================================================= */
 const C = (() => {
   const board = $('coolBoard'); const ctx = board.getContext('2d');
   const chart = $('cChart'); const cctx = chart.getContext('2d');
@@ -1275,6 +1440,11 @@ const C = (() => {
   let traj = [];            // {temp, action}
   let histSteps = [];       // steps per episode
   let lastTemp = null, lastDev = null;
+
+  // ---- 单步演示状态 ----
+  let live = null;          // 当前正在演的回合：{s, temp, step, done, ret, eq}
+  let busy = false;
+  let anim = null;          // {t, kind}
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1287,6 +1457,7 @@ const C = (() => {
   }
   const qvals = (s) => Array.from(q.subarray(s * env.nActions, s * env.nActions + env.nActions));
   const greedy = (s) => { let b = 0, best = -Infinity; const v = qvals(s); for (let k = 0; k < v.length; k++) if (v[k] > best) { best = v[k]; b = k; } return b; };
+  const ACT_NAME = ['制冷', '不动', '制热'];
 
   function learnEpisode(eps) {
     let s = env.reset(); let done = false, steps = 0;
@@ -1335,21 +1506,31 @@ const C = (() => {
     ctx.strokeStyle = COL.line2; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(pad, y(env.cfg.target)); ctx.lineTo(w - pad, y(env.cfg.target)); ctx.stroke();
     ctx.setLineDash([]);
-    // temperature curve
+    // temperature curve (clip to progress when animating)
+    const upto = live ? Math.min(n, live.drawN || n) : n;
     ctx.strokeStyle = COL.acc2; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].temp));
+    for (let i = 0; i < upto; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].temp));
     ctx.stroke();
-    // action dots: cool=blue, hold=gray, heat=red
-    for (let i = 0; i < n; i++) {
+    // action dots
+    for (let i = 0; i < upto; i++) {
       const a = path[i].action;
       ctx.fillStyle = a === 0 ? COL.blue : a === 2 ? COL.acc : COL.text3;
       ctx.beginPath(); ctx.arc(x(i), y(path[i].temp), 3, 0, Math.PI * 2); ctx.fill();
     }
+    // 实时单步：当前点
+    if (live) {
+      const i = Math.min(upto - 1, Math.max(0, upto - 1));
+      const cx = x(i), cy = y(path[i].temp);
+      ripple(ctx, cx, cy, 6, 18, COL.acc, anim ? anim.t : 0, 1);
+      ctx.fillStyle = COL.acc; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COL.text; ctx.font = '600 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`${path[i].temp.toFixed(1)}°`, cx, cy - 12);
+    }
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
-    ctx.fillText('—— 室温', pad, 14);
+    ctx.fillText('—— 室温（蓝点=制冷 灰=不动 红=制热）', pad, 14);
     ctx.fillText('目标 22°', w - pad - 54, y(env.cfg.target) - 6);
     ctx.textAlign = 'right'; ctx.fillStyle = COL.text3;
-    ctx.fillText('每步都算 3 个动作：制冷 / 不动 / 制热 → 挑最好的那个', w - pad, 14);
+    ctx.fillText('每步算 3 个动作：制冷 / 不动 / 制热 → 挑最好的那个', w - pad, 14);
   }
 
   function drawChart() {
@@ -1377,31 +1558,79 @@ const C = (() => {
     $('cTemp').textContent = lastTemp == null ? '—' : lastTemp.toFixed(1) + '°';
     $('cDev').textContent = lastDev == null ? '—' : Math.abs(lastDev).toFixed(1) + '°';
     $('cStep').textContent = String(traj.length);
-    const live = $('cLive');
-    if (live) live.textContent = lastTemp == null ? '准备就绪 — 点「跑 300 回合」' : '它现在用 ' + traj.length + ' 步把室温从 28° 拉到 ' + lastTemp.toFixed(1) + '°';
+    const liveTxt = $('cLive');
+    if (liveTxt) liveTxt.textContent = lastTemp == null ? '准备就绪 — 点「跑 300 回合」' : '它现在用 ' + traj.length + ' 步把室温从 28° 拉到 ' + lastTemp.toFixed(1) + '°';
   }
 
-  function run(n) {
+  /* ---- 走一步：把一回合的第一步慢慢演出来 ---- */
+  async function stepOne() {
+    if (busy) return;
+    busy = true;
+    // 起一个回合
+    if (!live || live.done) {
+      let s = env.reset();
+      live = { s, temp: env.temp, step: 0, done: false, ret: 0, path: [{ temp: env.temp, action: 1 }] };
+    }
+    const s = live.s;
+    const v = qvals(s);
+    const a = greedy(s);
+    // 拍 1：把三个动作的 Q 值亮出来
+    anim = { t: 0, kind: 'look' };
+    await raf(360, (t) => { anim = { t, kind: 'look' }; drawBoard(live.path.length ? live.path : traj.slice(0, live.step)); });
+    // 拍 2：执行
+    const st = env.step(s, a);
+    live.path.push({ temp: st.temp, action: a });
+    live.s = st.s2; live.ret += st.reward; live.step++;
+    anim = { t: 0, kind: 'move' };
+    await raf(320, (t) => { anim = { t, kind: 'move' }; drawBoard(live.path); });
+    live.done = st.done;
+    const lastTempNow = st.temp;
+    $('cTemp').textContent = lastTempNow.toFixed(1) + '°';
+    $('cDev').textContent = Math.abs(lastTempNow - env.cfg.target).toFixed(1) + '°';
+    $('cStep').textContent = String(live.step);
+    const what = $('cWhat');
+    if (what) {
+      what.innerHTML = `<span class="big">第 ${live.step} 步</span>室温 ${lastTempNow.toFixed(1)}°，它看了三个动作的 Q 值（${v.map((x) => x.toFixed(1)).join(' / ')}），选了 <b>${ACT_NAME[a]}</b>，拿到 ${st.reward >= 0 ? '+' : ''}${st.reward.toFixed(2)}。` +
+        `<br><span class="mini">这一步的 Q 值还没更新完——回放只是「照表走」，训练才是「边试边改」。点「跑 300 回合」看它学。` +
+        (live.done ? '<br><b>这一回合结束。</b>' : '') + '</span>';
+    }
+    anim = null; busy = false;
+  }
+
+  async function playTraj() {
+    // 把学完的轨迹逐点画出来
+    if (!traj.length) return;
+    for (let i = 1; i <= traj.length; i++) {
+      live = { drawN: i };
+      await raf(26, () => drawBoard(traj));
+    }
+    live = null;
+  }
+
+  async function run(n) {
     const btn = $('cRun');
     if (btn.disabled) return;
     btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
-    setTimeout(() => {
-      const eps = +$('cEps').value;
-      for (let i = 0; i < n; i++) histSteps.push(learnEpisode(eps));
-      if (histSteps.length > 300) histSteps = histSteps.slice(-300);
-      traj = greedyEpisode();
-      if (traj.length) { lastTemp = traj[traj.length - 1].temp; lastDev = lastTemp - env.cfg.target; }
-      drawBoard(traj); drawChart(); refresh();
-      btn.disabled = false; btn.textContent = t;
-    }, 30);
+    await wait(30);
+    const eps = +$('cEps').value;
+    for (let i = 0; i < n; i++) histSteps.push(learnEpisode(eps));
+    if (histSteps.length > 300) histSteps = histSteps.slice(-300);
+    traj = greedyEpisode();
+    if (traj.length) { lastTemp = traj[traj.length - 1].temp; lastDev = lastTemp - env.cfg.target; }
+    drawChart(); refresh();
+    drawBoard(traj);
+    playTraj();
+    btn.disabled = false; btn.textContent = t;
   }
   function reset() {
-    q.fill(0); traj = []; histSteps = []; lastTemp = null; lastDev = null;
+    q.fill(0); traj = []; histSteps = []; lastTemp = null; lastDev = null; live = null; anim = null;
     drawBoard(traj); drawChart(); refresh();
+    const what = $('cWhat'); if (what) what.innerHTML = '';
   }
 
   $('cRun').addEventListener('click', () => run(300));
   $('cReset').addEventListener('click', reset);
+  const cOne = $('cOne'); if (cOne) cOne.addEventListener('click', stepOne);
   $('cEps').addEventListener('input', (e) => { $('cEpsO').textContent = (+e.target.value).toFixed(2); });
   window.addEventListener('resize', () => { drawBoard(traj); drawChart(); });
   warmUp();
@@ -1409,8 +1638,13 @@ const C = (() => {
 })();
 
 
-/* ================================================================= 04 fan (ESP32) == */
-
+/* ================================================================= 04 fan (ESP32) ==
+   以前：跑完 300 回合 → 画两条曲线，中间过程全跳过。
+   现在：
+     · 「走一步」：逐拍演一回合（读传感器 → 看四档的 Q → 选档 → 体感变化 → 电费扣分）
+     · 画布上能看到：当前传感器读数、体感温度、风扇档位、这一步的加分/扣分
+     · 跑完以后，逐点把学到的曲线画出来（含风扇档位柱）
+   ========================================================================= */
 const F = (() => {
   const board = $('fanBoard'); const ctx = board.getContext('2d');
   const chart = $('fChart'); const cctx = chart.getContext('2d');
@@ -1421,22 +1655,20 @@ const F = (() => {
   let histRet = [];        // episode returns during training
   let dumbRet = null;      // the naive threshold controller's return
   let lastRet = null;
-  let realism = 0;         // 0 = clean textbook sim, 1 = noisy / laggy / sunny
-  let cleanRet = null;     // what the same policy scores in the clean world
+  let realism = 0;
+  let cleanRet = null;
 
-  // changing the realism slider rebuilds the environment and retrains from
-  // scratch: a policy learned in a clean world is not a policy for a noisy one.
+  let live = null;         // 单步演示：{s, path:[], step, done, ret, last}
+  let busy = false;
+  let drawUpto = 0;        // 逐点描线：画到第几个点
+
   function setRealism(v) {
     realism = Math.max(0, Math.min(1, v));
     env = makeFan({ realism });
-    q.fill(0); histRet = []; traj = []; dumbRet = null; lastRet = null;
+    q.fill(0); histRet = []; traj = []; dumbRet = null; lastRet = null; live = null;
     for (let i = 0; i < 300; i++) histRet.push(learnEpisode(+$('fEps').value));
     traj = greedyEpisode();
-    // the dumb threshold controller on the SAME realistic world, so the two
-    // numbers on screen are comparable (apples to apples)
     dumbRet = dumbEpisode();
-    // the slider's promise is "see how the same policy changes", so also keep
-    // the clean-world baseline visible for comparison
     cleanRet = cleanEpisode(traj);
     drawBoard(traj); drawChart(); refresh();
   }
@@ -1471,7 +1703,7 @@ const F = (() => {
     while (!done && steps < 120) {
       const a = greedy(s);
       const st = env.step(s, a);
-      path.push({ temp: st.temp, feel: st.feel, action: a });
+      path.push({ temp: st.temp, feel: st.feel, action: a, reward: st.reward });
       ret += st.reward;
       s = st.s2; done = st.done; steps++;
     }
@@ -1480,8 +1712,6 @@ const F = (() => {
   }
 
   function cleanEpisode(policy) {
-    // replay the learned policy's actions against the clean environment —
-    // the gap to `lastRet` is exactly what sim2real costs you.
     const g = makeFan();
     let s = g.reset(), done = false, steps = 0, ret = 0;
     for (const stp of policy) {
@@ -1493,7 +1723,6 @@ const F = (() => {
   }
 
   function dumbEpisode() {
-    // replay the trained policy's environment but with the dumb threshold controller
     const g = makeFan();
     let s = g.reset(), done = false, steps = 0, ret = 0;
     while (!done && steps < 120) {
@@ -1516,7 +1745,9 @@ const F = (() => {
       ctx.fillText('跑一个回合，这里画出室温 / 体感 / 档位', w / 2, h / 2);
       return;
     }
-    const pad = 26; const n = path.length;
+    const pad = 26;
+    const n = path.length;
+    const shown = live ? Math.max(1, live.drawn || n) : (drawUpto || n);
     const tmin = 18, tmax = 34;
     const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
     const y = (t) => h - 30 - ((t - tmin) / (tmax - tmin)) * (h - 30 - 30);
@@ -1528,19 +1759,27 @@ const F = (() => {
     ctx.setLineDash([]);
     // room temp (dim line)
     ctx.strokeStyle = 'rgba(238,241,246,.28)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].temp));
+    for (let i = 0; i < shown; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].temp));
     ctx.stroke();
     // feels-like (accent line)
     ctx.strokeStyle = COL.acc2; ctx.lineWidth = 2.2; ctx.beginPath();
-    for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].feel));
+    for (let i = 0; i < shown; i++) ctx[i ? 'lineTo' : 'moveTo'](x(i), y(path[i].feel));
     ctx.stroke();
-    // fan level as small bar chart along the bottom
-    for (let i = 0; i < n; i++) {
+    // fan level bars
+    for (let i = 0; i < shown; i++) {
       const lvl = path[i].action;
       const bh = 6 + lvl * 6;
       const bx = x(i) - 5;
       ctx.fillStyle = lvl ? 'rgba(255,90,60,.85)' : 'rgba(100,109,125,.6)';
       ctx.fillRect(bx, h - 8 - bh, 10, bh);
+    }
+    // 当前点（单步演示时）
+    if (live && live.drawn) {
+      const i = Math.min(shown - 1, live.drawn - 1);
+      const cx = x(i), cy = y(path[i].feel);
+      ctx.fillStyle = COL.acc; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COL.text; ctx.font = '600 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`体感 ${path[i].feel.toFixed(1)}° · 档${LEVEL_NAME[path[i].action]}`, Math.min(w - 80, Math.max(80, cx)), 22);
     }
     ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'left';
     ctx.fillText('——体感  ——室温  绿带=舒适区', pad, 14);
@@ -1558,19 +1797,15 @@ const F = (() => {
       return;
     }
     const pad = 20; const n = histRet.length;
-    // the y-range must include the dumb-rule baseline, otherwise the dashed
-    // line would be drawn off-canvas (that was a bug: it "appeared nowhere").
     const all = dumbRet == null ? histRet : histRet.concat([dumbRet]);
     const max = Math.max(...all), min = Math.min(...all);
     const x = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
     const y = (v) => h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
     cctx.strokeStyle = COL.line; cctx.lineWidth = 1;
     cctx.beginPath(); cctx.moveTo(pad, y(0)); cctx.lineTo(w - pad, y(0)); cctx.stroke();
-    // every-episode return: light, noisy
     cctx.strokeStyle = 'rgba(255,90,60,.30)'; cctx.lineWidth = 1; cctx.beginPath();
     for (let i = 0; i < n; i++) cctx[i ? 'lineTo' : 'moveTo'](x(i), y(histRet[i]));
     cctx.stroke();
-    // running average: what the reader should actually look at
     const win = Math.max(1, Math.round(n / 20));
     cctx.strokeStyle = COL.acc2; cctx.lineWidth = 1.8; cctx.beginPath();
     for (let i = 0; i < n; i++) {
@@ -1596,29 +1831,72 @@ const F = (() => {
     $('fFeel').textContent = last ? last.feel.toFixed(1) + '°' : '—';
     $('fLevel').textContent = last ? LEVEL_NAME[last.action] : '—';
     $('fRet').textContent = lastRet == null ? '—' : lastRet.toFixed(1);
-    const live = $('fLive');
-    if (live) {
-      if (lastRet == null) live.textContent = '往下滚到这里时，它自己会先学一遍（也可以直接点「跑 300 回合」）';
-      else live.textContent = '学到这一步：' + traj.length + ' 步走完升温过程，得分 ' + lastRet.toFixed(1) + (dumbRet != null ? ' ｜ 笨规则 ' + dumbRet.toFixed(1) : '（可点「看笨规则」对比）') + (cleanRet != null ? ' ｜ 换干净世界 ' + cleanRet.toFixed(1) : '');
+    const liveEl = $('fLive');
+    if (liveEl) {
+      if (lastRet == null) liveEl.textContent = '往下滚到这里时，它自己会先学一遍（也可以直接点「走一步」或「跑 300 回合」）';
+      else liveEl.textContent = '学到这一步：' + traj.length + ' 步走完升温过程，得分 ' + lastRet.toFixed(1) + (dumbRet != null ? ' ｜ 笨规则 ' + dumbRet.toFixed(1) : '（可点「看笨规则」对比）') + (cleanRet != null ? ' ｜ 换干净世界 ' + cleanRet.toFixed(1) : '');
     }
   }
 
-  function run(n) {
+  /* ---- 走一步：逐拍演一回合 ---- */
+  async function stepOne() {
+    if (busy) return;
+    busy = true;
+    if (!live || live.done) {
+      const s0 = env.reset();
+      live = { s: s0, path: [], step: 0, done: false, drawn: 0, last: null };
+    }
+    const s = live.s;
+    const v = qvals(s);
+    const a = greedy(s);
+    const st = env.step(s, a);
+    live.path.push({ temp: st.temp, feel: st.feel, action: a, reward: st.reward });
+    live.s = st.s2; live.step++; live.done = st.done; live.last = st; live.drawn = live.path.length;
+
+    // 逐点展开：把这一帧的体感数字写进 stat
+    $('fTemp').textContent = st.temp.toFixed(1) + '°';
+    $('fFeel').textContent = st.feel.toFixed(1) + '°';
+    $('fLevel').textContent = LEVEL_NAME[a];
+    $('fRet').textContent = st.reward.toFixed(2);
+
+    await raf(260, () => drawBoard(live.path));
+    const what = $('fWhat');
+    if (what) {
+      what.innerHTML = `<b>第 ${live.step} 步</b>：读到室温 ${st.temp.toFixed(1)}°、体感 ${st.feel.toFixed(1)}° → 四档 Q = [${v.map((x) => x.toFixed(1)).join(', ')}] → 选 <b>${LEVEL_NAME[a]}档</b>（扣电费后这一步 ${st.reward >= 0 ? '+' : ''}${st.reward.toFixed(2)}）。` +
+        `<br><span class="mini">这一步的 Q 值直接决定下一步选什么——训练时它会边试边改，这里是「已经学完」的查表阶段。</span>` +
+        (live.done ? '<br><b>这一回合结束（温度升到设定点或走到头）。</b>' : '');
+    }
+    busy = false;
+  }
+
+  async function playTraj() {
+    if (!traj.length) return;
+    drawUpto = 0;
+    for (let i = 1; i <= traj.length; i++) {
+      drawUpto = i;
+      await raf(22, () => drawBoard(traj));
+    }
+    drawUpto = traj.length;
+    drawBoard(traj);
+  }
+
+  async function run(n) {
     const btn = $('fRun');
     if (btn.disabled) return;
     btn.disabled = true; const t = btn.textContent; btn.textContent = '跑着…';
-    setTimeout(() => {
-      const eps = +$('fEps').value;
-      for (let i = 0; i < n; i++) histRet.push(learnEpisode(eps));
-      traj = greedyEpisode();
-      dumbRet = null;               // comparison line only appears on "看笨规则"
-      drawBoard(traj); drawChart(); refresh();
-      btn.disabled = false; btn.textContent = t;
-    }, 30);
+    await wait(30);
+    const eps = +$('fEps').value;
+    for (let i = 0; i < n; i++) histRet.push(learnEpisode(eps));
+    traj = greedyEpisode();
+    dumbRet = null;
+    drawChart(); refresh();
+    await playTraj();
+    btn.disabled = false; btn.textContent = t;
   }
   function reset() {
-    q.fill(0); traj = []; histRet = []; dumbRet = null; lastRet = null; cleanRet = null;
+    q.fill(0); traj = []; histRet = []; dumbRet = null; lastRet = null; cleanRet = null; live = null; drawUpto = 0;
     drawBoard(traj); drawChart(); refresh();
+    const w = $('fWhat'); if (w) w.innerHTML = '';
   }
   function showDumb() {
     dumbRet = dumbEpisode();
@@ -1628,6 +1906,7 @@ const F = (() => {
   $('fRun').addEventListener('click', () => run(300));
   $('fReset').addEventListener('click', reset);
   $('fDumb').addEventListener('click', showDumb);
+  const fOne = $('fOne'); if (fOne) fOne.addEventListener('click', stepOne);
   $('fEps').addEventListener('input', (e) => { $('fEpsO').textContent = (+e.target.value).toFixed(2); });
   const realSlider = $('fReal');
   if (realSlider) realSlider.addEventListener('input', (e) => {
@@ -1637,8 +1916,6 @@ const F = (() => {
   window.addEventListener('resize', () => { drawBoard(traj); drawChart(); });
   drawBoard(traj); drawChart(); refresh();
 
-  // 预跑放到视野里再发生：这一段 300 回合一口气算完会卡住主线程，
-  // 放在滚动进入才跑，首屏就不会被它拖慢；prefers-reduced-motion 也照跑。
   let warmed = false;
   const warm = () => {
     if (warmed) return; warmed = true;
@@ -1661,6 +1938,8 @@ const F = (() => {
 
 const GR = (() => {
   const board = $('grpoBoard'); const ctx = board.getContext('2d');
+  let reveal = -1;            // 逐条揭晓进度（-1 = 全部显示）
+  let revealRaf = 0;
   let mode = 'mix';            // 'mix' | 'all1' | 'all0'
   let G = 8;
   let rewards = [];
@@ -1725,8 +2004,13 @@ const GR = (() => {
     ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(pad, baseY); ctx.lineTo(w - pad, baseY); ctx.stroke();
 
-    for (let i = 0; i < n; i++) {
+    const upto = reveal < 0 ? n : Math.min(n, reveal);
+    for (let i = 0; i < upto; i++) {
       const cx = pad + i * ((w - pad * 2) / n) + bw / 2;
+      // 刚揭晓的这一条：稍微弹一下
+      const popping = reveal >= 0 && i === upto - 1;
+      ctx.save();
+      if (popping) ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, (i + 1) / Math.max(1, upto));
       // reward dot above (0 or 1) — small square
       ctx.fillStyle = rewards[i] === 1 ? COL.ok : COL.trap;
       ctx.fillRect(cx - bw / 2, 22, bw, 5);
@@ -1738,6 +2022,7 @@ const GR = (() => {
       // adv value
       ctx.fillStyle = COL.text3; ctx.font = FONT; ctx.textAlign = 'center';
       ctx.fillText(adv[i].toFixed(2), cx, adv[i] >= 0 ? baseY - hgt - 6 : baseY - hgt + 14);
+      ctx.restore();
     }
     // ---- formula → board pulses ----
     if (pulse) {
@@ -1808,15 +2093,35 @@ const GR = (() => {
   function setMode(m) {
     mode = m;
     document.querySelectorAll('#grMode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-    build(); draw();
+    build();
+    playReveal();
+  }
+
+  // 逐条揭晓：每条回答的「原始得分方块」+「优势柱」依次弹出
+  function playReveal() {
+    if (revealRaf) cancelAnimationFrame(revealRaf);
+    const G = rewards.length;
+    reveal = 0;
+    const t0 = performance.now();
+    const dur = Math.min(1400, 120 + G * 70);
+    const tick = () => {
+      const e = Math.min(1, (performance.now() - t0) / dur);
+      reveal = Math.floor(e * G);
+      draw();
+      if (e < 1) revealRaf = requestAnimationFrame(tick);
+      else { reveal = -1; revealRaf = 0; draw(); }
+    };
+    revealRaf = requestAnimationFrame(tick);
   }
 
   document.querySelectorAll('#grMode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.m)));
+  const grReplay = $('grReplay');
+  if (grReplay) grReplay.addEventListener('click', playReveal);
   $('grG').addEventListener('input', (e) => {
     G = +e.target.value; $('grGO').textContent = String(G); build(); draw();
   });
   window.addEventListener('resize', draw);
-  build(); draw();
+  build(); draw(); playReveal();
   return {};
 })();
 

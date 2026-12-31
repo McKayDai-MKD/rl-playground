@@ -226,6 +226,13 @@ function fillBg(ctx, w, h) {
     $('nn16What').innerHTML = '<span class="big">初始</span>一条「分反了」的线：橙色点是 1 类、蓝色是 0 类，线现在把它们分错了——注意那些红环标出的分错点。点「训练一步」看线转。';
     refresh();
   }
+  // 端到端标签：让读者知道这一步在整条流水线的哪一环
+  const e2eTag = () => {
+    const tags = ['原始数据 → 输入', '前向', '误差', '反向', '更新'];
+    const el = $('nn16E2E');
+    if (el) el.textContent = '这条流水线：输入 → 前向 → 误差 → 反向 → 更新（本实验演示的是「前向 + 误差 + 反向 + 更新」，也就是训练的一步）';
+  };
+  e2eTag();
   $('nn16Train').addEventListener('click', () => step(1));
   $('nn16Run').addEventListener('click', () => step(20));
   $('nn16Reset').addEventListener('click', reset);

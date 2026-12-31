@@ -307,6 +307,28 @@ a.card:hover h4{color:var(--acc-2)}
 .card .cgo{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc);opacity:.85}
 a.card:hover .cgo{opacity:1}
 
+/* ===== 端到端总览 0 ===== */
+.e2e-wrap{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}
+.e2e-steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.e2e-step{border:1px solid var(--line);border-radius:8px;background:var(--bg-lift);color:var(--text-3);font:inherit;font-size:12px;padding:7px 4px;cursor:pointer;text-align:center;line-height:1.35}
+.e2e-step b{display:block;font-family:var(--mono);font-size:10px;color:var(--text-3);font-weight:400}
+.e2e-step span{display:block;font-size:11.5px;color:var(--text-2);margin-top:2px}
+.e2e-step.on{border-color:var(--acc);background:rgba(255,90,60,.10)}
+.e2e-step.on span{color:var(--acc-2)}
+.e2e-step.done{border-color:rgba(53,208,127,.4)}
+.e2e-step.done span{color:var(--ok)}
+.e2e-stage{display:flex;gap:20px;align-items:flex-start}
+.e2e-left{flex:1 1 56%;min-width:0}
+.e2e-left canvas{width:100%;height:auto;max-width:560px}
+.e2e-right{flex:1 1 44%;min-width:0;display:flex;flex-direction:column;gap:10px}
+.e2e-nav{display:flex;gap:8px;flex-wrap:wrap}
+.e2e-nav .btn{padding:7px 12px;font-size:12px}
+@media(max-width:760px){.e2e-steps{grid-template-columns:repeat(4,minmax(0,1fr))}.e2e-stage{flex-direction:column}}
+
+/* 端到端摘要条 */
+.e2e-io{font-size:12.5px;color:var(--text-3);border-left:2px solid var(--line-2);padding:2px 0 2px 12px;margin:2px 0 14px;line-height:1.6}
+.e2e-io b{color:var(--text-2);font-weight:600}
+
 /* footer */
 .foot{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .foot a{color:var(--text-2)}
@@ -347,12 +369,57 @@ a.card:hover .cgo{opacity:1}
 
   <section class="hero">
     <span class="kicker">实验台 · 神经网络</span>
-    <h1>一条线，<br>画不出<em>整个世界</em>。</h1>
-    <p>一个神经元只会画直线；多条拼起来、加上激活函数，它就能画曲线。反向传播告诉每个权重「该往哪挪」。</p>
-    <p class="tri">五个基础实验（<b>一个神经元 → XOR → 反向传播 → 卷积核 → 过拟合</b>）+ 六个普通应用（<b>垃圾邮件过滤 → 手写数字识别 → 销量预测 → 图片压缩 → 电影推荐 → 小车自动驾驶</b>）。全部在浏览器里实时训练，不上传、不联网。</p>
+    <h1>把原始数据，<br>一步步变成<em>一个判断</em>。</h1>
+    <p>神经网络不是魔法：<b>原始输入 → 编码成数字 → 前向传播 → 算误差 → 反向传播改权重 → 冻结 → 拿去做预测</b>。每个实验都能看见这条流水线，而不只是结果。</p>
+    <p class="tri">五个基础实验（<b>一个神经元 → XOR → 反向传播 → 卷积核 → 过拟合</b>）+ 六个普通应用（<b>垃圾邮件过滤 → 手写数字识别 → 销量预测 → 图片压缩 → 电影推荐 → 小车自动驾驶</b>）。先看完下面那张「端到端总览 0」，再进任何一个实验。</p>
     <div class="hero-cta">
       <a class="btn primary" href="#nn16" style="text-decoration:none">从神经元开始 <span class="arr">↓</span></a>
       <span class="chips"><a href="#apps"><i>→</i>直接看应用</a><a href="/wiki/"><i>→</i>知识库</a></span>
+    </div>
+  </section>
+
+  <!-- ============================================================ E2E -->
+  <section class="sec" id="e2e">
+    <div class="sec-h">
+      <span class="sec-n">端到端总览 0</span>
+      <h2>一张图，从「原始数据」走到「一个判断」</h2>
+    </div>
+    <p class="sec-sub">神经网络不是「直接吃图片、吐出答案」。中间有一条固定的流水线：<b>原始数据 → 编码成数字 → 前向传播 → 算误差 → 反向传播 → 更新权重 → 冻结 → 预测</b>。下面拿「4×4 的手写数字（0 或 1）」做例子，把这条流水线<b>一拍一拍</b>走完——后面 16–26 的实验，都是在放大其中某一拍。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 「原始数据」不是数字</b>：一张图、一段文字、一次点击，网络都读不了——<b>第一步永远是把它变成一组数字</b>（这里：16 个像素，0=暗、1=亮）。</p>
+        <p><b>② 训练 = 前向 + 反向 + 更新</b>：先猜一次（前向）→ 和标准答案比（算误差）→ 从误差倒着算出「每个权重该挪多少」（反向传播）→ 真的挪（更新）。一次只挪一点点。</p>
+        <p><b>③ 「冻结」是什么</b>：训练时权重在改，训练完就<b>冻结</b>——权重不再变，只做前向，变成一条“查表”式的函数。你手机里的模型在上线后都是冻结的。</p>
+      </div>
+    </div>
+
+    <div class="e2e-wrap">
+      <div class="e2e-steps" id="e2eSteps" role="tablist" aria-label="端到端步骤">
+        <button type="button" class="e2e-step on" data-k="0"><b>1</b><span>原始数据</span></button>
+        <button type="button" class="e2e-step" data-k="1"><b>2</b><span>编码成数字</span></button>
+        <button type="button" class="e2e-step" data-k="2"><b>3</b><span>前向传播</span></button>
+        <button type="button" class="e2e-step" data-k="3"><b>4</b><span>算误差</span></button>
+        <button type="button" class="e2e-step" data-k="4"><b>5</b><span>反向传播</span></button>
+        <button type="button" class="e2e-step" data-k="5"><b>6</b><span>更新权重</span></button>
+        <button type="button" class="e2e-step" data-k="6"><b>7</b><span>冻结</span></button>
+        <button type="button" class="e2e-step" data-k="7"><b>8</b><span>预测</span></button>
+      </div>
+
+      <div class="e2e-stage">
+        <div class="e2e-left">
+          <canvas id="e2eBoard" class="board" width="520" height="300" role="img" aria-label="端到端流程：原始图像 → 像素数字 → 前向 → 误差 → 反向传播 → 更新 → 冻结 → 预测"></canvas>
+        </div>
+        <div class="e2e-right">
+          <div class="what" id="e2eWhat" aria-live="polite"></div>
+          <div class="e2e-nav">
+            <button class="btn primary" id="e2eNext">下一步 →</button>
+            <button class="btn" id="e2eAuto">自动走一遍</button>
+            <button class="btn" id="e2eReset">重来</button>
+          </div>
+          <div class="cap" id="e2eHint" style="font-size:12px;color:var(--text-3)">① 先看原始数据长什么样——它还不是数字。</div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -360,13 +427,13 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="nn16">
     <div class="sec-h">
       <span class="sec-n">实验 16 · 神经网络</span>
-      <h2>一个神经元：它就是一条线</h2>
+      <h2>一个神经元：把两类点分开的「分界线」</h2>
     </div>
-    <p class="sec-sub">给一堆点（橙=1 类、蓝=0 类），让一条直线把它们分开。<b>w1、w2 是线的倾斜，b 是它离原点多远</b>——这三个数就是「学」的内容。点一次「训练一步」，梯度下降把线往「分错更少」的方向挪一点点。</p>
+    <p class="sec-sub">给一堆点（橙=1 类、蓝=0 类），要让它们分开——<b>分界线就是这一课的主角</b>：它不一定是一根线，但这里只有一层，所以只能是一根直线。<b>w1、w2 是它的倾斜，b 是它离原点多远</b>——这三个数就是「学」的内容。点一次「训练一步」，梯度下降把分界线往「分错更少」的方向挪一点点。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
-      <p><b>① 它在算啥？</b>z = w1·x1 + w2·x2 + b，再过 sigmoid 变成 0~1 的概率；概率 &gt; 0.5 判 1 类。</p>
+      <p><b>① 它在算啥？</b>z = w1·x1 + w2·x2 + b 是一个分数（离原点多远、往哪边偏），再过 sigmoid 变成 0~1 的概率；概率 &gt; 0.5 判 1 类。你把「z=0」这条线叫<b>决策边界</b>——<b>它是一条线只是因为只有一层</b>：层数多了，边界能弯（17 号实验）。</p>
       <p><b>② 怎么学？</b>损失 = 分错的多少；梯度下降每次把 w1、w2、b 往「让损失变小」的方向挪一点点。</p>
       <p><b>③ 训练跟 RL 有啥区别？</b>RL 靠「试错奖励」，这里每个点都有<b>标准答案</b>（标了类）——所以叫「监督」。</p>
       </div>
@@ -393,6 +460,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn" id="nn16Run">训练 20 步</button>
           <button class="btn" id="nn16Reset">重来</button>
         </div>
+        <div class="cap" id="nn16E2E" style="font-size:12px;color:var(--text-3)"></div>
       </div>
     </div>
   </section>
@@ -401,15 +469,15 @@ a.card:hover .cgo{opacity:1}
   <section class="sec" id="nn17">
     <div class="sec-h">
       <span class="sec-n">实验 17 · 神经网络</span>
-      <h2>XOR：一条直线分不开，加一层隐藏神经元就行</h2>
+      <h2>XOR：一层分不开，加一层就能分开了</h2>
     </div>
-    <p class="sec-sub">四个点：0 在左下和右上、1 在左上和右下——<b>任何一条直线都分不开它们</b>。先切到「没有隐藏层」看它卡在 75%，再切回「2 个隐藏神经元」看它画出弯曲的边界。</p>
+    <p class="sec-sub">四个点：0 在左下和右上、1 在左上和右下——<b>任何一条直线都分不开它们</b>（直线的能力就到这里）。先切到「没有隐藏层」看它卡在 75%，再切回「2 个隐藏神经元」：两个隐藏神经元各画一根分界线，输出层再把两根线「投票」合成一条弯曲的边界。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
       <p><b>① 为什么分不开？</b>XOR 是「异或」：两个输入相同 → 0，不同 → 1。这不是线性可分的。</p>
-      <p><b>② 隐藏层干了啥？</b>两个隐藏神经元各画一条线，输出层再把它们的「投票」组合起来——相当于画出折线。</p>
-      <p><b>③ 为什么不能一直堆？</b>能堆，但层数越多越难训——这就是「深度学习」要解决的事。</p>
+      <p><b>② 隐藏层干了啥？</b>两个隐藏神经元各扭出一根「分界线」，输出层再把它们的判断组合起来——于是决策边界可以弯。<b>线不是主角，"能弯的分界线"才是</b>：一层只能画直，多层才能拐弯。</p>
+      <p><b>③ 为什么不能一直堆？</b>能堆，但层数越多越难训（梯度会失效）——这就是「深度学习」要解决的事。</p>
       </div>
     </div>
     <div class="stepper" id="nn17Step">
@@ -424,7 +492,7 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">准确率</span><span class="v" id="nn17Acc">—</span></div>
         </div>
         <div class="seg" id="nn17Mode">
-          <button type="button" id="nn17NoHidden">没有隐藏层（只有一条直线）</button>
+          <button type="button" id="nn17NoHidden">没有隐藏层（只能画直的分界）</button>
           <button type="button" id="nn17Hidden" class="on">2 个隐藏神经元（tanh）</button>
         </div>
         <div class="stepctl">
@@ -571,6 +639,7 @@ a.card:hover .cgo{opacity:1}
       <h2>垃圾邮件过滤：给每封邮件打一个「垃圾概率」</h2>
     </div>
     <p class="sec-sub">特征只有 8 个词（免费 / 中奖 / 点击 / 会议 / 附件 / 发票 / 退订 / 您好）。每个词出现没出现，就是个 0/1；网络干的事就是：<b>把这些 0/1 加起来加权，过一个 sigmoid，输出 0~1 的「是垃圾」概率</b>。</p>
+    <p class="e2e-io"><b>输入</b>：一封邮件 → <b>编码</b>：8 个词有没有出现（0/1 向量）→ <b>网络</b>：8 → 4 → 1（sigmoid）→ <b>输出</b>：是垃圾邮件的概率</p>
     <div class="stepper" id="nn21Step">
       <div class="ga-left">
         <canvas id="nn21Board" class="board" width="420" height="420" role="img" aria-label="垃圾邮件过滤：8 个词特征、隐藏层 4 个神经元、输出垃圾邮件概率"></canvas>
@@ -601,6 +670,7 @@ a.card:hover .cgo{opacity:1}
       <h2>手写数字识别：像素输入，网络认它是 0 还是 1</h2>
     </div>
     <p class="sec-sub">一张 4×4 的小图 = 16 个数（0 是暗、1 是亮），输入网络（16 → 8 → 2），输出两个分数。图是程序画的，不是 MNIST 原图——但<b>从像素到分数的流程完全一样</b>。</p>
+    <p class="e2e-io"><b>输入</b>：一张 4×4 手写图 → <b>编码</b>：16 个像素灰度 → <b>网络</b>：16 → 8 → 2 → <b>输出</b>：两个分数（谁大认谁）</p>
     <div class="stepper" id="nn22Step">
       <div class="ga-left">
         <canvas id="nn22Board" class="board" width="420" height="420" role="img" aria-label="手写数字识别：4×4 像素输入与两个类别的输出分数"></canvas>
@@ -627,6 +697,7 @@ a.card:hover .cgo{opacity:1}
       <h2>销量预测：用过去 4 周，猜下一周卖多少</h2>
     </div>
     <p class="sec-sub">一家小店 40 周的销量：有上升趋势、有季节波动、还有噪声。给网络看「过去 4 周卖了多少」，让它返回「下一周卖多少」——这是<b>回归</b>，不是分类。</p>
+    <p class="e2e-io"><b>输入</b>：过去 4 周销量 → <b>编码</b>：4 个数（先归一化）→ <b>网络</b>：4 → 8 → 1 → <b>输出</b>：下一周销量（一个数）</p>
     <div class="stepper" id="nn23Step">
       <div class="ga-left">
         <canvas id="nn23Board" class="board" width="420" height="420" role="img" aria-label="销量预测：前 30 周训练、后 10 周测试，绿线是网络预测"></canvas>
@@ -654,6 +725,7 @@ a.card:hover .cgo{opacity:1}
       <h2>图片压缩：64 个数，压成 2 个数，再画回来</h2>
     </div>
     <p class="sec-sub">这张 8×8 的图有 64 个灰度值。一个「自编码器」把它压成中间<b>只有 2 个数</b>，再把这 2 个数解码回 64 个数——中间那 2 个数就是「压缩包」。它没有标准答案，只是学着「怎么用 2 个数把图画回来」。</p>
+    <p class="e2e-io"><b>输入</b>：一张 8×8 图 → <b>编码</b>：64 个灰度 → <b>网络</b>：64 → 2（瓶颈）→ 64 → <b>输出</b>：重建出来的图</p>
     <div class="stepper" id="nn24Step">
       <div class="ga-left">
         <canvas id="nn24Board" class="board" width="420" height="420" role="img" aria-label="自编码器：原图、中间 2 个压缩数、解码回来的图"></canvas>
@@ -680,6 +752,7 @@ a.card:hover .cgo{opacity:1}
       <h2>电影推荐：把人和电影都变成 2 个坐标</h2>
     </div>
     <p class="sec-sub">每个用户、每部电影各有 2 个数（叫 Embedding）。打分 = <b>两串数做点积</b>。训练时没有任何「类型标签」，只是喂「谁喜欢看什么」——训练完，爱科幻的自动挤到一起去了。</p>
+    <p class="e2e-io"><b>输入</b>：谁 + 哪部电影 → <b>编码</b>：每人 2 个数、每部片 2 个数（Embedding）→ <b>网络</b>：点积 → <b>输出</b>：会打几分</p>
     <div class="stepper" id="nn25Step">
       <div class="ga-left">
         <canvas id="nn25Board" class="board" width="420" height="420" role="img" aria-label="电影推荐：用户与电影的 Embedding 散点图与推荐连线"></canvas>
@@ -712,6 +785,7 @@ a.card:hover .cgo{opacity:1}
       <h2>小车自动驾驶：看人怎么开 320 次，然后自己开</h2>
     </div>
     <p class="sec-sub">弯道上有一辆车。它只「看到」两个数：<b>车头朝向差、车相对路中线的偏移</b>。人类司机在 320 个状态下各打了方向，网络学的是「这两个数 → 方向盘」——<b>这是模仿学习（监督学习），不是强化学习</b>：它没有奖励，也不试错。</p>
+    <p class="e2e-io"><b>输入</b>：车头朝向差 + 偏移 → <b>编码</b>：2 个数 → <b>网络</b>：2 → 6 → 1 → <b>输出</b>：方向盘打多少（−1~+1）</p>
     <div class="stepper" id="nn26Step">
       <div class="ga-left">
         <canvas id="nn26Board" class="board" width="420" height="420" role="img" aria-label="模仿学习：小车沿弯道行驶，网络根据状态打方向"></canvas>
@@ -762,6 +836,7 @@ a.card:hover .cgo{opacity:1}
 </script>
 <script type="module" src="/assets/nav.js"></script>
 <script type="module" src="/assets/rl-core.js"></script>
+<script type="module" src="/assets/nn-e2e.js"></script>
 <script type="module" src="/assets/nn-lab.js"></script>
 <script type="module" src="/assets/nn-apps.js"></script>
 </body>

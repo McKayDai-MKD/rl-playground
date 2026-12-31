@@ -556,8 +556,8 @@ a.card:hover .cgo{opacity:1}
         </div>
       </div>
       <div class="grid2">
-      <p><b>① 它在学什么？</b>每台机器值多少分——不是猜的，是拉过之后用平均分估计出来的（拉的次数越多，估计越准）。</p>
-      <p><b>② 怎么学？</b>哪台看起来好，就多拉几把；但也得留一点机会试别的，否则可能永远错过更好的那台。</p>
+      <p><b>① 它在学什么？</b>每台机器值多少分——不是猜的，是拉过之后用平均分估计出来的（拉的次数越多，估计越准）。<b>它没有「表」，只有每个臂的两个数：拉了几次、总分多少。</b></p>
+      <p><b>② 每一次拉动，它只做四件事：</b><b>算分</b>（把三个臂的当前分摆出来）→ <b>选臂</b>（掷骰子：ε 概率随机试，否则取最高分）→ <b>拉动</b>（拿到一个奖励）→ <b>更新</b>（这个臂的次数 +1、总分加上奖励，平均分重算）。</p>
       <p><b>③ 这就是「探索与利用」。</b>两种做法：<b>ε-greedy</b>（以固定概率随便试一臂，否则挑当前平均分最高的）；<b>UCB</b>（给"没怎么拉过的机器"额外加分，靠不确定性来选）。</p>
       </div>
       <details class="math" id="m2">
@@ -582,7 +582,7 @@ a.card:hover .cgo{opacity:1}
     <div class="lab stack">
       <div class="lab-stage">
         <canvas id="banditBoard" class="board wide" width="720" height="240" role="img" aria-label="三台老虎机的手臂，每台显示当前平均收益和拉动次数"></canvas>
-        <div class="cap">条形 = 该臂当前平均收益（越长越好）· 灰色 = 真实均值（算法看不见）</div>
+        <div class="cap"><span class="live"></span>条形 = 该臂当前平均分 · 灰底 = 真实均值（算法看不见）· 上方「分」= 这一次算出来的候选分 · 点「一步一步看」看一次拉动怎么走完四拍</div>
       </div>
       <div class="lab-side">
         <div class="statrow">
@@ -602,8 +602,10 @@ a.card:hover .cgo{opacity:1}
           <p class="lab-note">把「随机试的概率」拉到 0，它会死磕第一个赢过的臂——这就是"利用"过头。</p>
           <div class="btns">
             <button class="btn primary" id="bRun">拉 100 次</button>
+            <button class="btn" id="bOne">一步一步看（拉 1 次）</button>
             <button class="btn" id="bReset">换一副新机器</button>
           </div>
+          <div class="steplist" id="bSteps" aria-label="每次拉动的记录，点一下回看"></div>
         </div>
       </div>
     </div>
@@ -749,8 +751,10 @@ a.card:hover .cgo{opacity:1}
           <div class="row"><label for="fEps">探索<span class="sym"> ε</span></label><input id="fEps" type="range" min="0.02" max="1" step="0.01" value="0.05"><output id="fEpsO">0.05</output></div>
           <div class="row"><label for="fReal">仿真真实度</label><input id="fReal" type="range" min="0" max="1" step="0.1" value="0"><output id="fRealO">0.0</output></div>
           <p class="lab-note">把「仿真真实度」往右拖：<b>0</b> = 教科书里的完美世界；<b>1</b> = 传感器抖动 ±2°、风扇要 3 步才反应、偶尔有太阳晒进来。再跑一遍，看同一个策略变成什么样。</p>
+          <div class="what" id="fWhat" aria-live="polite" style="font-size:13px"></div>
           <div class="btns">
             <button class="btn primary" id="fRun">跑 300 回合</button>
+            <button class="btn" id="fOne">走一步（看它怎么想）</button>
             <button class="btn" id="fDumb">看「笨规则」怎么做</button>
             <button class="btn" id="fReset">清空重来</button>
           </div>
@@ -866,8 +870,10 @@ uint8_t pick_action(float temp, float feel) {
         <canvas id="cChart" class="chart" width="560" height="160" role="img" aria-label="每回合耗步数随训练的变化"></canvas>
         <div class="ctl">
           <div class="row"><label for="cEps">探索<span class="sym"> ε</span></label><input id="cEps" type="range" min="0.02" max="1" step="0.01" value="0.15"><output id="cEpsO">0.15</output></div>
+          <div class="what" id="cWhat" aria-live="polite" style="font-size:13px"></div>
           <div class="btns">
             <button class="btn primary" id="cRun">跑 300 回合</button>
+            <button class="btn" id="cOne">走一步（听它怎么想）</button>
             <button class="btn" id="cReset">清空重来</button>
           </div>
           <p class="lab-note">跑完看左边：曲线从乱抖变成一条平滑的下坡，然后贴着目标线停住。</p>
@@ -949,6 +955,7 @@ uint8_t pick_action(float temp, float feel) {
             <button data-m="all0">全都错</button>
           </div>
           <div class="row"><label for="grG">组大小 G</label><input id="grG" type="range" min="2" max="16" step="1" value="8"><output id="grGO">8</output></div>
+          <div class="btns"><button class="btn" id="grReplay">重播揭晓</button></div>
           <p class="lab-note">点「全都对」或「全都错」：<b>所有柱子瞬间归零</b>——这一组什么都没学到。这就是 RLVR 训练里最贵的那种浪费。</p>
         </div>
       </div>

@@ -337,6 +337,32 @@ a.card:hover .cgo{opacity:1}
 .route-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;color:var(--text)}
 .route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
 .route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
+/* ===== 建模：问题域 → 解题域 ===== */
+.mm{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.mm-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--line)}
+.mm-tab{appearance:none;border:0;border-right:1px solid var(--line);background:transparent;color:var(--text-2);padding:10px 8px;cursor:pointer;font:inherit;text-align:left}
+.mm-tab:last-child{border-right:0}
+.mm-tab b{display:block;font-family:var(--mono);font-size:12px;color:var(--text);letter-spacing:.02em}
+.mm-tab span{display:block;font-size:11px;color:var(--text-3);margin-top:1px}
+.mm-tab.on{background:rgba(255,90,60,.08);box-shadow:inset 0 -2px 0 var(--acc)}
+.mm-tab.on b{color:var(--acc-2)}
+.mm-body{padding:12px 14px 4px}
+.mm-l{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px}
+.mm-row{display:flex;gap:12px;align-items:baseline;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+.mm-row:last-child{border-bottom:0}
+.mm-k{flex:0 0 44px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);padding-top:2px}
+.mm-v{flex:1;min-width:0;font-size:13.5px;color:var(--text-2);line-height:1.65;opacity:1;transition:opacity .25s ease;text-transform:none;letter-spacing:0}
+.mm-v b{color:var(--text)}
+.mm-v .hide{opacity:.0}
+.mm-arrow{display:flex;align-items:center;gap:8px;padding:2px 14px 2px 70px;font-family:var(--mono);font-size:10.5px;color:var(--acc-2)}
+.mm-arrow::before{content:"";flex:0 0 1px;height:12px;background:var(--acc-line)}
+.mm-note{border-top:1px solid var(--line);padding:10px 14px;background:rgba(255,255,255,.015)}
+.mm-v.mono{font-family:var(--mono);font-size:13px;color:var(--text);text-transform:none}
+.mm-v .mm-lit{display:inline-block;opacity:0;transform:translateY(3px);transition:opacity .28s ease,transform .28s ease}
+.mm-v .mm-lit.on{opacity:1;transform:none}
+.mm-v .mm-lit b{color:var(--acc-2)}
+@media(max-width:640px){.mm-bar{grid-template-columns:repeat(2,1fr)}.mm-tab{border-bottom:1px solid var(--line)}}
+
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -353,6 +379,51 @@ a.card:hover .cgo{opacity:1}
     <div class="hero-cta">
       <a class="btn primary" href="#ort0" style="text-decoration:none">从线性规划开始 <span class="arr">↓</span></a>
       <span class="chips"><a href="/logistics/"><i>→</i>物流应用</a><a href="/ga/"><i>→</i>遗传算法</a></span>
+    </div>
+  </section>
+
+  <!-- ============================== 问题域 → 解题域（建模） ============================== -->
+  <section class="sec" id="modeling">
+    <div class="sec-h">
+      <span class="sec-n">先补一节 · 建模</span>
+      <h2>问题域 → 解题域：先把人话翻译成「变量 + 目标 + 约束」</h2>
+    </div>
+    <p class="sec-sub">OR-Tools 不会「读懂你的问题」——它只认三种东西：<b>变量（可以调的数）、目标（越大越好/越小越好）、约束（不许违反的规则）</b>。所以用求解器之前，<b>建模</b>是最关键的一步：现实里的一句话，要翻译成它认识的形式。下面一条一条来。</p>
+
+    <div class="explain">
+      <h3>三样东西，缺一不可</h3>
+      <div class="grid2">
+        <p><b>① 变量</b>：你<em>能决定</em>的东西——做几张桌子、订几份报纸、每个班排谁。用字母 x, y 表示。</p>
+        <p><b>② 目标</b>：你要<em>最优化</em>的那个数——利润最大、成本最小、里程最短。写成变量的一个式子。</p>
+        <p><b>③ 约束</b>：<em>不许违反</em>的规则——木料只有 18 份、每人最多 3 班、一道菜只能放一个位子。写成不等式或等式。</p>
+      </div>
+      <p style="margin-top:6px"><b>翻译的难点不是数学，是「把话听懂」</b>：「每人最多上 3 班」= 一个 ≤ 的约束；「不能连上两个夜班」= 两条约束（前夜的人 ≠ 后夜的人）；「要么拿要么不拿」= 变量只能取 0 或 1。漏掉一条约束，算出来的「最优解」在现实里就是不可行的。</p>
+    </div>
+
+    <div class="mm" id="mmWrap">
+      <div class="mm-bar">
+        <button type="button" class="mm-tab on" data-m="lp"><b>LP</b><span>线性规划 · 裁板</span></button>
+        <button type="button" class="mm-tab" data-m="sched"><b>CP-SAT</b><span>排班 · 整数的约束</span></button>
+        <button type="button" class="mm-tab" data-m="vrp"><b>Routing</b><span>车辆路径</span></button>
+        <button type="button" class="mm-tab" data-m="pick"><b>MIP</b><span>0-1 背包</span></button>
+      </div>
+      <div class="mm-body">
+        <div class="mm-l">问题域（人话）</div>
+        <div class="mm-row"><div class="mm-k">问</div><div class="mm-v" id="mmQ">—</div></div>
+        <div class="mm-row"><div class="mm-k">答</div><div class="mm-v" id="mmA">—</div></div>
+      </div>
+      <div class="mm-arrow"><span id="mmArrowTxt">翻译 ↓</span></div>
+      <div class="mm-body">
+        <div class="mm-l">解题域（求解器认得的）</div>
+        <div class="mm-row"><div class="mm-k">变量</div><div class="mm-v mono" id="mmVar">—</div></div>
+        <div class="mm-row"><div class="mm-k">目标</div><div class="mm-v mono" id="mmObj">—</div></div>
+        <div class="mm-row"><div class="mm-k">约束</div><div class="mm-v mono" id="mmCon">—</div></div>
+      </div>
+      <div class="mm-row mm-note"><div class="mm-k">对应的坑</div><div class="mm-v" id="mmPit">—</div></div>
+    </div>
+    <div class="btns" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn" id="mmPlay">▶ 播放「人话 → 公式」翻译</button>
+      <span class="kbd" id="mmHint">点上面四个标签看不同的建模；点「播放」看每一行怎么被翻译出来</span>
     </div>
   </section>
 
@@ -408,6 +479,7 @@ a.card:hover .cgo{opacity:1}
         <div class="cap" id="ort0Fml" style="font-family:var(--mono)"></div>
       </div>
     </div>
+      <div class="cap" style="font-size:12px;color:var(--text-3);border-top:1px dashed var(--line);padding-top:8px;margin-top:10px">建模：<a href="#modeling">看上面的「LP · 裁板」</a> —— x=桌子数量、y=椅子数量，目标 max 30x+20y，约束两条 ≤。</div>
   </section>
 
   <section class="sec" id="ort1">
@@ -462,6 +534,7 @@ a.card:hover .cgo{opacity:1}
         </div>
       </div>
     </div>
+      <div class="cap" style="font-size:12px;color:var(--text-3);border-top:1px dashed var(--line);padding-top:8px;margin-top:10px">建模：这是一道<b>随机优化</b>——需求有概率分布，目标不是「某一天的利润最大」而是「<b>期望</b>利润最大」。</div>
   </section>
 
   <section class="sec" id="ort2">
@@ -517,6 +590,7 @@ a.card:hover .cgo{opacity:1}
         <div class="cap" id="ortBbNote"></div>
       </div>
     </div>
+      <div class="cap" style="font-size:12px;color:var(--text-3);border-top:1px dashed var(--line);padding-top:8px;margin-top:10px">建模：把「位子 × 托盘」写成 0/1 变量 y(i,j)，约束是「每行每列恰好一个 1」。求解器靠<b>上界剪枝</b>证明最优。</div>
   </section>
 
   <section class="sec" id="ort3">
@@ -550,6 +624,7 @@ a.card:hover .cgo{opacity:1}
         </div>
       </div>
     </div>
+      <div class="cap" style="font-size:12px;color:var(--text-3);border-top:1px dashed var(--line);padding-top:8px;margin-top:10px">建模：<a href="#modeling">看上面的「Routing · 车辆路径」</a> —— x[i][j] 表示「从 i 直接开到 j 吗」；约束是每个客户进出各一次 + 不能提前回仓库。</div>
   </section>
 
   <section class="sec" id="ort4">
@@ -583,6 +658,7 @@ a.card:hover .cgo{opacity:1}
         </div>
       </div>
     </div>
+      <div class="cap" style="font-size:12px;color:var(--text-3);border-top:1px dashed var(--line);padding-top:8px;margin-top:10px">建模：<a href="#modeling">看上面的「MIP · 0-1 背包」</a> —— x[i] ∈ {0,1}；约束是「总重量 ≤ 10」。</div>
   </section>
 
   <section class="sec" id="ort5">
@@ -630,6 +706,7 @@ a.card:hover .cgo{opacity:1}
 </script>
 <script type="module" src="/assets/nav.js"></script>
 <script type="module" src="/assets/rl-core.js"></script>
+<script type="module" src="/assets/ort-model.js"></script>
 <script type="module" src="/assets/ort-lab.js"></script>
 </body>
 </html>
