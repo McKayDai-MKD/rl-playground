@@ -107,12 +107,21 @@ const VRP = (() => {
       $('vrpCost').textContent = Math.round(r.total) + ' 元';
       $('vrpOrder').textContent = (cur ? cur.label : (r === greedy ? '贪心 ' : '最优 ')) + r.order.filter(Boolean).map((o) => 'ABCDEF'[o - 1]).join('→');
       $('vrpCharge').textContent = r.charged ? '是（中途 1 次）' : '否';
+      if ($('vrpTime')) $('vrpTime').textContent = (r.timeMin != null ? r.timeMin + ' 分' : '—');
       const st = $('vrpState');
       if (st) { st.textContent = r.feasible ? '✓ 可行' : '✗ 电量不够'; st.style.color = r.feasible ? 'var(--ok)' : 'var(--acc)'; }
     } else {
       $('vrpCost').textContent = '—'; $('vrpOrder').textContent = '—'; $('vrpCharge').textContent = '—';
     }
     const cmp = $('vrpCompare');
+    const bt = vrp.bruteForceByTime ? vrp.bruteForceByTime() : null;
+    const bd = best;
+    if (bt && bd) {
+      const same = bd && bt && bd.order.join() === bt.order.join();
+      $('vrpTimeNote').innerHTML = same
+        ? `<span class="mini">本图「最短里程」与「最短时间」是<b>同一条路线</b>（${bt.km.toFixed(1)} km · ${bt.timeMin} 分钟）——冷链下两者常不同，因为制冷是时间函数。</span>`
+        : `<span class="mini">「最短里程」= ${bd.km.toFixed(1)} km（${bd.timeMin} 分钟）　「最短时间」= <b>${bt.km.toFixed(1)} km（${bt.timeMin} 分钟）</b>——两者不是同一条路线！</span>`;
+    }
     if (cmp) {
       if (best && greedy) {
         const diff = Math.round(greedy.total - best.total);

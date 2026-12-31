@@ -704,6 +704,7 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">总成本</span><span class="v" id="vrpCost">—</span></div>
           <div class="stat"><span class="k">路线顺序</span><span class="v" id="vrpOrder">—</span></div>
           <div class="stat"><span class="k">中途充电</span><span class="v" id="vrpCharge">—</span></div>
+          <div class="stat"><span class="k">在途时间</span><span class="v" id="vrpTime">—</span></div>
           <div class="stat"><span class="k">状态</span><span class="v" id="vrpState">—</span></div>
         </div>
         <div class="steplist" id="vrpSteps" aria-label="记录下来的路线，点一下回看"></div>
@@ -713,6 +714,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn" id="vrpReset">重来</button>
         </div>
         <p class="cap" id="vrpCompare"></p>
+        <p class="cap" id="vrpTimeNote" aria-live="polite"></p>
       </div>
     </div>
     <details class="math" id="mVRP">
@@ -747,7 +749,7 @@ a.card:hover .cgo{opacity:1}
       <div class="grid2">
         <p><b>① 硬约束是什么？</b>同一个桩、同一时段，只能停一辆车。冲突了不是「扣点分」，而是<b>这个排班不合法</b>——所以要靠穷举 / 约束求解保证，不能靠惩罚项碰运气。</p>
         <p><b>② 为什么不用 GA 当主工具？</b>GA 用「冲突罚 999」把硬约束软化了，它能给你一个「差不多好」的解，但可能不合法。<b>真答案用穷举</b>（4 车 × 2 桩 × 5 时段 = 6400 种排法里筛出 1320 种合法，取最便宜的）。</p>
-        <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。另外<b>电池健康度低的 3 号车（SOH 72%）只充 8 折功率</b>——健康度进调度，不是所有车都能满功率快充。</p>
+        <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。另外<b>电池健康度低的 3 号车（SOH 72%）只充 8 折功率</b>——健康度进调度。冷链版：<b>预冷窗口</b>（谷电先把冷量买足，白天少开冷机）是同一道题——充电与预冷共用桩和时段，像 CP-SAT 的区间变量一样互斥。</p>
       </div>
     </div>
 
@@ -797,14 +799,16 @@ a.card:hover .cgo{opacity:1}
       <span class="sec-n">实验 27 · 电动化车队 · 电耗与补能</span>
       <h2>电动货车：电花在哪了</h2>
     </div>
-    <p class="sec-sub">一辆电动货车要跑 5 段路：起点 → 客户 A → 客户 B → 客户 C → 充电站 → 终点。每一段可以<b>匀速</b>或<b>快跑</b>（快跑多耗 28% 的电），路过<b>充电站</b>还能<b>慢充</b>（+25% 电、12 分钟）或<b>快充</b>（+50% 电、18 分钟）。<b>迟到要罚分、抛锚重罚</b>——你要在「快一点」和「电够不够」之间找平衡。</p>
+    <p class="sec-sub">一辆电动货车要跑 5 段路：起点 → 客户 A → 客户 B → 客户 C → 充电站 → 终点。每一段可以<b>匀速</b>或<b>快跑</b>（快跑多耗 28% 的电），路过<b>充电站</b>还能<b>慢充</b>（+25% 电、12 分钟）或<b>快充</b>（+50% 电、18 分钟）。<b>迟到要罚分、抛锚重罚</b>。<br><b>冷链增补</b>：载什么货决定制冷怎么耗电——普货不制冷；生鲜 0–4℃、冷冻 −18℃、药品 2–8℃ 各有窗口，制冷按<b>时间</b>耗电（不是按里程），越界直接断链。</p>
 
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
-        <p><b>① 电耗怎么算？</b>已知公式：<code>kWh = 0.45 × 距离 × (1+载重) × (1+温控) × (快跑?)</code>。满载多耗 25%，开温控多耗 12%，快跑多耗 28%。</p>
+        <p><b>① 电耗怎么算？</b>现在分两截：<code>E = E<sub>drive</sub>(距离,载重) + P<sub>reefer</sub> × t<sub>elapsed</sub></code>。<b>驱动</b>看距离；<b>制冷</b>看时间（P_reefer 是持续功率，堵车/排队/开门都在耗电却不产生里程）。选冷链货类（生鲜/冷冻/药品）后，<b>里程最短 ≠ 成本最低</b>——这是冷链的第一个特殊性。</p>
         <p><b>② 为什么不用 Q 表当主工具？</b>因为电耗是<b>已知的确定公式</b>——真答案可以直接「算出来」（穷举 4⁵ = 1024 种走法取成本最小的）。Q 表在这里当<b>对照</b>：看它被离散化坑成什么样。</p>
-        <p><b>③ 离散化有什么代价？</b>实验 05 说过「状态一连续，表就崩」。这里 SOC（剩余电量）是连续量，Q 表只能把它切成 5 档；<b>时间不进状态</b>，Q 表就学不会「该快点」。</p>
+        <p><b>③ 冷链的五个特殊性？</b>①能量按时间（里程≠成本）；②多需求方争同一块电池（驱动/制冷/快充同一条时间轴，充电时冷机仍耗电）；③<b>断链是不可逆阶跃损失</b>（药品越界=整批拒收，不是平滑扣分）；④冷量可时移（谷电预冷）；⑤温度记录是审计约束（连续可追溯）。</p>
+      </div>
+      <p class="mini" style="color:var(--text-3);margin-top:6px">行业口径（厂商宣传，非统一标定）：电动冷藏车冷机是持续电负荷，占整车电耗约 12%–40%；柴油车靠 PTO 或独立柴油机驱动压缩机，怠速制冷效率低、约 1.5–2 L/h；电驱变频冷机可无级调节、驻车制冷不必发动车，所以 <b>多停靠的中短途城配冷链</b>是最适配电动的工况。页面里所有数字都是<b>教学参数，非真实标定</b>。</p>
       </div>
     </div>
 
@@ -822,6 +826,19 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">状态</span><span class="v" id="evState">—</span></div>
         </div>
         <div class="steplist" id="evSteps" aria-label="记录下来的方案，点一下回看"></div>
+        <div class="ctl">
+          <div class="row"><label>货类（冷链）</label>
+            <div class="seg" id="evCargo" role="group" aria-label="选择货类">
+              <button type="button" id="evCargoDry" class="on">普货</button>
+              <button type="button" id="evCargoFresh">生鲜 0–4℃</button>
+              <button type="button" id="evCargoFrozen">冷冻 −18℃</button>
+              <button type="button" id="evCargoPharma">药品 2–8℃</button>
+            </div>
+          </div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="evDoors">开门次数</label><input id="evDoors" type="range" min="0" max="6" step="1" value="0"><output id="evDoorsO">0</output></div>
+        </div>
         <div class="stepctl">
           <button class="btn" id="evLoad">满载</button>
           <button class="btn" id="evTemp">开温控</button>
@@ -837,15 +854,22 @@ a.card:hover .cgo{opacity:1}
       <summary class="mx"><b>数学版</b>：电耗公式 + 成本怎么算</summary>
       <div class="fx-panel" data-fx="ev">
         <div class="fx-row">
-          <span class="fx-tok">kWh</span><span class="fx-op">=</span>
-          <span class="fx-tok">0.45</span><span class="fx-op">×</span>
-          <span class="fx-tok">距离 km</span><span class="fx-op">×</span>
+          <span class="fx-tok">E<sub>drive</sub></span><span class="fx-op">=</span>
+          <span class="fx-tok">0.45 × 距离</span><span class="fx-op">×</span>
           <span class="fx-tok">(1 + 0.25·载重)</span><span class="fx-op">×</span>
-          <span class="fx-tok">(1 + 0.12·温控)</span>
+          <span class="fx-tok">(1 + 0.12·温控)</span><span class="fx-op">×</span>
+          <span class="fx-tok">(快跑? 1.28)</span>
         </div>
         <div class="fx-row">
-          <span class="fx-tok">快跑乘</span><span class="fx-op">×</span>
-          <span class="fx-tok">1.28</span>
+          <span class="fx-tok">E<sub>total</sub></span><span class="fx-op">=</span>
+          <span class="fx-tok">E<sub>drive</sub></span><span class="fx-op">+</span>
+          <span class="fx-tok">P<sub>reefer</sub>(ΔT, T<sub>amb</sub>, 开门) × t<sub>elapsed</sub></span>
+        </div>
+        <div class="fx-row">
+          <span class="fx-tok">P<sub>reefer</sub></span><span class="fx-op">=</span>
+          <span class="fx-tok">货类基准功率</span><span class="fx-op">×</span>
+          <span class="fx-tok">(1 + 0.12·(T<sub>amb</sub> − 窗口上限))</span><span class="fx-op">+</span>
+          <span class="fx-tok">开门 × 0.35 kWh</span>
         </div>
         <div class="fx-row">
           <span class="fx-tok">总成本</span><span class="fx-op">=</span>
@@ -961,6 +985,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn on" id="dstTabA">A 路线：客户搬家</button>
           <button class="btn" id="dstTabB">B 充电：桩被占</button>
           <button class="btn" id="dstTabC">C 路线：临时插单</button>
+          <button class="btn" id="dstTabD">D 时间累积 · 堵车/等待/开门/高温</button>
           <button class="btn primary" id="dstPlay">▶ 看动画</button>
           <button class="btn" id="dstReset">重来</button>
         </div>

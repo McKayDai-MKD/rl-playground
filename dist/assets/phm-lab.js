@@ -13,7 +13,7 @@ import { $, COL } from './rl-core.js';
   if (document.getElementById('phm-dispatch-style')) return;
   const st = document.createElement('style');
   st.id = 'phm-dispatch-style';
-  st.textContent = '.pd-row{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:12px}.pd-row:last-child{border-bottom:0}.pd-k{color:var(--text-2);flex:0 0 auto}.pd-n{color:var(--text);font-family:var(--mono);flex:0 0 auto}.pd-a{color:var(--text-3);font-size:11px;flex:1;min-width:0;text-align:right}';
+  st.textContent = '.pd-row{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:12px}.pd-row:last-child{border-bottom:0}.pd-k{color:var(--text-2);flex:0 0 auto}.pd-n{color:var(--text);font-family:var(--mono);flex:0 0 auto}.pd-a{color:var(--text-3);font-size:11px;flex:1;min-width:0;text-align:right}.pd-cold{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:12px;color:var(--text-2);line-height:1.6}';
   document.head.appendChild(st);
 })();
 
@@ -156,7 +156,8 @@ const PHM = (() => {
       { n: '预警（' + thr + '% ≥ SOH > 65%）', c: hist.warn, a: '改派短途 · 停快充 · 120 km 以内' },
       { n: '报废（≤ 65%）', c: hist.dead, a: '停用 · 进检修' },
     ];
-    box.innerHTML = rule.map((x) => `<div class="pd-row"><span class="pd-k">${x.n}</span><b class="pd-n">${x.c} 辆</b><span class="pd-a">${x.a}</span></div>`).join('');
+    box.innerHTML = rule.map((x) => `<div class="pd-row"><span class="pd-k">${x.n}</span><b class="pd-n">${x.c} 辆</b><span class="pd-a">${x.a}</span></div>`).join('')
+      + `<div class="pd-cold"><b>冷链观测（温度偏差分级）</b>：冷机健康 & 厢温偏差是同一套「阈值决策」——<br><span class="mini">偏差 0–1℃ = 观察（0.5 kWh）；1–2℃ = 闷热（2 kWh）；&gt;2℃ = 警戒（断链风险，药品直接拒收）。<br>故障标签稀疏 → 用「报童期望成本」的同一招：阈值定在成本谷底；老虎机噪声观测用来估「冷机是不是该修了」。</span></div>`;
   }
 
   /* ---------------- 交互 ---------------- */

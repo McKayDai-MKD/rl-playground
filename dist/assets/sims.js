@@ -1336,6 +1336,21 @@ export function gaTruckNext(pop, ga, rnd) {
    车必须在每一段「时效 + 电量可行」；违规重罚。
    教学参数，非真实标定。
 --------------------------------------------------------------------------- */
+/* ============================================================================
+   冷链增补（横切）：
+   冷链不是新路线，是「货类开关 + 两个状态变量（厢温/冷量）+ 一个时间积分项」。
+   电耗公式改为：
+     E_total = E_drive(距离, 载重) + P_reefer(ΔT, 环境温度, 开门次数) × t_elapsed
+   ——注意后半截是「功率 × 时间」：堵车、排队、月台等待、开门都在耗电，
+   却不产生里程。这是冷链下「里程最短 ≠ 成本最低」的根源（本实验的五个特殊性之一）。
+   ============================================================================ */
+export const COLD_CARGO = {
+  dry:   { key: 'dry',   label: '普货',   window: null,        p: 0,    note: '不需要制冷' },
+  fresh: { key: 'fresh', label: '生鲜',   window: [0, 4],     p: 1.6,  note: '0–4℃ 保鲜' },
+  frozen:{ key: 'frozen',label: '冷冻',   window: [-18, -15], p: 2.6,  note: '-18℃ 冷冻' },
+  pharma:{ key: 'pharma',label: '药品',   window: [2, 8],     p: 2.0,  note: '2–8℃ 刚性窗口' },
+};
+
 export const EV_TEACH = {
   nSoc: 5,                          // SOC 离散为 5 档：0/25/50/75/100 %
   segs: [
@@ -1349,7 +1364,7 @@ export const EV_TEACH = {
   baseKwhPerKm: 0.45,               // 教学参数：空载匀速每公里耗电 kWh
   fullKm: 100,                      // 满电续航（教学）——这一段路电是不够的，得充电
   loadFactor: 0.25,                 // 满载多耗 25%
-  tempFactor: 0.12,                 // 开着温控多耗 12%
+  tempFactor: 0.12,                 // 环境温度影响（原「开温控」的常数项，保留兼容）
   fastFactor: 1.28,                 // 快跑多耗 28%
   slowChg: 1, fastChg: 2,           // 一次充电涨 SOC 档数
   slowChgMin: 12, fastChgMin: 18,   // 充电耗时（分钟）
@@ -1357,6 +1372,14 @@ export const EV_TEACH = {
   latePenalty: 40,                  // 每超时 1 分钟罚 40 分
   tripPenalty: 200,                 // 抛锚（中途电量归零）罚 200 分
   kwhPrice: 1.2,                    // 教学电价 元/kWh
+  // ---- 冷链增补参数（教学参数，非真实标定）----
+  cargo: 'dry',                     // 货类：dry / fresh / frozen / pharma
+  ambTemp: 30,                      // 环境温度 ℃（教学）
+  reeferCoeff: 0.12,                // P_reefer = 冷链功率基准 × ΔT 系数（每 1℃ 温差）
+  reeferDoorKwh: 0.35,              // 每次开门热冲击的等效耗电（kWh）——按次数累加
+  doorOpen: 0,                      // 开门次数（沿程累计，由每段的装卸触发）
+  tempState: null,                  // {c: 厢温} 初始由货类窗口中点决定，可被「预冷」影响
+  preCool: false,                   // 是否预冷（谷电先买冷量）
 };
 
 export function makeEV(overrides) {
@@ -1366,7 +1389,7 @@ export function makeEV(overrides) {
   const nSeg = segs.length - 1;        // 5 段路
   const step = 100 / (nS - 1);         // 每档 = 25 %
 
-  // 一段路的耗电（用 % 表示）：base × 距离 × (1+载重) × (1+温控) × (快跑?)
+  // 每段路的行驶耗电（用 % 表示）：base × 距离 × (1+载重) × (1+温控) × (快跑?)
   function usePct(segIdx, fast, load, temp) {
     const f = (1 + (load ? cfg.loadFactor : 0)) * (1 + (temp ? cfg.tempFactor : 0)) * (fast ? cfg.fastFactor : 1);
     const kwh = cfg.baseKwhPerKm * segs[segIdx + 1].km * f;
@@ -1382,16 +1405,66 @@ export function makeEV(overrides) {
     return Math.ceil(km / (fast ? cfg.vFast : cfg.vSlow) * 60);
   }
 
+  /* ---------------- 冷链：制冷功率 × 时间（时间积分项） ---------------- */
+  // P_reefer（kW）= 货类基准功率 × (1 + ΔT 系数 × (环境温度 - 窗口上限))
+  //   ΔT = 环境温度 - 货类窗口的上限；普货没有窗口 → P=0
+  function cargoDef() { return COLD_CARGO[cfg.cargo] || COLD_CARGO.dry; }
+  function pReeferKw() {
+    const cd = cargoDef();
+    if (!cd.window) return 0;
+    const dT = Math.max(0, cfg.ambTemp - cd.window[1]);
+    return cd.p * (1 + cfg.reeferCoeff * dT);
+  }
+  // 一个「时间项」：在某段时间 tMin 分钟内，制冷额外耗多少 kWh
+  //   = P_reefer × (tMin/60) + 开门热冲击次数 × reeferDoorKwh
+  function reeferKwh(tMin, doors) {
+    return pReeferKw() * (tMin / 60) + (doors || 0) * cfg.reeferDoorKwh;
+  }
+  // 冷链总电耗（kWh）：E_drive + P_reefer × t_elapsed + 开门热冲击
+  function totalKwh(segIdx, fast, load, temp, tMin, doors) {
+    return kwhOf(segIdx, fast, load, temp) + reeferKwh(tMin, doors);
+  }
+
+  /* ---------------- 温度状态：厢温是否在窗口内 ---------------- */
+  // 简化：初始厢温 = 窗口中点（若预冷则贴近下限）；随关门 / 开门变化：
+  //   关门时靠制冷「压」在窗口内；开门时上升 dT_open；ΔT 越大开门热冲击越猛。
+  // 这段给「断链硬约束」用：药品必须全程在窗口内，越界直接判不可行（阶跃损失，非平滑惩罚）。
+  function startTemp() {
+    const cd = cargoDef();
+    if (!cd.window) return null;
+    const [lo, hi] = cd.window;
+    return cfg.preCool ? lo + 1 : (lo + hi) / 2;
+  }
+  // 一段路后的厢温（℃）与是否越界
+  // 简化模型：厢温在窗口内被冷机「拉」住；漂移与环境温度无关（教学），
+  // 只有「开门」或「长时间停驻（非行驶）」才会把厢温顶出窗口。
+  function tempAfter(segIdx, cur, doorsOpen) {
+    const cd = cargoDef();
+    if (!cd.window) return { t: null, ok: true };
+    let t = cur == null ? startTemp() : cur;
+    // 关门时冷机把它稳在窗口中点附近（小幅回归，不漂）
+    const mid = (cd.window[0] + cd.window[1]) / 2;
+    t = t + (mid - t) * 0.2;              // 向中点回归 20%（冷机在压）
+    // 开门热冲击：每次开门抬一点
+    if (doorsOpen > 0) t = t + 0.8 * doorsOpen;
+    const ok = t >= cd.window[0] && t <= cd.window[1];
+    return { t, ok };
+  }
+
   // 可行性 + 成本：给一条「每段动作」序列，算出总成本（迟到 + 电量 + 时间 + 电费）
-  // 返回 {cost, late, kwh, t, socPct, minSocPct, feasible, acts, socTrace}
-  function evaluate(acts, load, temp) {
+  //   冷链下：电耗包含 P_reefer × 时间（时间积分项），并与温度窗口硬约束直接挂钩。
+  function evaluate(acts, load, temp, cargoOpt, doorsOpt) {
+    const prevCargo = cfg.cargo, prevDoors = cfg.doorOpen;
+    if (cargoOpt) cfg.cargo = cargoOpt;
+    if (doorsOpt != null) cfg.doorOpen = doorsOpt;
     let socPct = 100, t = 0, late = 0, kwh = 0, minSoc = 100, feasi = true, chargeUsed = 0;
+    let tempState = startTemp(), tempOk = true, tempViol = [];
     const socTrace = [100];
     for (let seg = 0; seg < nSeg; seg++) {
       let a = acts[seg] || 'slow';
-      // 只有充电站能充电（进站前 / 停在充电站）
       const atStation = segs[seg].type === 'charge';
       if ((a === 'slowChg' || a === 'fastChg') && !atStation) { a = 'slow'; }
+      // 充电：时间与电量都涨，但这段时间制冷照样耗电（充电时间 ≠ 休息时间）
       if (a === 'slowChg' || a === 'fastChg') {
         const add = (a === 'slowChg' ? cfg.slowChg : cfg.fastChg) * step;
         socPct = Math.min(100, socPct + add);
@@ -1399,30 +1472,45 @@ export function makeEV(overrides) {
         chargeUsed++;
       }
       const fast = a === 'fast';
+      const driveMinNow = driveMin(seg, fast);
+      const tSeg = driveMinNow + ((a === 'slowChg' || a === 'fastChg') ? (a === 'slowChg' ? cfg.slowChgMin : cfg.fastChgMin) : 0);
+      // 冷链：这一段「时间」里制冷持续耗电（时间积分项）
+      const doorsNow = cfg.doorOpen || 0;
+      const reeferAdd = pReeferKw() * (tSeg / 60) + (doorsNow > 0 ? doorsNow * cfg.reeferDoorKwh : 0);
       socPct -= usePct(seg, fast, load, temp);
-      kwh += kwhOf(seg, fast, load, temp);
+      kwh += kwhOf(seg, fast, load, temp) + reeferAdd;
       if (socPct < 0) { feasi = false; }
       minSoc = Math.min(minSoc, socPct);
-      t += driveMin(seg, fast);
+      t += driveMinNow;
       if (t > segs[seg + 1].limit) late += (t - segs[seg + 1].limit);
+      // 温度硬约束：越界（药品直接不可行；生鲜/冷冻也越界）
+      const tt = tempAfter(seg, tempState, doorsNow);
+      if (!tt.ok) { tempOk = false; tempViol.push(seg); }
+      tempState = tt.t;
       socTrace.push(Math.max(0, socPct));
     }
     const lateCost = late * cfg.latePenalty;
     const tripCost = minSoc < 0 ? cfg.tripPenalty : 0;
     const cost = lateCost + tripCost + kwh * cfg.kwhPrice;
-    return { cost, late, lateCost, tripCost, kwh, t, socPct, minSoc, feasible: feasi && late === 0, acts, socTrace, chargeUsed };
+    // 冷链断链 = 不可逆阶跃损失（不参与平滑惩罚）：药品直接判不可行
+    const chainBreach = !tempOk;
+    const feasible = feasi && late === 0 && !(chainBreach && cargoDef().window);
+    const out = { cost, late, lateCost, tripCost, kwh, t, socPct, minSoc, feasible, acts, socTrace, chargeUsed,
+      tempState, tempOk, tempViol, chainBreach, doors: cfg.doorOpen || 0, cargo: cfg.cargo };
+    cfg.cargo = prevCargo; cfg.doorOpen = prevDoors;
+    return out;
   }
 
   // 真答案：枚举 4^nSeg 条动作序列 → 取成本最小的（规模小，直接穷举，不依赖任何库）
   const ALLA = ['slow', 'fast', 'slowChg', 'fastChg'];
-  function bruteForce(load, temp) {
+  function bruteForce(load, temp, cargoOpt, doorsOpt) {
     let best = null;
     const acts = new Array(nSeg);
     const total = Math.pow(ALLA.length, nSeg);
     for (let i = 0; i < total; i++) {
       let x = i;
       for (let k = 0; k < nSeg; k++) { acts[k] = ALLA[x % ALLA.length]; x = Math.floor(x / ALLA.length); }
-      const r = evaluate(acts.slice(), load, temp);
+      const r = evaluate(acts.slice(), load, temp, cargoOpt, doorsOpt);
       if (r.feasible && (!best || r.cost < best.cost)) best = r;
     }
     return best;
@@ -1504,7 +1592,7 @@ export function makeEV(overrides) {
     return plan;
   }
 
-  return { cfg, nSeg, nS, segs, ACTS, usePct, kwhOf, driveMin, evaluate, bruteForce, stIdx, runQ, totalQStates: nSt, step };
+  return { cfg, nSeg, nS, segs, ACTS, usePct, kwhOf, driveMin, evaluate, bruteForce, stIdx, runQ, totalQStates: nSt, step, COLD_CARGO, pReeferKw, reeferKwh };
 }
 
 /*---------------------------------------------------------------------------
@@ -1649,6 +1737,8 @@ export function makeChgSchedule(overrides) {
 --------------------------------------------------------------------------- */
 export const EV_VRP = {
   depot: { x: 0, y: 0 },
+  vKmh: 50,                    // 平均速度 km/h（冷链下「最短里程」≠「最短时间」→ 分开算）
+  chargeTimeMin: 18,           // 一次充电耗时（分钟）
   customers: [
     { id: 'A', x: 6,  y: 2 },
     { id: 'B', x: 10, y: 6 },
@@ -1694,7 +1784,9 @@ export function makeEvVrp(overrides) {
     if (back > remain && useStation) { total += Math.hypot(station.x - x, station.y - y) + Math.hypot(cfg.depot.x - station.x, cfg.depot.y - station.y); charged = 1; }
     else if (back > remain) { feasible = false; }
     total += back;
-    return { total: total * cfg.speedCostPerKm + charged * cfg.chargePenalty, feasible, charged, chargeAt };
+    return { total: total * cfg.speedCostPerKm + charged * cfg.chargePenalty, km: total,
+      timeMin: Math.round(total / cfg.vKmh * 60 + charged * cfg.chargeTimeMin),
+      feasible, charged, chargeAt };
   }
 
   // 穷举 6! = 720 条顺序 × 2 种是否用充电站
@@ -1718,6 +1810,24 @@ export function makeEvVrp(overrides) {
     return { best, bestAny, totalCombos: 720 * 2 };
   }
 
+  // 对照目标：按「在途时间」最优（同一套穷举，只是目标函数换成 timeMin）
+  function bruteForceByTime() {
+    const idx = [1, 2, 3, 4, 5, 6];
+    let best = null; const perm = idx.slice();
+    const rec = (k) => {
+      if (k === n) {
+        for (const useSt of [false, true]) {
+          const r = evaluate(perm, useSt);
+          if (r.feasible && (!best || r.timeMin < best.timeMin)) best = { order: perm.slice(), useStation: useSt, ...r };
+        }
+        return;
+      }
+      for (let i = k; i < n; i++) { [perm[k], perm[i]] = [perm[i], perm[k]]; rec(k + 1); [perm[k], perm[i]] = [perm[i], perm[k]]; }
+    };
+    rec(0);
+    return best;
+  }
+
   // 对照：最近邻贪心（从仓库出发，每次去最近的没去过客户）
   function nearestGreedy() {
     const left = [1, 2, 3, 4, 5, 6]; const order = [];
@@ -1736,7 +1846,7 @@ export function makeEvVrp(overrides) {
     return order;
   }
 
-  return { cfg, customers: cfg.customers, station, depot: cfg.depot, evaluate, bruteForce, nearestGreedy, n };
+  return { cfg, customers: cfg.customers, station, depot: cfg.depot, evaluate, bruteForce, bruteForceByTime, nearestGreedy, n };
 }
 
 /*---------------------------------------------------------------------------
@@ -1959,6 +2069,23 @@ export function makeDisturb() {
     return { before: { order: before.order, km: oldKm }, append: { order: appendOrder, km: appendKm }, best: { order: best, km: bestD }, extra: appendKm - oldKm, saved: appendKm - bestD, newCustomer: G };
   }
 
-  return { ADDR, disturbRoute, CHG, disturbCharge, disturbInsert };
+  /* ============ 环节 D：时间累积型扰动（冷链特有） ============ */
+  // 扰动 = 堵车 30 分钟 / 月台等待 20 分钟 / 开门次数 0→4 / 高温 30℃→38℃：
+  // 这几样都「不产生里程」，却让制冷持续耗电（P_reefer × t）+ 开门热冲击 → 要重规划（预冷/改派/推迟）。
+  // 用一个极简的「时间积分」模型：E_extra = P_reefer × (Δ堵车分钟/60) + 开门增量 × reeferDoorKwh + 高温系数×ΔT
+  function disturbTime() {
+    const base = { kw: 2.0, amb: 30, door: 0, delayMin: 0 };   // 药品 2–8℃，基准
+    const kwAt = (amb) => base.kw * (1 + 0.12 * Math.max(0, amb - 8));   // ΔT = amb - 窗口上限 8
+    const eExtra = (p) => (kwAt(p.amb) * (p.delayMin / 60)) + p.door * 0.35;   // kWh：时间积分项
+    const scenario = [
+      { key: 'jam',   label: '堵车 30 分钟',   p: { ...base, delayMin: 30 } },
+      { key: 'dock',  label: '月台等待 20 分钟', p: { ...base, delayMin: 20 } },
+      { key: 'door',  label: '开门次数 0→4',   p: { ...base, door: 4 } },
+      { key: 'heat', label: '高温 30→38℃',    p: { ...base, amb: 38, delayMin: 10 } },
+    ].map((x) => ({ ...x, kwh: eExtra(x.p) }));
+    return { scenario, base: eExtra(base), kwAt: (amb) => kwAt(amb) };
+  }
+
+  return { ADDR, disturbRoute, CHG, disturbCharge, disturbInsert, disturbTime };
 }
 

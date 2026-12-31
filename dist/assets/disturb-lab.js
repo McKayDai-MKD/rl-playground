@@ -14,6 +14,7 @@ const DIST = (() => {
 
   let active = 0;                  // 0=A 1=B 2=C
   let resA = null, resB = null, resC = null;
+  let resT = null;
   let seen = [false, false, false];
   let animT = 1;                   // 0..1 条形生长进度（1=完整）
   let animRaf = 0;
@@ -30,9 +31,16 @@ const DIST = (() => {
     if (i === 0 && !resA) { resA = d.disturbRoute(); seen[0] = true; }
     if (i === 1 && !resB) { resB = d.disturbCharge(); seen[1] = true; }
     if (i === 2 && !resC) { resC = d.disturbInsert(); seen[2] = true; }
+    if (i === 3 && !resT) { resT = d.disturbTime(); seen[3] = true; }
   }
 
   function summary(i) {
+    if (i === 3) {
+      const t = resT; const rows = t.scenario.map((x) => [x.label, x.kwh.toFixed(1) + ' kWh']);
+      return { title: 'D · 时间累积型扰动（冷链）', sub: '不产生里程，却持续耗电',
+        rows: rows.length ? rows : [], extra: 0, saved: 0, unit: 'kWh', isTime: true,
+        verdict: '堵车/等待/开门/高温 → 制冷按时间积分，重规划要提前预冷或改派' };
+    }
     if (i === 0) {
       const r = resA;
       return {
@@ -86,8 +94,8 @@ const DIST = (() => {
     const vals = sm.rows.map((r) => parseFloat(String(r[1]).replace(/[^\d.]/g, '')) || 0);
     const mx = Math.max(...vals, 1);
     const grow = Math.max(0, Math.min(1, animT));
-    const labels = ['原计划', '直接套', '重规划'];
-    const colors = [COL.text2, COL.acc, COL.ok];
+    const labels = sm.isTime ? sm.rows.map((r) => r[0]) : ['原计划', '直接套', '重规划'];
+    const colors = sm.isTime ? [COL.warn, COL.warn, COL.warn, COL.acc] : [COL.text2, COL.acc, COL.ok];
     const y0 = 76, barH = 26, gap = 18, x0 = padX + 70, x1 = w - padX - 60;
     sm.rows.forEach((r, i) => {
       const y = y0 + i * (barH + gap);
@@ -102,7 +110,8 @@ const DIST = (() => {
     // 底部结论
     const by = y0 + 3 * (barH + gap) + 16;
     ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    if (sm.verdict) { ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.fillText(`${sm.verdict} → 重规划多花 ${(-sm.saved).toFixed(1)} ${sm.unit}（但合法）`, padX, by); }
+    if (sm.isTime) { ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.fillText(sm.verdict, padX, by); }
+    else if (sm.verdict) { ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.fillText(`${sm.verdict} → 重规划多花 ${(-sm.saved).toFixed(1)} ${sm.unit}（但合法）`, padX, by); }
     else { ctx.fillStyle = COL.ok; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.fillText(`重规划省下 ${sm.saved.toFixed(1)} ${sm.unit}`, padX, by); }
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
     ctx.fillText('同一个求解器重解一次 —— 不是重新训练一个 agent', padX, by + 18);
@@ -113,10 +122,14 @@ const DIST = (() => {
     ensure(i);
     animT = 1;
     const sm = summary(i);
-    $('dstWhat').innerHTML = `<b>${sm.title}</b>　${sm.sub}<br><span class="mini">原计划直接套新情况 = ${sm.rows[1][1]}；重规划 = ${sm.rows[2][1]}` + (sm.verdict ? `（${sm.verdict}，重规划多花 ${(-sm.saved).toFixed(1)} ${sm.unit}）` : `（省 ${sm.saved.toFixed(1)} ${sm.unit}）`) + '。点「扰动」按钮看别的环节。</span>';
+    $('dstWhat').innerHTML = `<b>${sm.title}</b>　${sm.sub}<br><span class="mini">` +
+      (sm.isTime ? sm.rows.map((r) => `${r[0]}：+${r[1]}`).join('　') + '　——时间累积型扰动，制冷按 P_reefer × t 持续耗电，里程不变但成本涨。'
+        : `原计划直接套新情况 = ${sm.rows[1][1]}；重规划 = ${sm.rows[2][1]}` + (sm.verdict ? `（${sm.verdict}，重规划多花 ${(-sm.saved).toFixed(1)} ${sm.unit}）` : `（省 ${sm.saved.toFixed(1)} ${sm.unit}）`)) +
+      ' 点「扰动」按钮看别的环节。</span>';
     $('dstTabA') && $('dstTabA').classList.toggle('on', i === 0);
     $('dstTabB') && $('dstTabB').classList.toggle('on', i === 1);
     $('dstTabC') && $('dstTabC').classList.toggle('on', i === 2);
+    $('dstTabD') && $('dstTabD').classList.toggle('on', i === 3);
     drawBoard();
   }
 
@@ -138,6 +151,7 @@ const DIST = (() => {
   bind('dstTabA', () => { active = 0; refresh(); });
   bind('dstTabB', () => { active = 1; refresh(); });
   bind('dstTabC', () => { active = 2; refresh(); });
+  bind('dstTabD', () => { active = 3; refresh(); });
   bind('dstReset', () => { resA = null; resB = null; resC = null; seen = [false, false, false]; active = 0; refresh(); });
   bind('dstPlay', playAnim);
 
