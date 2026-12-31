@@ -2151,6 +2151,105 @@ export function makeDisturb() {
     return { scenario, base: eExtra(base), kwAt: (amb) => kwAt(amb) };
   }
 
-  return { ADDR, disturbRoute, CHG, disturbCharge, disturbInsert, disturbTime };
+  // ============ 环节 E：连续扰动（30 天累计） ============
+  // 真实一天的扰动不是一个「点」，是一串。这里把「路线扰动（客户搬家）」重复 30 天：
+  //   策略①「固定计划」：当初排好的路线不改，天天直接套 → 每天走 oldPlanKmAfter
+  //   策略②「每次重解」：扰动来了就再穷举一次 → 每天走 newBest
+  //   策略③「隔几天重解」：不是每次扰动都重解（重解也有成本）→ 这里取「每 k 天重解一次」
+  //   重解成本（计算/调度）按「每次重解 = 0.2 km 的等价代价」计入（教学：这是可争议的假设，可以改）。
+  function disturbMany(opts) {
+    const o = opts || {};
+    const days = o.days || 30;
+    const reoptEvery = o.reoptEvery || 1;        // 每 k 天重规划一次
+    const reoptCostKm = (o.reoptCostKm != null) ? o.reoptCostKm : 0.2;
+    const r = disturbRoute();
+    const fixedPerDay = r.oldPlanKmAfter, reoptPerDay = r.newBest.km;
+    const nReopt = Math.ceil(days / reoptEvery);
+    const fixedTotal = fixedPerDay * days;
+    const reoptTotal = reoptPerDay * days + nReopt * reoptCostKm;
+    // 每隔 k 天重解：重解后的那天用最优，之后 k-1 天沿用（用 oldApplied 近似）——按周期混合
+    const mixTotal = (() => {
+      let tot = 0;
+      for (let d = 0; d < days; d++) tot += (d % reoptEvery === 0) ? reoptPerDay : fixedPerDay;
+      return tot + nReopt * reoptCostKm;
+    })();
+    return { days, reoptEvery, reoptCostKm, fixedPerDay, reoptPerDay, fixedTotal, reoptTotal, mixTotal, nReopt, saved: fixedTotal - reoptTotal, savedMix: fixedTotal - mixTotal };
+  }
+
+  return { ADDR, disturbRoute, CHG, disturbCharge, disturbInsert, disturbTime, disturbMany };
+}
+
+/*---------------------------------------------------------------------------
+   31 · 运力供给（一天的单子，几辆车跑得完？）
+   前 30 个实验都是「一个订单怎么排」，这里换视角：**一批订单 × 一批车 × 一天工时**。
+   问题：今天 30 单，8 台车，每台车一天最多跑 8 小时（或 6 单）——够不够？缺几台？
+     不够 → 加车（加班/临时租）还是加人？加车成本 vs 迟到/拒单损失。
+   模型（教学）：每单 = 1 个「车·小时」；每车每天 8 小时、最多 6 单；超时算加班（成本 ×1.5）。
+   主工具：简单算 + 穷举最小的车数；对照：直接按「单量 ÷ 每车单量」估（会低估）。
+   教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export const FLEET_CAP = {
+  orders: 30,                 // 一天的订单数
+  trucks: 8,                  // 现有车数
+  hoursPerTruck: 8,           // 每车每天工时上限
+  maxOrdersPerTruck: 4,       // 每车每天最多单数（装卸/路线物理上限）——8 车 × 4 = 32 单；30 单装得下但很挤，再加单就缺车
+  hoursPerOrder: 1.0,         // 每单平均耗时（车·小时）
+  overtimeFactor: 1.5,        // 加班车成本倍率（临时租车/加班）
+  lateCostPerHour: 40,        // 迟到 1 小时 → 客户罚款成本（元/时）
+  costPerTruckDay: 900,       // 一台车一天的成本（元）
+};
+
+export function makeFleetCap(overrides) {
+  const cfg = Object.assign({}, FLEET_CAP, overrides || {});
+  const n = cfg.orders;
+
+  // 给定车数 → 每车分到多少单、各自工时、是否超时、要几台加班 / 迟到多少小时
+  function evaluate(trucks) {
+    const base = Math.min(trucks, cfg.trucks);       // 已有车
+    const extra = Math.max(0, trucks - cfg.trucks);  // 加班/临租车
+    const capacity = trucks * cfg.maxOrdersPerTruck;
+    const assign = Math.min(n, capacity);            // 能接的单（超出 = 拒单）
+    // 平均分单
+    const per = trucks > 0 ? assign / trucks : 0;
+    const hoursEach = per * cfg.hoursPerOrder;
+    const over = Math.max(0, hoursEach - cfg.hoursPerTruck);
+    // 成本（元）：已有车 × 一天成本 + 加班/临租车 × 一天成本 × 倍率；超时 → 迟到罚（总超时小时 × 罚率）
+    const truckCost = base * cfg.costPerTruckDay + extra * cfg.costPerTruckDay * cfg.overtimeFactor;
+    const lateHours = over * trucks;                 // 总超时小时 = 每车超时 × 车数
+    const lateCost = lateHours * cfg.lateCostPerHour;
+    const total = truckCost + lateCost;
+    const feasible = assign >= n;                    // 能接完全部单吗
+    return { trucks, base, extra, capacity, assign, per, hoursEach, over, lateHours, truckCost, lateCost, total, feasible, rejected: n - assign };
+  }
+
+  // 穷举：给「能接完全部单」的车数集合里，找**成本最低**的车数（不是最少车数）
+  //   —— 这个题的真答案是「够用 + 最便宜」：多租一台车能少加班/少迟到，可能反而便宜。
+  function bestTrucks() {
+    let best = null;
+    for (let t = cfg.trucks; t <= n; t++) {
+      const r = evaluate(t);
+      if (r.feasible && (!best || r.total < best.total)) best = r;
+    }
+    return best;
+  }
+  // 够用的最小车数（只看可行性）
+  function minTrucks() {
+    for (let t = cfg.trucks; t <= n; t++) { const r = evaluate(t); if (r.feasible) return r; }
+    return evaluate(n);
+  }
+  // 对照 1：直接估（单量 ÷ 每车单量）——只算「能不能装下」，不看加班/迟到
+  function naive() {
+    const need = Math.ceil(n / cfg.maxOrdersPerTruck);
+    return evaluate(need);
+  }
+  // 对照 2：现有 8 车硬跑（不租车）——工时超了就加班（加班小时 × 罚率）；接不完就拒单（拒单损失 = 一单 1200 元）
+  function overwork() {
+    const r = evaluate(cfg.trucks);
+    const lateHours = Math.max(0, r.hoursEach - cfg.hoursPerTruck) * cfg.trucks;
+    const rejCost = r.rejected * 1200;                // 拒一单的损失（教学）
+    const total = r.truckCost + lateHours * cfg.lateCostPerHour + rejCost;
+    return { ...r, lateHours, lateCost: lateHours * cfg.lateCostPerHour, rejCost, total };
+  }
+  return { cfg, n, evaluate, bestTrucks, minTrucks, naive, overwork };
 }
 

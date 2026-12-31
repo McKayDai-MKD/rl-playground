@@ -130,7 +130,10 @@ const PHM = (() => {
     if (cmp) {
       const d = r.cost - sw.best.cost;
       const opt = sw.curve.filter((c) => c.cost === sw.best.cost).map((c) => c.thr + '%').join('~');
-      cmp.innerHTML = `最优阈值区间 <b>${opt}</b>　你的阈值 <b>${thr}%</b>` + (d > 0 ? `　<span style="color:var(--acc)">高 ${fmt(d)} 元</span>` : '　<span style="color:var(--ok)">在最优区间里</span>');
+      // 最优阈值 = 成本比的函数：比值变，谷底就挪（误报 110 / 漏报 1800 → 比值 16.4）
+      const ratio = (phm.cfg.costMiss / phm.cfg.costFalseAlarm).toFixed(1);
+      cmp.innerHTML = `最优阈值区间 <b>${opt}</b>　你的阈值 <b>${thr}%</b>` + (d > 0 ? `　<span style="color:var(--acc)">高 ${fmt(d)} 元</span>` : '　<span style="color:var(--ok)">在最优区间里</span>') +
+        `<br><span class="mini">★ 最优阈值不是「标准值」：它是<b>成本比</b>的函数（这里漏报 1800 / 误报 110 = ${ratio} 倍）。比值变大 → 最优阈值往<b>高</b>挪（更怕漏报，宁可多检）；比值变小 → 往<b>低</b>挪。换一家车队（客户罚单不同）谷底就换个位置。</span>`;
     }
     $('phmWhat').innerHTML = `阈值 <b>${thr}%</b> 时：命中 <b>${r.hit}</b> 辆（真预警）、误报 <b>${r.falseAlarm}</b> 次（白检）、漏报 <b>${r.miss}</b> 次（抛锚）；提前量平均 <b>${r.leadAvg.toFixed(1)}</b> 个周期。` +
       `<br><span class="mini">阈值太低 → 电池快报废了才报警，来不及修 → 漏报；阈值太高 → 好车也被叫去检修 → 误报。总成本先降后升，谷底就是最优阈值。</span>`;

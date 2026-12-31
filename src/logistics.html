@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>物流应用 · 强化学习实验台</title>
-<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十一个浏览器内可跑的物流实验（7 个物流 + 电动化车队 4 个）。零依赖、纯本地、不上传。">
+<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。十二个浏览器内可跑的物流实验（7 个物流 + 电动化车队 4 个 + 运力供给 1 个）。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
@@ -786,6 +786,8 @@ details.segcfg[open] summary::before{content:"− "}
         <p><b>① 硬约束是什么？</b>同一个桩、同一时段，只能停一辆车。冲突了不是「扣点分」，而是<b>这个排班不合法</b>——所以要靠穷举 / 约束求解保证，不能靠惩罚项碰运气。</p>
         <p><b>② 为什么不用 GA 当主工具？</b>GA 用「冲突罚 999」把硬约束软化了，它能给你一个「差不多好」的解，但可能不合法。<b>真答案用穷举</b>（4 车 × 2 桩 × 5 时段 = 6400 种排法里筛出 1320 种合法，取最便宜的）。</p>
         <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。另外<b>电池健康度低的 3 号车（SOH 72%）只充 8 折功率</b>——健康度进调度。冷链版：<b>预冷窗口</b>（谷电先把冷量买足，白天少开冷机）是同一道题——充电与预冷共用桩和时段，像 CP-SAT 的区间变量一样互斥。</p>
+        <p><b>④ 健康度进「排序」，不只是进「功率」。</b>3 号车 SOH 72%：既限功率（8 折），又在<b>排班优先级</b>上被往前放——画布上带 ⚠ 的车就是它，底部会写出「低健康车最早开始时段 vs 健康车」，看它是不是被排到健康车前面。健康度是调度信号，不是只用来打折。</p>
+        <p><b>④ 健康度进「排序」，不只是进「功率」。</b>3 号车 SOH 72%：既限功率（8 折），又在<b>排班优先级</b>上被往前放——画布上带 ⚠ 的车就是它，底部会写出「低健康车最早开始时段 vs 健康车」，看它是不是被排到健康车前面。健康度是调度信号，不是只用来打折。</p>
       </div>
     </div>
 
@@ -807,6 +809,8 @@ details.segcfg[open] summary::before{content:"− "}
           <button class="btn primary" id="chgBrute">穷举最优</button>
           <button class="btn" id="chgGA">用 GA 找</button>
           <button class="btn" id="chgOccBtn" title="预演扰动：桩 A 时段 0 被占（只剩 1 个桩可用）">桩被占（预演）</button>
+          <button class="btn" id="chgLowSoh" title="健康度进需求：SOH<85% 的车要充的时段翻倍（既限功率，又要多排）">低健康车 ×2 时段</button>
+          <button class="btn" id="chgLowSoh" title="健康度进需求：SOH<85% 的车要充的时段翻倍（既限功率，又要多排）">低健康车 ×2 时段</button>
           <button class="btn" id="chgReset">重来</button>
         </div>
         <p class="cap" id="chgCompare"></p>
@@ -1025,7 +1029,7 @@ details.segcfg[open] summary::before{content:"− "}
       <li><b>⑤ 零依赖 + 纯本地</b>：<code>connect-src 'none'</code>，页面不发任何网络请求。</li>
       <li><b>⑥ 可选增强里的六项已经做完</b>：SOH 串进了 27 电耗 / 29 续航 / 28 排班；28 的「桩被占」成了画布内开关（点「桩 A」名字或按钮）；27–30 各有一张分享卡（卡片区↓）；「多需求方争电池」见下 <a href="#batt">电池预算分配</a>；wiki 补了「冷链四问」（s22）。</li>
     </ul>
-    <p class="mini" style="margin-top:12px"><a class="lablink" href="/wiki/#s20">看知识库「边界与未做」完整版（第 20 条）→</a>　·　<a class="lablink" href="/wiki/#s21">电动化车队四问：变量/目标/约束/成本（第 21 条）→</a>　·　<a class="lablink" href="/wiki/#s22">冷链四问（第 22 条）→</a></p>
+    <p class="mini" style="margin-top:12px"><a class="lablink" href="/wiki/#s20">看知识库「边界与未做」完整版（第 20 条）→</a>　·　<a class="lablink" href="/wiki/#s21">电动化车队四问：变量/目标/约束/成本（第 21 条）→</a>　·　<a class="lablink" href="/wiki/#s22">冷链四问（第 22 条）→</a>　·　<a class="lablink" href="/wiki/#s23">运力供给四问（第 23 条）→</a></p>
   </section>
 
   <!-- ===================== 电动化车队 · 多需求方争电池（横切） ===================== -->
@@ -1094,6 +1098,101 @@ details.segcfg[open] summary::before{content:"− "}
         <p class="cap">每个环节的「重规划」都是把同一个穷举求解器再跑一遍：约束/数据变了，解就变了。</p>
       </div>
     </div>
+
+    <!-- 连续扰动：30 天累计 -->
+    <div class="explain" style="margin-top:6px">
+      <h3>连续扰动：不是「一次」，是「天天都有」</h3>
+      <div class="grid2">
+        <p><b>真实一天的扰动是一串，不是一个点。</b>把「客户搬家」这种路线扰动重复 30 天：<b>固定计划</b>（当初排好的路线不改）每天直接套新地址；<b>每次重解</b>（扰动来了就再穷举一次）每天都是最优。</p>
+        <p><b>重解不是免费的。</b>每次重解要人重新排、系统重新算——这里按每次 <b>0.2 km 等价代价</b>计入（可改的教学假设）。所以问题是：<b>天天重解 vs 隔几天重解，哪个总账更划算？</b></p>
+      </div>
+    </div>
+    <div class="stepper" id="dstManyStep">
+      <div class="ga-left">
+        <canvas id="dstManyBoard" class="board wide" width="420" height="140" role="img" aria-label="连续扰动 30 天累计：固定计划 / 每次重解 / 隔 N 天重解 的里程对比"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="dstManyWhat" aria-live="polite"></div>
+        <div class="ctl">
+          <div class="row"><label for="dstEvery">每几天重解</label><input id="dstEvery" type="range" min="1" max="10" step="1" value="1"><output id="dstEveryO">1</output></div>
+        </div>
+        <p class="cap" id="dstManyCmp"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 实验 31 · 运力供给 ===================== -->
+  <section class="sec" id="fleetcap">
+    <div class="sec-h">
+      <span class="sec-n">实验 31 · 运力供给</span>
+      <h2>一天 30 单、8 台车：够不够？缺几台？加班划不划算</h2>
+    </div>
+    <p class="sec-sub">前面 30 个实验都是「一批单子怎么排」，这一节换视角：<b>一批订单 × 一批车 × 一天工时</b>。今天 30 单、8 台车——每车一天最多 4 单、8 小时，能接完吗？接不完 → <b>加车（临时租）还是硬跑（拒单/加班）</b>？拖滑块看单量涨上去先撑不住的是哪个约束。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 两个约束，不是一个。</b>「容量」= 车数 × 每车最多 4 单；「工时」= 每车单数 × 1 小时，超 8 小时算加班。<b>装得下 ≠ 跑得完</b>。</p>
+        <p><b>② 为什么「够用」不等于「够便宜」？</b>多租一台车能少加班、少拒单；租车成本 900×1.5 / 台，拒一单损失 1200 元——算总账才知道该租不该租。</p>
+        <p><b>③ 穷举在算什么？</b>车数从 5 台到 30 台全试一遍，取「能接完全部单 + 总成本最低」那个车数——这就是真答案。</p>
+      </div>
+    </div>
+    <div class="stepper" id="fcStep">
+      <div class="ga-left">
+        <canvas id="fcBoard" class="board" width="420" height="420" role="img" aria-label="运力供给：硬跑 8 车 vs 最优车数 的成本对比条"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="fcWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">最优车数</span><span class="v" id="fcTrucks">—</span></div>
+          <div class="stat"><span class="k">总成本</span><span class="v" id="fcCost">—</span></div>
+          <div class="stat"><span class="k">拒单</span><span class="v" id="fcRej">—</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="fcOrders">今日单量</label><input id="fcOrders" type="range" min="12" max="60" step="1" value="30"><output id="fcOrdersO">30</output></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn" id="fcReset">回到 30 单</button>
+        </div>
+        <p class="cap" id="fcCompare"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 实验 31 · 运力供给 ===================== -->
+  <section class="sec" id="fleetcap">
+    <div class="sec-h">
+      <span class="sec-n">实验 31 · 运力供给</span>
+      <h2>一天 30 单、8 台车：够不够？缺几台？加班划不划算</h2>
+    </div>
+    <p class="sec-sub">前面 30 个实验都是「一批单子怎么排」，这一节换视角：<b>一批订单 × 一批车 × 一天工时</b>。今天 30 单、8 台车——每车一天最多 4 单、8 小时，能接完吗？接不完 → <b>加车（临时租）还是硬跑（拒单/加班）</b>？拖滑块看单量涨上去先撑不住的是哪个约束。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 两个约束，不是一个。</b>「容量」= 车数 × 每车最多 4 单；「工时」= 每车单数 × 1 小时，超 8 小时算加班。<b>装得下 ≠ 跑得完</b>。</p>
+        <p><b>② 为什么「够用」不等于「够便宜」？</b>多租一台车能少加班、少拒单；租车成本 900×1.5 / 台，拒一单损失 1200 元——算总账才知道该租不该租。</p>
+        <p><b>③ 穷举在算什么？</b>车数从 5 台到 30 台全试一遍，取「能接完全部单 + 总成本最低」那个车数——这就是真答案。</p>
+      </div>
+    </div>
+    <div class="stepper" id="fcStep">
+      <div class="ga-left">
+        <canvas id="fcBoard" class="board" width="420" height="420" role="img" aria-label="运力供给：硬跑 8 车 vs 最优车数 的成本对比条"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="fcWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">最优车数</span><span class="v" id="fcTrucks">—</span></div>
+          <div class="stat"><span class="k">总成本</span><span class="v" id="fcCost">—</span></div>
+          <div class="stat"><span class="k">拒单</span><span class="v" id="fcRej">—</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="fcOrders">今日单量</label><input id="fcOrders" type="range" min="12" max="60" step="1" value="30"><output id="fcOrdersO">30</output></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn" id="fcReset">回到 30 单</button>
+        </div>
+        <p class="cap" id="fcCompare"></p>
+      </div>
+    </div>
   </section>
 
   <section class="sec" id="cross">
@@ -1149,5 +1248,7 @@ details.segcfg[open] summary::before{content:"− "}
 <script type="module" src="/assets/phm-lab.js"></script>
 <script type="module" src="/assets/disturb-lab.js"></script>
 <script type="module" src="/assets/batt-lab.js"></script>
+<script type="module" src="/assets/fleet-lab.js"></script>
+<script type="module" src="/assets/fleet-lab.js"></script>
 </body>
 </html>

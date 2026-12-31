@@ -21,6 +21,7 @@ const CHG = (() => {
   let best = null, ga = null;
   let busy = false;
   let blocked = [];               // 被占的格子（"桩,时段"，如 "0,0"）
+  let lowNeedDouble = false;      // 开关：SOH<85 的车要充的时段翻倍（健康度进「需求」，不只是进功率）
   let occupiedSlot0 = false;      // 画布开关：桩 A 时段 0 被占（扰动预演）
 
   const COLORS = [COL.acc, COL.blue, COL.ok, COL.warn, '#a78bfa'];
@@ -34,6 +35,8 @@ const CHG = (() => {
     return [w, h];
   }
 
+  // 低健康车「要充的时段翻倍」时，用它来算实际需要的时段数（健康度进调度：既限功率、又要多排）
+  function effNeed(t) { return lowNeedDouble && t.soh < chg.cfg.lowSohThreshold ? t.need * 2 : t.need; }
   /* ---------------- 画布 ---------------- */
   // 被占格子的统一判断：可点击的「桩-时段」格（4 车 × 2 桩 × 5 时段里，被占后不能再停车）
   function isBlocked(c, s) { return blocked.includes(c + ',' + s); }
@@ -46,10 +49,36 @@ const CHG = (() => {
     return false;
   }
   // 给排法打分（以 chg.evaluate 为底；被占 = 极罚，方便穷举筛）
+  // 以 t.need 实际占用的时段数判冲突：低健康×2 时，它要占 need×2 格，撞到别人也要算冲突
+  function planConflict(planArr) {
+    const occ = Array.from({ length: chg.nC }, () => new Array(chg.nS).fill(null));
+    let conflict = 0, outOfRange = 0;
+    for (let i = 0; i < chg.nT; i++) {
+      const p = planArr[i], need = effNeed(chg.cfg.trucks[i]);
+      for (let k = 0; k < need; k++) {
+        const s = p.start + k;
+        if (s >= chg.nS || p.c < 0 || p.c >= chg.nC) { outOfRange++; continue; }
+        if (occ[p.c][s] !== null) conflict++; else occ[p.c][s] = i;
+      }
+    }
+    return { conflict, outOfRange };
+  }
   function scorePlan(planArr) {
     const r = chg.evaluate(planArr);
-    if (blocked.length && hitsBlocked(planArr)) return { ...r, feasible: false, blocked: true, totalCost: r.totalCost + 9999 };
-    return r;
+    const pc = planConflict(planArr);
+    // 低健康×2 时，迟到要按「实际占用（effNeed）的充完时刻」重算——chg.evaluate 只认 need
+    let late = r.late, lateBy = r.lateBy;
+    if (lowNeedDouble) {
+      late = 0; lateBy = [];
+      for (let i = 0; i < chg.nT; i++) {
+        const end = planArr[i].start + effNeed(chg.cfg.trucks[i]);
+        if (end > chg.cfg.trucks[i].deadline) { const d = end - chg.cfg.trucks[i].deadline; late += d * chg.cfg.latePenalty; lateBy.push({ i, d }); }
+      }
+    }
+    const total = r.totalCost - r.late + late;
+    if (blocked.length && hitsBlocked(planArr)) return { ...r, feasible: false, blocked: true, conflict: pc.conflict, outOfRange: pc.outOfRange, late, lateBy, totalCost: total + 9999 };
+    if (pc.conflict > 0 || pc.outOfRange > 0) return { ...r, feasible: false, conflict: pc.conflict, outOfRange: pc.outOfRange, late, lateBy, totalCost: total };
+    return { ...r, late, lateBy, totalCost: total };
   }
 
   function drawBoard() {
@@ -122,13 +151,14 @@ const CHG = (() => {
     const rowH2 = 15;
     for (let i = 0; i < chg.nT; i++) {
       const t = chg.cfg.trucks[i];
-      const start = p[i].start, end = start + t.need;
+      const start = p[i].start, end = start + effNeed(t);
       const late = end > t.deadline;
       const col = COLORS[i % COLORS.length];
       const yy = by + i * rowH2;
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(8, yy + 4, 3.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = COL.text2; ctx.font = '9.5px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${SHORT[i]}${t.soh < chg.cfg.lowSohThreshold ? '（SOH ' + t.soh + '% 限功率）' : ''} 充${t.need}段 → 时段${end} 完（限${t.deadline}）`, 16, yy + 4);
+      const lowSoh = t.soh < chg.cfg.lowSohThreshold;
+      ctx.fillText(`${SHORT[i]}${lowSoh ? ' ⚠' + t.soh + '%' : ''} 充${t.need}段 → 时段${end} 完（限${t.deadline}）${lowSoh ? ' · 优先充' : ''}`, 16, yy + 4);
       ctx.fillStyle = late ? COL.acc : COL.ok; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right';
       ctx.fillText(late ? `迟到 ${end - t.deadline} 段` : '合规', w - 10, yy + 4);
     }
@@ -167,6 +197,15 @@ const CHG = (() => {
       (r.blocked ? `<span style="color:var(--acc)"> —— 桩 A 时段 0 被占了，这个排班不合法：点「穷举最优」看重排后的结果。</span>`
         : r.feasible ? '。' : `<span style="color:var(--acc)"> —— 桩冲突 ${r.conflict} 处，同一时刻一个桩只能一辆车。</span>`) +
       (r.lowSoh ? `　<span style="color:var(--warn)">其中 ${r.lowSoh} 个时段是低健康车限功率充电（SOH<85% 只充 8 折）</span>` : '') +
+      (r.feasible ? (() => {
+        // 低健康车（SOH<85）的最早开始时段：看它们是不是排在健康车前面 → 优先排序的体现
+        const lowIdx = chg.cfg.trucks.map((t, i) => ({ i, soh: t.soh })).filter((x) => x.soh < chg.cfg.lowSohThreshold).map((x) => x.i);
+        const starts = lowIdx.map((i) => plan[i].start);
+        const lowStart = Math.min.apply(null, starts), hiStart = Math.min.apply(null, chg.cfg.trucks.map((t, i) => (lowIdx.includes(i) ? 99 : plan[i].start)));
+        return lowIdx.length
+          ? `　<span class="mini">低健康车（SOH<85）最早开始时段 <b>${lowStart}</b>，健康车最早 <b>${hiStart === 99 ? '—' : hiStart}</b>${lowStart < hiStart ? ' → 它被优先排上了（诊断优先 = 排进早时段）' : lowStart === hiStart ? ' → 与健康车同段起' : ' → 它被排到后面了'}</span>`
+          : '';
+      })() : '') +
       `<br><span class="mini">「穷举最优」把 6400 种排法搜一遍；「用 GA 找」是同一题的另一条路（带惩罚项，可能不合法）——硬约束（桩冲突）靠穷举保证，不靠罚分碰运气。<br>健康度联动：SOH 低于 85% 的车（这里是 3 号车 72%）只充 8 折电量 → 电费按实充算，所以最优方案会把它往便宜的时段排。</span>`;
     drawBoard();
     paintSteplist();
@@ -214,24 +253,27 @@ const CHG = (() => {
   board.addEventListener('click', onCanvasClick);
 
   /* ---------------- 按钮 ---------------- */
+  // 按当前设置（被占格 + 低健康翻倍）枚举全空间；用 scorePlan 判约束
+  function bruteCurrent() {
+    const nt = chg.nT, nc = chg.nC, ns = chg.nS;
+    const options = [];
+    for (let i = 0; i < nt; i++) {
+      const need = effNeed(chg.cfg.trucks[i]), opts = [];
+      for (let c = 0; c < nc; c++) for (let s = 0; s <= ns - need; s++) opts.push({ c, start: s });
+      options.push(opts);
+    }
+    let bestR = null; const planArr = new Array(nt);
+    const rec = (i) => {
+      if (i === nt) { const pl = planArr.map((o) => ({ ...o })); const r = scorePlan(pl); if (r.feasible && (!bestR || r.totalCost < bestR.totalCost)) bestR = { ...r, plan: pl }; return; }
+      for (const o of options[i]) { planArr[i] = o; rec(i + 1); }
+    };
+    rec(0);
+    return bestR;
+  }
   function runBrute() {
     if (busy) return; busy = true;
-    // 穷举全部排法；「桩 A 时段 0 被占」时把碰到被占格的合法排法筛掉（硬约束，不靠罚分）
-    const b = chg.bruteForce();
-    let bestR = b.best;
-    if (blocked.length) {
-      // 重扫全空间，只保留「不碰被占格」的合法排法
-      const nt = chg.nT, nc = chg.nC, ns = chg.nS;
-      const options = [];
-      for (let i = 0; i < nt; i++) { const need = chg.cfg.trucks[i].need, opts = []; for (let c = 0; c < nc; c++) for (let s = 0; s <= ns - need; s++) opts.push({ c, start: s }); options.push(opts); }
-      bestR = null; const planArr = new Array(nt);
-      const rec = (i) => {
-        if (i === nt) { const pl = planArr.map((o) => ({ ...o })); const r = scorePlan(pl); if (r.feasible && (!bestR || r.totalCost < bestR.totalCost)) bestR = { ...r, plan: pl }; return; }
-        for (const o of options[i]) { planArr[i] = o; rec(i + 1); }
-      };
-      rec(0);
-    }
-    best = bestR;
+    // 穷举全部排法：被占格 / 低健康翻倍都筛（硬约束，不靠罚分）
+    best = bruteCurrent();
     if (best) { plan = best.plan.map((p) => ({ c: p.c, start: p.start })); viewing = null; steps.push({ plan: plan.map((p) => ({ ...p })), res: scorePlan(plan), i: steps.length }); }
     refresh(); busy = false;
   }
@@ -243,7 +285,8 @@ const CHG = (() => {
   }
   function resetAll() {
     plan = chg.cfg.trucks.map((t, i) => ({ c: i % chg.nC, start: 0 })); viewing = null; steps = []; best = null; ga = null;
-    occupiedSlot0 = false; blocked = [];
+    occupiedSlot0 = false; blocked = []; lowNeedDouble = false;
+    if ($('chgLowSoh')) $('chgLowSoh').classList.remove('on');
     refresh();
   }
 
@@ -258,6 +301,7 @@ const CHG = (() => {
   });
   const occBtn = $('chgOccBtn');
   if (occBtn) occBtn.addEventListener('click', () => { occupiedSlot0 = !occupiedSlot0; blocked = occupiedSlot0 ? ['0,0'] : []; viewing = null; best = null; refresh(); });
+  bind('chgLowSoh', () => { lowNeedDouble = !lowNeedDouble; const el = $('chgLowSoh'); if (el) el.classList.toggle('on', lowNeedDouble); viewing = null; best = null; refresh(); });
 
   refresh();
   return { chg, refresh };

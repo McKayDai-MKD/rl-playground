@@ -17,7 +17,7 @@
     { href: '/ortools/', label: 'OR-Tools', sub: '5 个实验 · 给最优解或证明没有更好', ico: 'M4 18 H20 M4 18 V6 M7 15 L11 10 L14 13 L19 6' },
   ];
   const LEARN = [
-    { href: '/wiki/', label: '知识库', sub: '22 条说成人话', ico: 'M5 5 H19 V19 H5 Z M9 9 H15 M9 13 H15 M9 17 H13' },
+    { href: '/wiki/', label: '知识库', sub: '23 条说成人话', ico: 'M5 5 H19 V19 H5 Z M9 9 H15 M9 13 H15 M9 17 H13' },
     { href: '/path/', label: '学习路径', sub: '按「会做」排的路线', ico: 'M5 19 L19 5 M5 5 H10 M14 19 H19' },
     { href: '/trends/', label: '前沿', sub: '2026 年 RL 的地图', ico: 'M4 17 L9 11 L13 14 L20 6 M15 6 H20 V11' },
   ];

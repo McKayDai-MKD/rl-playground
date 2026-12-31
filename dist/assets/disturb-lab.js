@@ -147,6 +147,58 @@ const DIST = (() => {
     };
     animRaf = requestAnimationFrame(tick);
   }
+  /* ---------------- 连续扰动（30 天累计） ---------------- */
+  let every = 1;
+  function manyNow() { return d.disturbMany({ days: 30, reoptEvery: every, reoptCostKm: 0.2 }); }
+  function drawMany() {
+    const b = $('dstManyBoard'); if (!b) return;
+    const c = b.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = b.clientWidth || b.width, H = b.clientHeight || b.height;
+    if (b.width !== Math.round(W * dpr) || b.height !== Math.round(H * dpr)) { b.width = Math.round(W * dpr); b.height = Math.round(H * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H); c.fillStyle = COL.surface; c.fillRect(0, 0, W, H);
+    const m = manyNow();
+    const pad = 16;
+    c.fillStyle = COL.text; c.font = '700 12px ui-monospace,Menlo,monospace'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillText(`30 天累计里程（每天一次路线扰动）`, pad, 20);
+    const rows = [
+      { k: '固定计划', v: m.fixedTotal, col: COL.acc },
+      { k: `每 ${every} 天重解`, v: m.mixTotal, col: COL.ok },
+    ];
+    const mx = Math.max(rows[0].v, rows[1].v, 1);
+    const x0 = pad + 86, x1 = W - pad - 62, bh = 20, gap = 22, y0 = 40;
+    rows.forEach((r, i) => {
+      const y = y0 + i * (bh + gap);
+      c.fillStyle = COL.text2; c.font = '10px ui-monospace,Menlo,monospace'; c.textAlign = 'right'; c.textBaseline = 'middle';
+      c.fillText(r.k, x0 - 8, y + bh / 2);
+      c.fillStyle = 'rgba(255,255,255,.05)'; c.beginPath(); c.roundRect(x0, y, x1 - x0, bh, 5); c.fill();
+      const bw = Math.max(3, (r.v / mx) * (x1 - x0));
+      c.fillStyle = r.col; c.beginPath(); c.roundRect(x0, y, bw, bh, 5); c.fill();
+      c.fillStyle = COL.text; c.font = '700 10px ui-monospace,Menlo,monospace'; c.textAlign = 'left';
+      c.fillText(Math.round(r.v) + ' km', x0 + bw + 6, y + bh / 2);
+    });
+    c.fillStyle = COL.text3; c.font = '9px ui-monospace,Menlo,monospace'; c.textAlign = 'left';
+    c.fillText(`重解 ${m.nReopt} 次 × ${m.reoptCostKm} km；每天扰动省 ${(m.fixedPerDay - m.reoptPerDay).toFixed(1)} km`, pad, H - 8);
+  }
+  function refreshMany() {
+    const m = manyNow();
+    if ($('dstEveryO')) $('dstEveryO').textContent = every;
+    $('dstManyWhat').innerHTML = `<b>30 天累计</b>：固定计划 <b>${m.fixedTotal.toFixed(0)}</b> km（天天套当初的路线）　每 ${every} 天重解 <b>${m.mixTotal.toFixed(0)}</b> km（重解 ${m.nReopt} 次）` +
+      `<br><span class="mini">每天扰动一次时，重解能省 ${(m.fixedPerDay - m.reoptPerDay).toFixed(1)} km/天；但重解本身要人重新排（按 ${m.reoptCostKm} km 等价计入）。天数越多，重解越划算；单次扰动越小、重解成本越高，越该「攒着一起解」。</span>`;
+    const cmp = $('dstManyCmp');
+    if (cmp) {
+      const diff = m.fixedTotal - m.mixTotal;
+      cmp.innerHTML = diff > 0
+        ? `<span style="color:var(--ok)">每 ${every} 天重解，30 天省 ${diff.toFixed(0)} km</span>`
+        : `<span style="color:var(--acc)">每 ${every} 天重解，30 天反而多 ${(-diff).toFixed(0)} km</span>（重解成本盖过了收益）`;
+    }
+    drawMany();
+  }
+  const everySl = $('dstEvery');
+  if (everySl) everySl.addEventListener('input', (e) => { every = +e.target.value; refreshMany(); });
+
+
   const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
   bind('dstTabA', () => { active = 0; refresh(); });
   bind('dstTabB', () => { active = 1; refresh(); });
@@ -156,6 +208,7 @@ const DIST = (() => {
   bind('dstPlay', playAnim);
 
   refresh();
+  refreshMany();
   return { d, refresh };
 })();
 
