@@ -284,7 +284,7 @@ body.show-math .sym{display:inline}
       <p><b>能保证最优的</b>是精确算法：分支定界、整数规划、CP-SAT、动态规划——但规模一大、约束一复杂就算不起。</p>
       <p><b>工程上怎么办</b>：① 设定达标阈值（「装载率 ≥ 95%」而不是「求全局最大」）② 多起点/多种子跑多遍取最好 ③ 混合：GA 给初始解 → 局部搜索精修 → 精确算法兜底 ④ 用上下界校验结果 ⑤ 固定种子让结果稳定。</p>
       <p>真正的需求往往是「比现在好、且说得清为什么好」，而不是数学上的全局最优。</p>
-      <p><a class="lablink" href="/logistics/#packlab">看实验 09：GA 一代代靠近 100 分</a></p>
+      <p><a class="lablink" href="/board/#packlab">看实验 09：GA 一代代靠近 100 分</a></p>
     </article>
 
     <article class="node" id="s18">
@@ -295,7 +295,7 @@ body.show-math .sym{display:inline}
       <p><b>③ RL + 规则护栏</b>：RL 学「在可行域里挑更好的」，外面套一层硬约束校验（轴重、重不压轻、先卸后装）。不保证最优，但保证可行 + 接近最优。</p>
       <p><b>④ RL 当超启发式</b>：用 RL 学「哪个邻域操作更有效、下一步搜哪里」，指挥下面的局部搜索。</p>
       <p>一句话判断：<b>精确算法管「必须对」的硬约束，启发式/RL 管「越大越好」的软目标。</b></p>
-      <p><a class="lablink" href="/logistics/#packlab">看实验 09：打开「局部搜索精修」看代际提升</a>　<a class="lablink" href="/trends/#hybrid">前沿页 · 混合算法</a></p>
+      <p><a class="lablink" href="/board/#packlab">看实验 09：打开「局部搜索精修」看代际提升</a>　<a class="lablink" href="/trends/#hybrid">前沿页 · 混合算法</a></p>
     </article>
 
     <article class="node" id="s19">
@@ -333,7 +333,7 @@ body.show-math .sym{display:inline}
         <p><b>实验 29 · 带电量路线</b>：变量 = 客户顺序 + 是否中途充电；目标 = 总成本最小；约束 = 每段里程 ≤ 当前电量；成本 = 里程 + 充电罚。真答案 = 穷举 6!×2 = 1440 种。</p>
         <p><b>实验 30 · 电池健康与预警</b>：变量 = 预警阈值；目标 = 误报×110 + 漏报×1800 最小；约束 = 阈值高于报废线；成本 = 误报白检 + 漏报抛锚。真答案 = 扫一遍阈值找谷底（最优区间 69–71%）。</p>
       </div>
-      <p><a class="lablink" href="/logistics/#evlab">实验 27 电耗</a>　·　<a class="lablink" href="/logistics/#chglab">实验 28 充电排班</a>　·　<a class="lablink" href="/logistics/#evvrplab">实验 29 带电量路线</a>　·　<a class="lablink" href="/logistics/#phmlab">实验 30 电池健康</a></p>
+      <p><a class="lablink" href="/ev/#evlab">实验 27 电耗</a>　·　<a class="lablink" href="/ev/#chglab">实验 28 充电排班</a>　·　<a class="lablink" href="/ev/#evvrplab">实验 29 带电量路线</a>　·　<a class="lablink" href="/ev/#phmlab">实验 30 电池健康</a></p>
     </article>
 
     <article class="node" id="s22">
@@ -346,7 +346,7 @@ body.show-math .sym{display:inline}
         <p><b>④ 冷量能不能时移？</b>谷电预冷：先把冷量买足（起始温压到窗口下沿），白天少开冷机。冷量也是「可以提前买」的库存。</p>
       </div>
       <p class="mini" style="color:var(--text-3)">另附：温度记录是审计约束（连续、可追溯），不是可选项。以上全是教学参数，非真实标定。</p>
-      <p><a class="lablink" href="/logistics/#evlab">实验 27 冷链版：选货类 + 开门次数 + 预冷</a>　·　<a class="lablink" href="/logistics/#batt">电池预算分配</a></p>
+      <p><a class="lablink" href="/ev/#evlab">实验 27 冷链版：选货类 + 开门次数 + 预冷</a>　·　<a class="lablink" href="/logistics/#batt">电池预算分配</a></p>
     </article>
 
     <article class="node" id="s23">
@@ -366,13 +366,13 @@ body.show-math .sym{display:inline}
       <div class="nh"><span class="no">24</span><h3>PHM 四问：设备健康管理要问哪四件事</h3><span class="tag">PHM</span></div>
       <p>PHM（故障预测与健康管理）不是「一个算法」，是一条链：<b>数据 → 健康指标 → 退化建模 → 剩多少寿命 → 什么时候修、先修谁</b>。电动化车队四问（第 21 条）讲的是「怎么算」，这条讲「怎么管」。</p>
       <div class="grid2">
-        <p><b>① 退化建模</b>：SOH 随「快充次数、温度、放电深度」掉——给一段历史，估出「每期掉多少」（<a href="/logistics/#phmlab">实验 30</a>）。</p>
-        <p><b>② RUL 预测</b>：从当前 SOH 外推「还剩几个周期到 65%」。<b>线性 vs 加速</b> 两种假设差一倍——预测多准，取决于你假设的退化模型对不对（<a href="/logistics/#rullab">实验 32</a>）。</p>
+        <p><b>① 退化建模</b>：SOH 随「快充次数、温度、放电深度」掉——给一段历史，估出「每期掉多少」（<a href="/ev/#phmlab">实验 30</a>）。</p>
+        <p><b>② RUL 预测</b>：从当前 SOH 外推「还剩几个周期到 65%」。<b>线性 vs 加速</b> 两种假设差一倍——预测多准，取决于你假设的退化模型对不对（<a href="/ev/#rullab">实验 32</a>）。</p>
         <p><b>③ 阈值决策</b>：阈值太低漏报（抛锚赔钱）、太高误报（白检）——总成本 U 型，谷底是最优阈值；且它是<b>成本比</b>的函数（漏报/误报的比值），不是标准值（实验 30）。</p>
-        <p><b>④ 先修谁</b>：一天只能修一个，四个部件都快坏——按「剩余寿命 × 失败损失 vs 维修成本」排，而不是只按「谁最危险」（<a href="/logistics/#repairlab">实验 33</a>）。</p>
+        <p><b>④ 先修谁</b>：一天只能修一个，四个部件都快坏——按「剩余寿命 × 失败损失 vs 维修成本」排，而不是只按「谁最危险」（<a href="/ev/#repairlab">实验 33</a>）。</p>
       </div>
       <p class="mini" style="color:var(--text-3)">边界：不做真实传感器数据集（无真实车队数据）、不做深度学习模型（NN 只到小 MLP）——和本站其它部分同一条边界。</p>
-      <p><a class="lablink" href="/logistics/#phmlab">实验 30 电池健康与预警</a>　·　<a class="lablink" href="/logistics/#rullab">实验 32 RUL 寿命预测</a>　·　<a class="lablink" href="/logistics/#repairlab">实验 33 先修谁</a></p>
+      <p><a class="lablink" href="/ev/#phmlab">实验 30 电池健康与预警</a>　·　<a class="lablink" href="/ev/#rullab">实验 32 RUL 寿命预测</a>　·　<a class="lablink" href="/ev/#repairlab">实验 33 先修谁</a></p>
     </article>
   </section>
   </section>

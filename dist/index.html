@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>强化学习实验台 · 不用装环境，拖一下超参就能看见它学</title>
-<meta name="description" content="五条路线、38 个浏览器内可跑的实验：33 个 AI 实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 14 个、OR-Tools 最优解。每一步能回看、公式会一项项亮起来。零依赖、纯本地、不上传。">
+<meta name="description" content="五条路线、38 个浏览器内可跑的实验：33 个 AI 实验 + 5 个 OR-Tools 求解实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 12 个、OR-Tools 最优解。每一步能回看、公式会一项项亮起来。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
@@ -364,8 +364,8 @@ a.card:hover .cgo{opacity:1}
   <section class="hero">
     <span class="kicker">强化学习实验台 · 中文</span>
     <h1>公式看懂了，<br>为什么还是<em>学不会</em>？</h1>
-    <p>因为中间少了一步：跑起来，看它学。强化学习 6 个 + 遗传算法 2 个 + 神经网络 11 个 + 物流应用 14 个 + OR-Tools 最优解，打开就能玩。</p>
-    <p class="tri">33 个 AI 实验 + 5 个 OR-Tools，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用：垃圾邮件过滤 / 手写数字识别 / 销量预测 / 图片压缩 / 电影推荐 / 小车自动驾驶）、物流应用 14 个（配板、路线、AGV、分拣、禁行、装卸 + 电动货车电耗、充电排班、带电量路线、电池健康与预警、RUL 寿命预测、先修谁、运力供给）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
+    <p>因为中间少了一步：跑起来，看它学。强化学习 6 个 + 遗传算法 2 个 + 神经网络 11 个 + 物流应用 12 个 + OR-Tools 最优解，打开就能玩。</p>
+    <p class="tri">33 个 AI 实验 + 5 个 OR-Tools，全在浏览器里跑：强化学习 6 个（基础机制 / 日常应用 / 2026 前沿）、遗传算法 2 个、神经网络 11 个（5 个基础原理 + 6 个普通应用：垃圾邮件过滤 / 手写数字识别 / 销量预测 / 图片压缩 / 电影推荐 / 小车自动驾驶）、物流应用 12 个（路线配载、装车、AGV、分拣、禁行、运力供给、扰动重优化、争电池；配板与装卸在「轿运车」页，电动化车队在「电动化」页）。<b>不用装 Python、不用配环境、不用 GPU、不上传任何数据。</b>拖一下超参，点几下，看策略自己长出来。</p>
     <p class="nomath">数学恐惧？<b>默认打开就是全中文、不带公式。</b>进入任一实验后，右上角有个「数学符号」开关——打开公式会一项一项亮起来给你看，不是一堆死字。</p>
     <div class="hero-cta">
       <a class="btn primary" href="/rl/" style="text-decoration:none">进入强化学习实验 <span class="arr">→</span></a>
@@ -404,9 +404,9 @@ a.card:hover .cgo{opacity:1}
     </div>
     <div class="route-cards" style="margin-top:14px">
       <a class="route-card" href="/logistics/" style="grid-column:1/-1">
-        <span class="rc-kicker">路线 C · 十一个实验</span>
+        <span class="rc-kicker">路线 C · 十二个实验</span>
         <h3>物流应用：装一车货，是一道出了真事的题</h3>
-        <p>轿运车配板、路线与配载、装车序贯决策、AGV 调度、分拣格口、卡车禁行、装卸顺序——同一个业务问题，遗传算法和强化学习各出一招。<b>电动化车队</b>再加四个：电动货车电耗、充电排班、带电量路线、电池健康与预警。页尾加餐 <a href="/ortools/" style="color:var(--acc-2)">OR-Tools</a>：同一道配板题，GA / 穷举 / 分支定界三种做法跑一遍，看「最优解」长什么样。</p>
+        <p>路线与配载、装车序贯决策、AGV 调度、分拣格口、卡车禁行、运力供给、扰动重优化、争电池——同一个业务问题，遗传算法和强化学习各出一招。<b>轿运车（板车）</b>和<b>电动化车队</b>各有一整页：前者 7 个区块（配板 / 装卸 / 轴荷 / 凑板 / 限高），后者 10 个区块（电耗 / 续航 / 排班 / 阈值 / 寿命 / 先修 / 车桩比 / 退役）。页尾加餐 <a href="/ortools/" style="color:var(--acc-2)">OR-Tools</a>：同一道配板题，GA / 穷举 / 分支定界三种做法跑一遍，看「最优解」长什么样。</p>
         <span class="rc-go">进入物流应用 →</span>
       </a>
     </div>
@@ -433,7 +433,7 @@ a.card:hover .cgo{opacity:1}
     <div class="chain">
       <div class="chain-title">一条真实的发货流程 —— 物流实验怎么串起来</div>
       <div class="chain-body">
-        <a class="chain-node" href="/logistics/#packlab"><b>09 配板</b><span>轿运车 8 位板怎么摆</span></a>
+        <a class="chain-node" href="/board/#packlab"><b>09 配板</b><span>轿运车 8 位板怎么摆</span></a>
         <i class="chain-arrow">→</i>
         <a class="chain-node" href="/logistics/#routelab"><b>10 路线配载</b><span>多站配送顺序</span></a>
         <i class="chain-arrow">→</i>
@@ -445,15 +445,15 @@ a.card:hover .cgo{opacity:1}
         <i class="chain-arrow">→</i>
         <a class="chain-node" href="/logistics/#trucklab"><b>14 卡车路线</b><span>绕开禁行去送货</span></a>
         <i class="chain-arrow">→</i>
-        <a class="chain-node" href="/logistics/#orderlab"><b>15 装卸顺序</b><span>叉车按 LIFO 装车</span></a>
+        <a class="chain-node" href="/board/#orderlab"><b>15 装卸顺序</b><span>叉车按 LIFO 装车</span></a>
         <i class="chain-arrow">→</i>
-        <a class="chain-node" href="/logistics/#evlab"><b>27 电耗</b><span>电花在哪了</span></a>
+        <a class="chain-node" href="/ev/#evlab"><b>27 电耗</b><span>电花在哪了</span></a>
         <i class="chain-arrow">→</i>
-        <a class="chain-node" href="/logistics/#chglab"><b>28 充电排班</b><span>几辆车抢 2 个桩</span></a>
+        <a class="chain-node" href="/ev/#chglab"><b>28 充电排班</b><span>几辆车抢 2 个桩</span></a>
         <i class="chain-arrow">→</i>
-        <a class="chain-node" href="/logistics/#evvrplab"><b>29 带电量路线</b><span>跑得完再谈最短</span></a>
+        <a class="chain-node" href="/ev/#evvrplab"><b>29 带电量路线</b><span>跑得完再谈最短</span></a>
         <i class="chain-arrow">→</i>
-        <a class="chain-node" href="/logistics/#phmlab"><b>30 电池健康</b><span>SOH 阈值怎么定</span></a>
+        <a class="chain-node" href="/ev/#phmlab"><b>30 电池健康</b><span>SOH 阈值怎么定</span></a>
       </div>
       <p class="chain-note">同一条链上，<b>GA 管「一群方案挑好的」</b>（09/10/14），<b>RL 管「放一步看后果改一次表」</b>（11/12/13），15 是顺带的手艺活；<b>27–30 是电动化车队</b>（电耗 / 充电排班 / 带电量路线 / 电池健康），再加 <a href="/logistics/#dstlab" style="color:var(--acc-2)">扰动与协同层</a>——<b>同一个求解器</b>被扰动后重解一轮。</p>
     </div>
@@ -467,17 +467,23 @@ a.card:hover .cgo{opacity:1}
       <a class="li" href="/rl/#grpolab"><span class="ln">06</span><b>GRPO</b><span class="ld">同一道题采一组，全对全错就白采</span></a>
       <a class="li" href="/ga/#galab"><span class="ln">07</span><b>遗传算法</b><span class="ld">选择 · 交叉 · 变异，一代代靠近答案</span></a>
       <a class="li" href="/ga/#schedlab"><span class="ln">08</span><b>排班</b><span class="ld">8 个班分给 4 个人 · 用 GA 排得合胃口</span></a>
-      <a class="li" href="/logistics/#packlab"><span class="ln">09</span><b>轿运车配板</b><span class="ld">8 位板 · 高车不上层、先卸靠车尾</span></a>
+      <a class="li" href="/board/#packlab"><span class="ln">09</span><b>轿运车配板</b><span class="ld">8 位板 · 高车不上层、先卸靠车尾</span></a>
       <a class="li" href="/logistics/#routelab"><span class="ln">10</span><b>路线与配载</b><span class="ld">先跑哪条路 + 这趟车装什么</span></a>
       <a class="li" href="/logistics/#loadlab"><span class="ln">11</span><b>装车序贯决策</b><span class="ld">放一个托盘、看后果、改表</span></a>
       <a class="li" href="/logistics/#agvlab"><span class="ln">12</span><b>AGV 调度</b><span class="ld">两台小车 · 互相别挡道</span></a>
       <a class="li" href="/logistics/#sortlab"><span class="ln">13</span><b>分拣格口</b><span class="ld">包裹该进哪个口 · 边分边学</span></a>
       <a class="li" href="/logistics/#trucklab"><span class="ln">14</span><b>卡车路线</b><span class="ld">禁行路网 · 大车绕路</span></a>
-      <a class="li" href="/logistics/#orderlab"><span class="ln">15</span><b>装卸顺序</b><span class="ld">先装进去的最后出来 · LIFO</span></a>
-      <a class="li" href="/logistics/#evlab"><span class="ln">27</span><b>电动货车电耗</b><span class="ld">电花在哪了 · 快跑 vs 充电 vs 迟到</span></a>
-      <a class="li" href="/logistics/#chglab"><span class="ln">28</span><b>充电排班</b><span class="ld">几辆车抢 2 个桩 · 谁先充</span></a>
-      <a class="li" href="/logistics/#evvrplab"><span class="ln">29</span><b>带电量路线</b><span class="ld">跑得完再谈最短 · 中途补电</span></a>
-      <a class="li" href="/logistics/#phmlab"><span class="ln">30</span><b>电池健康与预警</b><span class="ld">SOH 掉到多少去检修 · 误报 vs 漏报</span></a>
+      <a class="li" href="/board/#orderlab"><span class="ln">15</span><b>装卸顺序</b><span class="ld">先装进去的最后出来 · LIFO</span></a>
+      <a class="li" href="/ev/#evlab"><span class="ln">27</span><b>电动货车电耗</b><span class="ld">电花在哪了 · 快跑 vs 充电 vs 迟到</span></a>
+      <a class="li" href="/ev/#chglab"><span class="ln">28</span><b>充电排班</b><span class="ld">几辆车抢 2 个桩 · 谁先充</span></a>
+      <a class="li" href="/ev/#evvrplab"><span class="ln">29</span><b>带电量路线</b><span class="ld">跑得完再谈最短 · 中途补电</span></a>
+      <a class="li" href="/ev/#phmlab"><span class="ln">30</span><b>电池健康与预警</b><span class="ld">SOH 掉到多少去检修 · 误报 vs 漏报</span></a>
+      <a class="li" href="/ev/#rullab"><span class="ln">32</span><b>RUL 寿命预测</b><span class="ld">还剩几个周期 · 线性 vs 加速外推</span></a>
+      <a class="li" href="/ev/#repairlab"><span class="ln">33</span><b>先修谁</b><span class="ld">一天只修一个 · 期望损失</span></a>
+      <a class="li" href="/logistics/#fleetcap"><span class="ln">31</span><b>运力供给</b><span class="ld">30 单 8 台车够不够 · 缺几台</span></a>
+      <a class="li" href="/ev/#rullab"><span class="ln">32</span><b>RUL 寿命预测</b><span class="ld">还剩几个周期 · 线性 vs 加速外推</span></a>
+      <a class="li" href="/ev/#repairlab"><span class="ln">33</span><b>先修谁</b><span class="ld">一天只修一个 · 期望损失</span></a>
+      <a class="li" href="/logistics/#fleetcap"><span class="ln">31</span><b>运力供给</b><span class="ld">30 单 8 台车够不够 · 缺几台</span></a>
       <a class="li" href="/nn/#nn16"><span class="ln">16</span><b>一个神经元</b><span class="ld">一条线怎么分两类 · 梯度下降</span></a>
       <a class="li" href="/nn/#nn17"><span class="ln">17</span><b>XOR</b><span class="ld">一条线分不开 · 需要隐藏层</span></a>
       <a class="li" href="/nn/#nn18"><span class="ln">18</span><b>反向传播</b><span class="ld">误差倒着传给每个权重</span></a>
@@ -536,7 +542,7 @@ a.card:hover .cgo{opacity:1}
 </div>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","url":"https://labplay.dev/","name":"强化学习实验台","description":"38 个浏览器内可运行的实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 14 个，外加 5 个 OR-Tools 最优解对照。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://labplay.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://labplay.dev/path/","name":"学习路径"},{"@type":"WebPage","url":"https://labplay.dev/ortools/","name":"OR-Tools 实验"}]}
+{"@context":"https://schema.org","@type":"WebSite","url":"https://labplay.dev/","name":"强化学习实验台","description":"38 个浏览器内可运行的实验：强化学习 6 个、遗传算法 2 个、神经网络 11 个、物流应用 12 个，外加 5 个 OR-Tools 最优解对照。零依赖、纯本地、不上传。","inLanguage":"zh-CN","hasPart":[{"@type":"WebPage","url":"https://labplay.dev/wiki/","name":"知识库"},{"@type":"WebPage","url":"https://labplay.dev/path/","name":"学习路径"},{"@type":"WebPage","url":"https://labplay.dev/ortools/","name":"OR-Tools 实验"}]}
 </script>
 <script type="module" src="/assets/rl-core.js"></script>
 <script type="module" src="/assets/nav.js"></script>
