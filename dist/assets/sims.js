@@ -650,6 +650,11 @@ export const PACK_TRUCKS = {
 
 export const GA_PACK = {
   nSlots: 8,
+  // 车型规则（教学阈值，行业口径）：车宽 > 1.95m 或车长 > 5.2m → 占 2 个位；车高 > 1.8m → 不能放上层
+  slotStd: { L: 4.8, W: 1.85, H: 1.5 },
+  bigWidth: 1.95,
+  bigLength: 5.2,
+  tallH: 1.8,
   pop: 12,
   elite: 2,
   crossRate: 0.8,
@@ -665,16 +670,19 @@ export const GA_PACK = {
     { row: 0, col: 0, zone: 1 }, { row: 0, col: 1, zone: 2 }, { row: 0, col: 2, zone: 3 }, { row: 0, col: 3, zone: 4 },
     { row: 1, col: 0, zone: 1 }, { row: 1, col: 1, zone: 2 }, { row: 1, col: 2, zone: 3 },
   ],
-  // 8 辆轿车：重量（百公斤）· 目的地（4=最先卸，越靠车尾）· 车高（高车不能放上层）
+  // 8 辆车：重量（百公斤）· 目的地（4=最先卸，越靠车尾）· 车型（决定长宽高、占几个位、能不能上层）
+  //   ★ 真实口径（行业标准轮位按轿车外廓：长 4.8m × 宽 1.85m × 高 1.5m）：
+  //     车长 > 5.2m 或车宽 > 1.95m 的（中大型 SUV / MPV）→ 占 2 个位；车高 > 1.8m 的不能放上层。
+  // ★ 7 辆车（含 1 辆大 SUV 占 2 位）→ 正好占满 8 位：7 车 + 1 大车多占 1 位 = 8
   cars: [
-    { kg: 180, dest: 4, tall: false },
-    { kg: 200, dest: 4, tall: false },
-    { kg: 160, dest: 3, tall: false },
-    { kg: 240, dest: 3, tall: true },
-    { kg: 170, dest: 2, tall: false },
-    { kg: 260, dest: 2, tall: true },
-    { kg: 190, dest: 1, tall: false },
-    { kg: 210, dest: 1, tall: false },
+    { kg: 180, dest: 4, model: 'compact',  L: 4.5, W: 1.8, H: 1.45 },
+    { kg: 200, dest: 4, model: 'sedan',    L: 4.8, W: 1.85, H: 1.5 },
+    { kg: 160, dest: 3, model: 'compact',  L: 4.4, W: 1.78, H: 1.42 },
+    { kg: 240, dest: 3, model: 'suv',      L: 4.9, W: 1.95, H: 1.75 },
+    { kg: 170, dest: 2, model: 'sedan',    L: 4.8, W: 1.85, H: 1.5 },
+    { kg: 260, dest: 2, model: 'suv',      L: 5.1, W: 2.0, H: 1.8 },
+    { kg: 190, dest: 1, model: 'sedan',    L: 4.9, W: 1.88, H: 1.55 },
+    { kg: 210, dest: 1, model: 'mpv',      L: 5.0, W: 1.95, H: 1.75 },
   ],
 };
 
@@ -698,32 +706,50 @@ export function makeGaPack(overrides) {
   // 一辆车放到某个位子的「硬伤」数（0 = 合规）
   function placeIssues(car, slot) {
     let v = 0;
-    // ① 高车不能放上层（限高）
-    if (car.tall && slot.row === 0) v += 1;
-    // ② 先卸的放靠车尾：dest 越大越先卸 → 位子的 zone 越大越靠车尾
-    if (car.dest < slot.zone) v += 1;
+    if (car.H > cfg.tallH && slot.row === 0) v += 1;        // 高车（>1.8m）不能放上层
+    if (car.dest < slot.zone) v += 1;                        // 先卸的靠车尾
     return v;
   }
+  function isBig(car) { return car.W > cfg.bigWidth || car.L > cfg.bigLength; }
 
   function evaluate(perm) {
-    let tallUp = 0, orderBad = 0, up = 0, dn = 0;
+    let tallUp = 0, orderBad = 0, up = 0, dn = 0, bigOn1 = 0, overlap = 0;
+    // 大车（宽>1.95 或长>5.2）占 2 个位：它会「吃掉」同一层相邻的下一个位子（col+1）
+    const taken = {};
     for (let s = 0; s < n; s++) {
       const p = cars[perm[s]];
       const slot = slots[s];
-      if (p.tall && slot.row === 0) tallUp++;            // 高车上层（超限）
-      if (p.dest < slot.zone) orderBad++;                // 后卸的堵了先卸的
-      if (slot.row === 0) up += p.kg; else dn += p.kg;   // 上/下层总重
+      if (p.H > cfg.tallH && slot.row === 0) tallUp++;      // 高车上层（超限）
+      if (p.dest < slot.zone) orderBad++;                   // 先卸被堵
+      if (isBig(p)) {
+        bigOn1++;
+        // 占两个位：本格 + 同层右侧一格
+        const key2 = slot.row + ':' + (slot.col + 1);
+        if (slot.col + 1 < 4) {
+          if (taken[key2]) overlap++;   // 那格已经被别人占了 → 挤占
+          taken[key2] = true;
+        }
+      }
+      if (slot.row === 0) up += p.kg; else dn += p.kg;
+    }
+    // 检查：每个位子如果被大车「占掉」了，而它自己还停了车 → 也多算一次挤占
+    for (let s = 0; s < n; s++) {
+      const slot = slots[s];
+      const k = slot.row + ':' + slot.col;
+      if (taken[k] && !isBig(cars[perm[s]])) overlap++;
     }
     const diff = Math.abs(up - dn);
     const sidePen = diff / 1000;
+    // 注：大车「占 2 位」在这里只做运力统计（bigOn1），不参与适应度——否则 8 车 8 位永远有 1 次挤占、满分不可达。
+    //   教学点：大车会让「这趟能装几辆」变少（运力），但不影响「怎么摆合规」。
     const penalty = sidePen + tallUp * 0.8 + orderBad * 0.8;
     const fit = Math.max(0, 100 - penalty * 10);
     const bad = [];
     for (let s = 0; s < n; s++) {
       const p = cars[perm[s]], slot = slots[s];
-      bad.push({ tallUp: p.tall && slot.row === 0, order: p.dest < slot.zone });
+      bad.push({ tallUp: p.H > cfg.tallH && slot.row === 0, order: p.dest < slot.zone, big: isBig(p), overlap: taken[slot.row + ':' + slot.col] && !isBig(p) });
     }
-    return { fit, penalty, sidePen, tallUp, orderBad, up, dn, load: { up, dn, diff }, bad };
+    return { fit, penalty, sidePen, tallUp, orderBad, overlap, up, dn, bigOn1, load: { up, dn, diff }, bad };
   }
 
   function randomChromosome() { return randPerm(); }

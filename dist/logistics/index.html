@@ -409,7 +409,7 @@ details.segcfg[open] summary::before{content:"− "}
       <a href="#agvlab"><b>12 AGV</b><span>仓内小车搬运</span></a><i>→</i>
       <a href="#sortlab"><b>13 分拣</b><span>包裹分到格口</span></a><i>→</i>
       <a href="#trucklab"><b>14 卡车路线</b><span>绕开禁行去送货</span></a><i>→</i>
-      <a href="#orderlab"><b>15 装卸顺序</b><span>叉车按 LIFO 装车</span></a>
+      <a href="#orderlab"><b>15 装卸顺序</b><span>轿运车 先下后上</span></a>
     </div>
     <p class="flowbar-note">这一页的七个实验按编号 09–15 排，顺序和真实业务不完全一致——先看这条链的先后：<b>先把托盘摆好（配板）→ 定送哪几家（路线配载）→ 往车上放（装车 RL）→ 仓内搬运（AGV）→ 出库分拣（格口）→ 上路绕禁行（卡车路线）→ 最后按先装后卸装车（装卸）</b>。</p>
   </div>
@@ -439,8 +439,8 @@ details.segcfg[open] summary::before{content:"− "}
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
       <p><b>① 基因是什么？</b>一个排列——8 个位子各放几号车。第 i 位写「第 i 个位子放第几号车」，一共 8! = 40320 种摆法。</p>
-      <p><b>② 适应度怎么算？</b>从 100 分开始，<b>每有一处违规就扣分</b>：高车被放到上层（超高）、先卸的车被排到前面堵路（序）、上下层总重差每 100kg 扣 1 分。</p>
-      <p><b>③ 怎么推进？</b>和实验 07 一样：<b>选适应度高的当父母 → 交叉（互换几个位子的车）→ 变异（对调两个位子）→ 下一代</b>。</p>
+      <p><b>② 适应度怎么算？</b>从 100 分开始，<b>每有一处违规就扣分</b>：高车（&gt;1.8m）被放到上层（超高）、先卸的车被排到前面堵路（序）、上下层总重差每 100kg 扣 1 分。</p>
+      <p><b>③ 怎么推进？</b>和实验 07 一样：<b>选适应度高的当父母 → 交叉（互换几个位子的车）→ 变异（对调两个位子）→ 下一代</b>。车有<b>车型</b>：紧凑轿车 · 中型轿车 · SUV · MPV —— <b>车高 &gt; 1.8m 不能放上层</b>，<b>车宽 &gt; 1.95m 或车长 &gt; 5.2m 占 2 个位</b>（行业里大 SUV 按两个位算钱）。</p>
       </div>
       <details class="math" id="m9">
         <summary class="mx"><b>数学版</b>：适应度 = 100 − 偏载 − 违规惩罚（点右侧「播放」看它一步步长出来）</summary>
@@ -680,20 +680,20 @@ details.segcfg[open] summary::before{content:"− "}
   <section class="sec" id="orderlab">
     <div class="sec-h">
       <span class="sec-n">实验 15 · 应用</span>
-      <h2>装车顺序 + 卸车顺序：先装进去的，最后才出来</h2>
+      <h2>轿运车装卸：先下后上、先上后下，先卸的靠车尾</h2>
     </div>
-    <p class="sec-sub">车厢像一根管子：<b>先装进去的在最里面，最后装的靠在车门</b>（LIFO）。所以「<b>后送的先装、先送的后装</b>」——到第一个站点就能把门口的货直接卸掉。点「装车」看叉车推进去，点「卸车」看一个站点一个站点地把货卸掉。</p>
+    <p class="sec-sub">轿运车是<b>双层平台</b>：装车<b>先下后上</b>（先把下层装满，再装上层），卸车反过来<b>先上后下</b>；同一层里<b>先卸的靠车尾、最后卸的靠车头</b>——到站不用挪别的车。点「装车」看车从车尾开进去，点「卸车」看一站一站地卸。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
-      <p><b>① 装车顺序？</b>叉车从车门把托盘推进车厢深处——最后一个送的（最远的站）先装，放最里面。</p>
-      <p><b>② 卸车顺序？</b>到站时，司机卸「靠车门」的那一批（最先送的那站），不用挪动里面的货。</p>
-      <p><b>③ 为什么重要？</b>顺序装反了，第一个站就得把半个车厢的货搬出来再放回去——时间、压损、投诉全来了。</p>
+      <p><b>① 装车顺序？</b><b>先下后上</b>：先把下层装满，再装上层（上层要液压升降）。同层里<b>最后卸的靠车头、最先卸的靠车尾</b>。</p>
+      <p><b>② 卸车顺序？</b>反过来——<b>先上后下</b>：先卸上层，再卸下层；同层里先卸车尾那一排，不用动别的车。</p>
+      <p><b>③ 为什么重要？</b>顺序装反了，第一个站就得先把上层或车尾的挪开——时间、压损、投诉全来了；上层还承不了重车（高车/重车放底层）。</p>
       </div>
     </div>
     <div class="stepper" id="orderStep">
       <div class="ga-left">
-        <canvas id="orderBoard" class="board" width="420" height="420" role="img" aria-label="装车与卸车顺序：车厢里 6 个货位，叉车逐个推进、到站逐个卸下"></canvas>
+        <canvas id="orderBoard" class="board" width="420" height="420" role="img" aria-label="轿运车双层平台装卸：上层/下层 × 3 列，车从车尾进出，先下后上装、先上后下卸"></canvas>
       </div>
       <div class="stepper-side">
         <div class="what" id="orderWhat" aria-live="polite"></div>
@@ -703,8 +703,8 @@ details.segcfg[open] summary::before{content:"− "}
           <div class="stat"><span class="k">现在到</span><span class="v" id="orderStop">—</span></div>
         </div>
         <div class="stepctl">
-          <button class="btn primary" id="orderLoad">装车（叉车推进）</button>
-          <button class="btn" id="orderUnload">卸车（到站卸货）</button>
+          <button class="btn primary" id="orderLoad">装车（先下后上）</button>
+          <button class="btn" id="orderUnload">卸车（先上后下）</button>
           <button class="btn" id="orderReset">重来</button>
         </div>
       </div>

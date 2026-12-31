@@ -59,6 +59,7 @@ const PACK = (() => {
   const STOP_COLOR = { 1: '#ff5a3c', 2: '#ffb02e', 3: '#5aa2ff', 4: '#8b93a1' };
   // 轿运车：颜色=目的地（4=红 最先卸 → 1=灰 最后卸）
   const DEST_COLOR = { 1: '#8b93a1', 2: '#5aa2ff', 3: '#ffb02e', 4: '#ff5a3c' };
+  const MODEL_LABEL = { compact: '紧凑轿车', sedan: '中型轿车', suv: 'SUV', mpv: 'MPV' };
 
   // 车厢俯视图几何：先把「车厢轮廓 + 货位网格」画出来（7 位板 = 右列第 4 格空着），
   // 再把「托盘（当前方案）」叠到格子里 —— 托盘有脚、有重量条，不再是一排色块。
@@ -70,7 +71,7 @@ const PACK = (() => {
     const t = truckNow();
     const cabW = 74, cabGap = 6, cabAcross = cabW + cabGap;
     const boxX = padX + cabAcross, boxW = w - padX * 2 - cabAcross;
-    const boxY = 124, boxH = h - boxY - 78;
+    const boxY = 134, boxH = h - boxY - 84;
     const cols = 4;
     const gx0 = boxX + 22, gx1 = boxX + boxW - 6;
     const gw = (gx1 - gx0) / cols;
@@ -133,6 +134,10 @@ const PACK = (() => {
     ctx.fillText(g.truck.label, g.boxX, g.boxY - 40);
     ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
     ctx.fillText(`上层 2+2 · 下层 2+2 = ${g.truck.slots} 位（上层/下层 × 主车/挂车）`, g.boxX, g.boxY - 24);
+    ctx.fillStyle = COL.warn; ctx.font = '8px ui-monospace,Menlo,monospace';
+    ctx.fillText('高 > 1.8m 不能上层 · 宽 > 1.95m 或长 > 5.2m 占 2 位', g.boxX, g.boxY - 12);
+    ctx.fillStyle = COL.warn; ctx.font = '8px ui-monospace,Menlo,monospace';
+    ctx.fillText('高 > 1.8m 不能上层 · 宽 > 1.95m 或长 > 5.2m 占 2 位', g.boxX, g.boxY - 12);
 
     // 左右方向标注
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
@@ -206,12 +211,19 @@ const PACK = (() => {
       ctx.fillStyle = '#0a0b0e';
       ctx.beginPath(); ctx.arc(bx + bw * 0.22, by + bh - 2, 3.4, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(bx + bw * 0.78, by + bh - 2, 3.4, 0, Math.PI * 2); ctx.fill();
-      // 车号 + 重量
+      // 车号 + 车型 + 重量
       ctx.fillStyle = COL.text; ctx.font = 'bold 11px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('#' + (pi + 1), cx - 4, cy - 8);
       ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
-      ctx.fillText(car.kg + 'kg', cx, cy + 6);
+      const mdl = MODEL_LABEL[car.model] || car.model || '';
+      ctx.fillText(mdl, cx, cy + 5);
+      if (car.W > 1.95 || car.L > 5.2) {
+        ctx.fillStyle = COL.warn; ctx.font = 'bold 8px ui-monospace,Menlo,monospace';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillText('占2位', cx + slotW / 2 - 6, cy + g.gh / 2 - 8);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      }
       // 目的地小徽标（右上）
       ctx.fillStyle = destCol; ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
       ctx.textAlign = 'right'; ctx.textBaseline = 'top';

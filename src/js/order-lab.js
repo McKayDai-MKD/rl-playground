@@ -1,28 +1,33 @@
 import { $, COL } from './rl-core.js';
 
 /* ================================================================= 15 装车顺序 + 卸车顺序 ==
-   车厢像一根管子（LIFO）：先装进去的在最里面，最后装的靠车门。
-   6 个客户（每站 1 个托盘）按「第 1 站 → 第 6 站」送。
-   装车：叉车从车门推进去 → 最后送的（第 6 站）先进、放最里面；第 1 站最后装、靠车门。
-   卸车：到第 1 站，把门口那个卸掉，后面的依次露出。
-   画布：一条横向车厢（左=车头里，右=车门），6 个货位；一个黄色叉车在门口推进/拉出。
+   轿运车（双层平台）的装卸：
+     · 装车顺序：先下后上 —— 先把「下层」装满，再装「上层」；
+     · 卸车顺序：反过来 —— 先卸上层、再卸下层；
+     · 同一层里「先卸的靠车尾、后卸的靠车头」——到站不用挪别的车；
+     · 重车在下层（下层承重），轻车在上层。
+   6 辆车、3 个目的地（1/2/3 站），2 层 × 3 列 = 6 个位。
+   画布：侧视轿运车双层平台（车头在左，车尾在右），每格一辆车。
    ========================================================================= */
 
 const ORDER = (() => {
   const board = $('orderBoard');
   const ctx = board.getContext('2d');
   const N = 6;
-  // 每站一个托盘：站序 1..6（1 最先送），重量不同
-  const stops = [
-    { n: 1, kg: 200 }, { n: 2, kg: 500 }, { n: 3, kg: 300 },
-    { n: 4, kg: 700 }, { n: 5, kg: 400 }, { n: 6, kg: 600 },
+  const cars = [
+    { n: 1, kg: 180, model: '轿' }, { n: 1, kg: 160, model: '轿' },
+    { n: 2, kg: 240, model: 'SUV' }, { n: 2, kg: 170, model: '轿' },
+    { n: 3, kg: 210, model: 'MPV' }, { n: 3, kg: 190, model: '轿' },
   ];
   const COLORS = ['#ff5a3c', '#ffb02e', '#5aa2ff', '#35d07f', '#b78bff', '#ff8368'];
-  // 车厢：6 个位子，索引 0 = 最里面（靠车头），N-1 = 靠车门
-  let slot = new Array(N).fill(null);   // 每个位子放的是几号站（stop.n）
-  let loaded = 0;     // 已装（1..6）
-  let unloaded = 0;   // 已卸
-  let fork = null;    // 叉车位置 {x, y} 或 null
+
+  // 位子：2 层（0=上层 / 1=下层）× 3 列（0=靠车头，2=靠车尾）
+  const SLOTS = [];
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) SLOTS.push({ row, col });
+  let slot = new Array(N).fill(null);
+  let loaded = 0;
+  let unloaded = 0;
+  let moving = null;
   let busy = false;
 
   function sizeCanvas(c) {
@@ -35,127 +40,98 @@ const ORDER = (() => {
     return [w, h];
   }
 
-  // 位子几何：车厢横放，左=车头（最里面），右=车门
   function geom(w, h) {
-    const pad = 22, top = 86, boxH = h - top - 60;
-    const boxW = w - pad * 2;
-    const slotW = boxW / N;
+    const pad = 18, cabW = 62;
+    const boxX = pad + cabW + 8, boxW = w - pad * 2 - cabW - 8;
+    const boxY = 74, boxH = h - boxY - 54;
+    const colW = boxW / 3;
+    const rowY = [boxY + boxH * 0.06, boxY + boxH * 0.54];
+    const gh = boxH * 0.36;
     return {
-      pad, top, boxH, boxW,
-      x: (i) => pad + i * slotW,           // 第 i 个位子左边界
-      slotW,
-      // 位子中心
-      cx: (i) => pad + i * slotW + slotW / 2,
-      cy: () => top + boxH / 2,
-      doorX: w - pad,                       // 车门（右边缘）
+      pad, cabW, boxX, boxW, boxY, boxH, colW, rowY, gh,
+      cx: (col) => boxX + col * colW + colW / 2,
+      cy: (row) => rowY[row] + gh / 2,
+      doorX: boxX + boxW - 4,
     };
   }
 
-  function drawBoard(opts) {
-    const o = opts || {};
+  function drawBoard() {
     const [w, h] = sizeCanvas(board);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = COL.surface; ctx.fillRect(0, 0, w, h);
     const g = geom(w, h);
 
-    // ============ ① 车厢剖面（侧视图）：车头在左（封闭），车门在右（开口） ============
-    // 车顶 + 地板：两条粗线，把「车厢」框出来
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(g.pad + 6, g.top); ctx.lineTo(g.pad + g.boxW, g.top);            // 车顶
-    ctx.moveTo(g.pad + 6, g.top + g.boxH); ctx.lineTo(g.pad + g.boxW, g.top + g.boxH); // 地板
-    ctx.stroke();
-    // 车头（左侧竖墙 + 小鼻子）
-    ctx.beginPath(); ctx.moveTo(g.pad + 6, g.top); ctx.lineTo(g.pad + 6, g.top + g.boxH); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
-    ctx.beginPath(); ctx.roundRect(g.pad - 10, g.top + g.boxH * 0.30, 14, g.boxH * 0.40, 4); ctx.fill();
-    ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
-    // 车门（右侧开口，两条斜线像敞开的门）
-    ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(g.pad + g.boxW, g.top + 4); ctx.lineTo(g.pad + g.boxW + 12, g.top - 8);
-    ctx.moveTo(g.pad + g.boxW, g.top + g.boxH - 4); ctx.lineTo(g.pad + g.boxW + 12, g.top + g.boxH + 8);
-    ctx.stroke();
+    // ① 车头（驾驶室，侧视）
+    const cabX = g.pad, cabY = g.boxY + g.boxH * 0.06, cabH = g.boxH * 0.82;
+    ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.strokeStyle = COL.line2; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(cabX, cabY, g.cabW, cabH, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(90,162,255,.18)';
+    ctx.beginPath(); ctx.roundRect(cabX + 8, cabY + 10, g.cabW * 0.5, 24, 4); ctx.fill();
+    ctx.fillStyle = COL.warn;
+    ctx.beginPath(); ctx.arc(cabX + 9, cabY + cabH - 14, 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0a0b0e';
+    ctx.beginPath(); ctx.arc(cabX + 16, cabY + cabH, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cabX + g.cabW - 14, cabY + cabH, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = COL.text2; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('车头', cabX + g.cabW / 2, cabY + cabH * 0.66);
+
+    // ② 双层平台
+    ctx.strokeStyle = COL.line2; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(g.boxX - 4, g.rowY[0] + g.gh + 4); ctx.lineTo(g.boxX + g.boxW, g.rowY[0] + g.gh + 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(g.boxX - 4, g.rowY[1] + g.gh + 4); ctx.lineTo(g.boxX + g.boxW, g.rowY[1] + g.gh + 4); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1.4;
+    for (const px of [g.boxX - 2, g.boxX + g.boxW, g.boxX + 2 * g.colW]) {
+      ctx.beginPath(); ctx.moveTo(px, g.boxY + 4); ctx.lineTo(px, g.boxY + g.boxH - 4); ctx.stroke();
+    }
+    // 层标注：竖排单字（上 / 下），放平台左侧
+    ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('上', g.boxX - 8, g.rowY[0] + g.gh / 2);
+    ctx.fillText('下', g.boxX - 8, g.rowY[1] + g.gh / 2);
+    // 方向标注
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('车头（最里面）', g.pad + 2, g.top - 14);
-    ctx.textAlign = 'right';
-    ctx.fillText('车门（最后装 / 先卸）', g.doorX - 2, g.top - 14);
+    ctx.fillText('← 车头', g.boxX, g.boxY - 12);
+    ctx.textAlign = 'right'; ctx.fillText('车尾 →', g.boxX + g.boxW, g.boxY - 12);
 
-    // ============ ② 6 个货位（虚线格）+ 编号 ============
+    // ③ 位子 + 车
+    const cw = g.colW - 10, ch = g.gh - 12;
     for (let i = 0; i < N; i++) {
-      const x = g.x(i), cw = g.slotW;
-      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.roundRect(x + 4, g.top + 6, cw - 8, g.boxH - 12, 5); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('位' + (i + 1), g.cx(i), g.top + g.boxH - 4);
+      const s = SLOTS[i];
+      const cx = g.cx(s.col), cy = g.cy(s.row);
+      ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.roundRect(cx - cw / 2, cy - ch / 2, cw, ch, 5); ctx.stroke(); ctx.setLineDash([]);
+      const ci = slot[i];
+      if (ci == null) continue;
+      const car = cars[ci];
+      const col = COLORS[ci % COLORS.length];
+      const bw = cw - 6, bh = ch - 6;
+      const bx = cx - bw / 2, by = cy - bh / 2;
+      ctx.fillStyle = col + '30'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col + '22';
+      ctx.beginPath();
+      ctx.moveTo(bx + bw * 0.16, by + bh * 0.3); ctx.lineTo(bx + bw * 0.7, by + bh * 0.3);
+      ctx.lineTo(bx + bw * 0.84, by + bh * 0.52); ctx.lineTo(bx + bw * 0.1, by + bh * 0.52); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0a0b0e';
+      ctx.beginPath(); ctx.arc(bx + bw * 0.24, by + bh - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + bw * 0.76, by + bh - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COL.text; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('站' + car.n, cx, cy - 8);
+      ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
+      ctx.fillText(car.model + ' ' + car.kg + 'kg', cx, cy + 5);
+    }
+    if (moving) {
+      const col = COLORS[moving.car % COLORS.length];
+      ctx.fillStyle = col + '55'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(moving.x - cw / 2 + 2, moving.y - ch / 2 + 2, cw - 6, ch - 6, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = COL.text; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('站' + cars[moving.car].n, moving.x, moving.y);
     }
 
-    // ============ ③ 货位上的托盘（当前装载状态） ============
-    for (let i = 0; i < N; i++) {
-      const x = g.x(i), cw = g.slotW;
-      const stop = slot[i];
-      if (stop != null) {
-        const data = stops.find((s) => s.n === stop);
-        const cc = COLORS[stop - 1];
-        // 托盘（带托盘脚的箱子：底部一条浅色底座）
-        const bx = x + 8, by = g.top + 12, bw = cw - 16, bh = g.boxH - 26;
-        ctx.fillStyle = cc + '30';
-        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.fill();
-        ctx.strokeStyle = cc; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.stroke();
-        // 托盘脚（底部横条）
-        ctx.fillStyle = cc + '88';
-        ctx.fillRect(bx + 2, by + bh - 5, bw - 4, 4);
-        ctx.fillStyle = COL.text; ctx.font = 'bold 10px ui-monospace,Menlo,monospace';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('站' + stop, g.cx(i), g.cy() - 4);
-        ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.fillStyle = COL.text2;
-        ctx.fillText(data.kg + 'kg', g.cx(i), g.cy() + 9);
-      }
-    }
-
-    // 叉车（黄色小方块）+ 叉上的货（推/拉的托盘）
-    if (fork) {
-      ctx.fillStyle = COL.warn;
-      ctx.beginPath(); ctx.roundRect(fork.x - 12, fork.y - 9, 24, 18, 4); ctx.fill();
-      ctx.fillStyle = '#1a1206'; ctx.font = 'bold 8px ui-monospace,Menlo,monospace';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('叉车', fork.x, fork.y);
-      if (fork.cargo) {
-        const cc = COLORS[fork.cargo - 1];
-        ctx.fillStyle = cc + '44';
-        ctx.beginPath(); ctx.roundRect(fork.x - 15, fork.y - 34, 30, 20, 4); ctx.fill();
-        ctx.strokeStyle = cc; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.fillStyle = COL.text; ctx.font = 'bold 9px ui-monospace,Menlo,monospace';
-        ctx.fillText('站' + fork.cargo, fork.x, fork.y - 24);
-      }
-    }
-
-    // 叉车走过的轨迹（虚线）
-    if (o.track) {
-      ctx.strokeStyle = 'rgba(255,176,46,.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(o.track.x1, o.track.y1); ctx.lineTo(o.track.x2, o.track.y2); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    // 顶部读数
-    ctx.fillStyle = COL.text2; ctx.font = '11px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`已装 ${loaded} / ${N}　已卸 ${unloaded} / ${N}`, g.pad, 22);
-    ctx.fillStyle = COL.text3; ctx.font = '9px ui-monospace,Menlo,monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText('LIFO：先装进去的最后出来', w - g.pad, 22);
-  }
-
-  function refresh() {
-    $('orderIn').textContent = loaded + ' / ' + N;
-    $('orderOut').textContent = unloaded + ' / ' + N;
-    const curStop = unloaded < N ? (unloaded + 1) : N;
-    $('orderStop').textContent = unloaded >= N ? '全部送完' : ('第 ' + curStop + ' 站');
+    // ④ 进度
+    ctx.fillStyle = COL.text2; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(`已装 ${loaded}/${N}　已卸 ${unloaded}/${N}`, g.pad, 18);
+    ctx.textAlign = 'right'; ctx.fillStyle = COL.text3;
+    ctx.fillText('装：先下后上 ｜ 卸：先上后下', w - g.pad, 18);
   }
 
   const easeOut = (t) => 1 - Math.pow(1 - t, 3);
@@ -171,78 +147,88 @@ const ORDER = (() => {
     });
   }
 
-  /* ---------- 装车：叉车从车门推进，依次放第 6、5、4、3、2、1 站 ---------- */
+  // 位子 → 站号：靠车头 col0=站3（最后卸）、col1=站2、靠车尾 col2=站1（最先卸）
+  const STATION_BY_COL = [3, 2, 1];
+
+  // 装车：先下后上
   async function loadNext() {
     if (busy) return;
     if (loaded >= N) { $('orderWhat').innerHTML = '<b>已经装满了</b>——点「卸车」看卸货顺序。'; return; }
     busy = true;
-    // 装车顺序：第 6 站先进（放最里面），第 1 站最后装（靠车门）
-    const stopN = N - loaded;       // 6,5,4,3,2,1
-    const progress = loaded + 1;    // 第几个装（1..6）
-    const targetIdx = N - stopN;    // 0,1,2,3,4,5
+    let idx = -1;
+    for (let i = 3; i < 6; i++) if (slot[i] == null) { idx = i; break; }   // 先下层
+    if (idx < 0) for (let i = 0; i < 3; i++) if (slot[i] == null) { idx = i; break; }  // 再上层
+    if (idx < 0) { busy = false; return; }
+    const s = SLOTS[idx];
+    const station = STATION_BY_COL[s.col];
+    let ci = cars.findIndex((c, i) => c.n === station && !slot.includes(i));
+    if (ci < 0) ci = loaded;
+    slot[idx] = ci;
+
     const [w, h] = sizeCanvas(board);
     const g = geom(w, h);
-    // 叉车：从车门进入 → 推进到位子 → 退出
-    const doorX = g.doorX - 18, cy = g.cy();
-    await raf(500, (t) => {
+    const tx = g.cx(s.col), ty = g.cy(s.row);
+    const doorX = g.doorX + 20;
+    await raf(380, (t) => {
       const e = easeOut(t);
-      fork = { x: doorX + (g.cx(targetIdx) - doorX) * e, y: cy, cargo: stopN };
-      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(targetIdx), y2: cy } });
+      moving = { car: ci, x: doorX + (tx - doorX) * e, y: ty };
+      drawBoard();
     });
-    // 放下货
-    slot[targetIdx] = stopN;
+    moving = null;
     loaded++;
-    await raf(260, (t) => {
-      const e = easeOut(t);
-      fork = { x: g.cx(targetIdx) + (doorX - g.cx(targetIdx)) * e, y: cy };
-      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(targetIdx), y2: cy } });
-    });
-    fork = null;
     drawBoard(); refresh();
-    $('orderWhat').innerHTML = `<b>装车</b>：第 <b>${loaded}</b> 个装的是 <b>站${stopN}</b>（${stops.find(s => s.n === stopN).kg}kg）——` +
-      `送站顺序是 1→6，站${stopN} 在<b>第 ${stopN} 站</b>才卸${stopN === N ? '（最后一个卸）' : ''}，所以第 ${progress} 个装、放${targetIdx === 0 ? '最里面' : '位' + (targetIdx + 1)}` +
-      (progress === N ? '，它<b>靠车门</b>、到第 1 站就能直接卸。' : '。');
+    $('orderWhat').innerHTML = `装车（先下后上）：第 <b>${loaded}</b> 个 —— 把 <b>站${station}</b> 的车装进<b>${s.row === 0 ? '上层' : '下层'}</b>` +
+      `（${s.col === 0 ? '靠车头' : s.col === 2 ? '靠车尾' : '中间'}）。${station === 1 ? '它最先卸 → 放最靠车尾。' : station === 3 ? '它最后卸 → 放最靠车头。' : ''}`;
     busy = false;
   }
 
-  /* ---------- 卸车：到第 1 站，把门口（最右）那个卸掉 ---------- */
+  // 卸车：先上后下
   async function unloadNext() {
     if (busy) return;
     if (unloaded >= N) { $('orderWhat').innerHTML = '<b>全部送完了</b>。'; return; }
-    // 找「最靠门、已经装了货」的位子（从右往左）
     let idx = -1;
-    for (let i = N - 1; i >= 0; i--) if (slot[i] != null) { idx = i; break; }
-    if (idx < 0) { $('orderWhat').innerHTML = '<b>车厢是空的</b>——先点「装车」。'; return; }
+    for (let row = 0; row < 2; row++) {
+      for (let col = 2; col >= 0; col--) {
+        const i = row * 3 + col;
+        if (slot[i] != null) { idx = i; break; }
+      }
+      if (idx >= 0) break;
+    }
+    if (idx < 0) { $('orderWhat').innerHTML = '<b>车是空的</b>——先点「装车」。'; return; }
     busy = true;
-    const stopN = slot[idx];
+    const s = SLOTS[idx];
+    const ci = slot[idx];
+    const station = cars[ci].n;
     const [w, h] = sizeCanvas(board);
     const g = geom(w, h);
-    const doorX = g.doorX - 18, cy = g.cy();
-    // 叉车从门口伸进来，把最靠门的货拉出去
-    await raf(420, (t) => {
-      const e = easeOut(t);
-      fork = { x: doorX + (g.cx(idx) - doorX) * e, y: cy };
-      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(idx), y2: cy } });
-    });
+    const tx = g.cx(s.col), ty = g.cy(s.row);
+    const doorX = g.doorX + 20;
     slot[idx] = null;
-    unloaded++;
-    await raf(420, (t) => {
+    await raf(380, (t) => {
       const e = easeOut(t);
-      fork = { x: g.cx(idx) + (doorX - g.cx(idx)) * e, y: cy, cargo: stopN };
-      drawBoard({ track: { x1: doorX, y1: cy, x2: g.cx(idx), y2: cy } });
+      moving = { car: ci, x: tx + (doorX - tx) * e, y: ty };
+      drawBoard();
     });
-    fork = null;
+    moving = null;
+    unloaded++;
     drawBoard(); refresh();
-    $('orderWhat').innerHTML = `<b>卸车</b>：到 <b>第 ${unloaded} 站</b>，卸掉 <b>站${stopN}</b>——` +
-      `它在最靠门的位置（位${idx + 1}）${idx === 0 ? '，这是最后一个' : '，不用挪里面的货，直接拉出来'}。`;
+    $('orderWhat').innerHTML = `卸车（先上后下）：到 <b>第 ${unloaded} 站</b>，卸掉 <b>站${station}</b> 的车 —— 它在<b>${s.row === 0 ? '上层' : '下层'}</b>${s.col === 2 ? '靠车尾' : ''}，` +
+      `${s.col === 2 ? '不用挪别的车' : '要先把车尾的挪开'}。`;
     busy = false;
+  }
+
+  function refresh() {
+    $('orderIn').textContent = loaded + ' / ' + N;
+    $('orderOut').textContent = unloaded + ' / ' + N;
+    const nextStop = unloaded < N ? unloaded + 1 : N;
+    $('orderStop').textContent = unloaded >= N ? '全部送完' : ('第 ' + nextStop + ' 站');
   }
 
   function reset() {
     slot = new Array(N).fill(null);
-    loaded = 0; unloaded = 0; fork = null; busy = false;
-    $('orderWhat').innerHTML = '<span class="big">初始</span>6 个站（每站 1 个托盘），车厢空着。<br>' +
-      '<span class="mini">点「装车」——叉车从车门把「最后送」的站先推进最里面；再点「卸车」——到站时把门口那个拉出来。</span>';
+    loaded = 0; unloaded = 0; moving = null; busy = false;
+    $('orderWhat').innerHTML = '<span class="big">初始</span>6 辆车（3 个目的地，每站 2 辆），轿运车双层平台空着。<br>' +
+      '<span class="mini">点「装车」——<b>先下后上</b>：先把下层装满，再装上层；同一层里 <b>先卸的靠车尾、最后卸的靠车头</b>。<b>重车/高车放下层</b>（下层承重）。再点「卸车」——反过来 <b>先上后下</b>，先卸上层、再下层。</span>';
     drawBoard(); refresh();
   }
 
@@ -253,3 +239,5 @@ const ORDER = (() => {
   reset();
   return {};
 })();
+
+export default ORDER;
