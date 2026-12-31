@@ -94,7 +94,7 @@ const CHG = (() => {
       const yy = by + i * rowH2;
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(8, yy + 4, 3.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = COL.text2; ctx.font = '9.5px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${SHORT[i]} 充${t.need}段 → 时段${end} 完（限${t.deadline}）`, 16, yy + 4);
+      ctx.fillText(`${SHORT[i]}${t.soh < chg.cfg.lowSohThreshold ? '（SOH ' + t.soh + '% 限功率）' : ''} 充${t.need}段 → 时段${end} 完（限${t.deadline}）`, 16, yy + 4);
       ctx.fillStyle = late ? COL.acc : COL.ok; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right';
       ctx.fillText(late ? `迟到 ${end - t.deadline} 段` : '合规', w - 10, yy + 4);
     }
@@ -121,12 +121,13 @@ const CHG = (() => {
         const diff = Math.round(r.totalCost - best.totalCost);
         cmp.innerHTML = `穷举最优 <b>${Math.round(best.totalCost)}</b> 元　你的方案 <b>${Math.round(r.totalCost)}</b> 元` +
           (r.feasible ? (diff > 0 ? `　<span style="color:var(--acc)">差 ${diff} 元</span>` : diff < 0 ? '　（找到更便宜的）' : '　<span style="color:var(--ok)">一样</span>') : '　<span style="color:var(--acc)">（不可行，先消冲突）</span>') +
-          (ga ? `<br><span class="mini">GA 够好解：${Math.round(ga.res.totalCost)} 元 ${ga.res.feasible ? '✓ 合法' : '✗ 有冲突'}——只找「差不多」的，硬约束它管不住；差 ${Math.round(ga.res.totalCost - best.totalCost)} 元</span>` : '');
+          (ga ? `<br><span class="mini">GA 够好解：${Math.round(ga.res.totalCost)} 元 ${ga.res.feasible ? '✓ 合法' : '✗ 有冲突'}——只找「差不多」的，硬约束它管不住；差 ${Math.round(ga.res.totalCost - best.totalCost)} 元</span>` : '') + (best && best.lowSoh ? `<br><span class="mini">SOH 联动：${best.lowSoh} 个时段限功率（3 号车 SOH 72% 只充 8 折）</span>` : '');
       } else cmp.innerHTML = '';
     }
     $('chgWhat').innerHTML = `<b>${cur ? '回看第 ' + (cur.i + 1) + ' 套方案' : '当前排班'}</b>：总费用 <b>${Math.round(r.totalCost)}</b> 元（电费 ${Math.round(r.elec)} + 迟到罚 ${Math.round(r.late)}）` +
       (r.feasible ? '。' : `<span style="color:var(--acc)"> —— 桩冲突 ${r.conflict} 处，同一时刻一个桩只能一辆车。</span>`) +
-      `<br><span class="mini">「穷举最优」把所有 ${chg.bruteForce ? '' : ''}排法搜一遍；「用 GA 找」是同一题的另一条路（带惩罚项，可能不合法）——硬约束（桩冲突）靠穷举保证，不靠罚分碰运气。</span>`;
+      (r.lowSoh ? `　<span style="color:var(--warn)">其中 ${r.lowSoh} 个时段是低健康车限功率充电（SOH<85% 只充 8 折）</span>` : '') +
+      `<br><span class="mini">「穷举最优」把 6400 种排法搜一遍；「用 GA 找」是同一题的另一条路（带惩罚项，可能不合法）——硬约束（桩冲突）靠穷举保证，不靠罚分碰运气。<br>健康度联动：SOH 低于 85% 的车（这里是 3 号车 72%）只充 8 折电量 → 电费按实充算，所以最优方案会把它往便宜的时段排。</span>`;
     drawBoard();
     paintSteplist();
   }

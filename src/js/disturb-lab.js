@@ -15,6 +15,8 @@ const DIST = (() => {
   let active = 0;                  // 0=A 1=B 2=C
   let resA = null, resB = null, resC = null;
   let seen = [false, false, false];
+  let animT = 1;                   // 0..1 条形生长进度（1=完整）
+  let animRaf = 0;
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -83,6 +85,7 @@ const DIST = (() => {
     // 三根横条：原计划 / 直接套 / 重规划
     const vals = sm.rows.map((r) => parseFloat(String(r[1]).replace(/[^\d.]/g, '')) || 0);
     const mx = Math.max(...vals, 1);
+    const grow = Math.max(0, Math.min(1, animT));
     const labels = ['原计划', '直接套', '重规划'];
     const colors = [COL.text2, COL.acc, COL.ok];
     const y0 = 76, barH = 26, gap = 18, x0 = padX + 70, x1 = w - padX - 60;
@@ -91,7 +94,7 @@ const DIST = (() => {
       ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       ctx.fillText(labels[i], x0 - 8, y + barH / 2);
       ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.beginPath(); ctx.roundRect(x0, y, x1 - x0, barH, 6); ctx.fill();
-      const bw = Math.max(4, (vals[i] / mx) * (x1 - x0));
+      const bw = Math.max(4, (vals[i] / mx) * (x1 - x0) * grow);
       ctx.fillStyle = colors[i]; ctx.beginPath(); ctx.roundRect(x0, y, bw, barH, 6); ctx.fill();
       ctx.fillStyle = COL.text; ctx.font = '700 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left';
       ctx.fillText(String(r[1]), x0 + bw + 8, y + barH / 2);
@@ -108,6 +111,7 @@ const DIST = (() => {
   function refresh() {
     const i = active;
     ensure(i);
+    animT = 1;
     const sm = summary(i);
     $('dstWhat').innerHTML = `<b>${sm.title}</b>　${sm.sub}<br><span class="mini">原计划直接套新情况 = ${sm.rows[1][1]}；重规划 = ${sm.rows[2][1]}` + (sm.verdict ? `（${sm.verdict}，重规划多花 ${(-sm.saved).toFixed(1)} ${sm.unit}）` : `（省 ${sm.saved.toFixed(1)} ${sm.unit}）`) + '。点「扰动」按钮看别的环节。</span>';
     $('dstTabA') && $('dstTabA').classList.toggle('on', i === 0);
@@ -116,11 +120,26 @@ const DIST = (() => {
     drawBoard();
   }
 
+  function playAnim() {
+    ensure(active);
+    if (animRaf) cancelAnimationFrame(animRaf);
+    animT = 0;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / 900);
+      animT = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      drawBoard();
+      if (p < 1) animRaf = requestAnimationFrame(tick);
+      else { animT = 1; drawBoard(); animRaf = 0; }
+    };
+    animRaf = requestAnimationFrame(tick);
+  }
   const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
   bind('dstTabA', () => { active = 0; refresh(); });
   bind('dstTabB', () => { active = 1; refresh(); });
   bind('dstTabC', () => { active = 2; refresh(); });
   bind('dstReset', () => { resA = null; resB = null; resC = null; seen = [false, false, false]; active = 0; refresh(); });
+  bind('dstPlay', playAnim);
 
   refresh();
   return { d, refresh };

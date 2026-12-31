@@ -1524,12 +1524,17 @@ export const EV_CHG = {
   ],
   price: [0.35, 0.30, 0.30, 0.45, 0.60],       // 时段电价 元/kWh（教学）
   // 每辆车：要充几个时段（每次 30 分钟）、最晚几点得充完（按 00:00 起算的时段序号）、功率 kW
+  // ★ SOH（电池健康度）：健康度低的电池不许「满功率快充」——充电功率按 soh 打折，实际充入的电量变少，
+  //   于是「need 个时段也充不满」→ 要更早排、花更多时段。这就是「健康进调度」。
   trucks: [
-    { id: 'T1', name: '1 号车', need: 2, deadline: 2, kw: 60 },
-    { id: 'T2', name: '2 号车', need: 1, deadline: 4, kw: 60 },
-    { id: 'T3', name: '3 号车', need: 2, deadline: 4, kw: 60 },
-    { id: 'T4', name: '4 号车', need: 1, deadline: 3, kw: 60 },
+    { id: 'T1', name: '1 号车', need: 2, deadline: 2, kw: 60, soh: 95 },
+    { id: 'T2', name: '2 号车', need: 1, deadline: 4, kw: 60, soh: 88 },
+    { id: 'T3', name: '3 号车', need: 2, deadline: 4, kw: 60, soh: 72 },   // 健康度偏低：限功率
+    { id: 'T4', name: '4 号车', need: 1, deadline: 3, kw: 60, soh: 93 },
   ],
+  // 健康度 < 85 的电池：充电功率打折（教学：每低 1% 打 0.8 折……简化为 0.8 倍充电量）
+  lowSohThreshold: 85,
+  lowSohChargeFactor: 0.8,
   chargers: ['桩 A', '桩 B'],
   latePenalty: 120,       // 每超 1 个时段（30 分钟）罚 120 元（教学）
   kwhPerSlot: 30,         // 每个充电时段充入的电量 kWh（教学：60kW × 0.5h）
@@ -1557,12 +1562,18 @@ export function makeChgSchedule(overrides) {
       if (end > cfg.trucks[i].deadline) { late += (end - cfg.trucks[i].deadline) * cfg.latePenalty; lateBy.push({ i, d: end - cfg.trucks[i].deadline }); }
     }
     // 电费：每个被占用的时段 → kwhPerSlot × 该时段电价
-    let elec = 0, nOcc = 0;
+    // 健康度低的电池：充电功率打折 → 同一时段实际充进的电量更少（但费用按电量算）
+    let elec = 0, nOcc = 0, lowSoh = 0;
     for (let c = 0; c < nC; c++) for (let s = 0; s < nS; s++) {
-      if (occ[c][s] !== null) { elec += cfg.kwhPerSlot * cfg.price[s]; nOcc++; }
+      if (occ[c][s] !== null) {
+        const tk = cfg.trucks[occ[c][s]];
+        const f = (tk.soh != null && tk.soh < cfg.lowSohThreshold) ? cfg.lowSohChargeFactor : 1;
+        elec += cfg.kwhPerSlot * f * cfg.price[s]; nOcc++;
+        if (f < 1) lowSoh++;
+      }
     }
     const totalCost = elec + late;
-    return { occ, conflict, outOfRange, late, lateBy, elec, totalCost, feasible: conflict === 0 && outOfRange === 0, plan };
+    return { occ, conflict, outOfRange, late, lateBy, elec, lowSoh, totalCost, feasible: conflict === 0 && outOfRange === 0, plan };
   }
 
   // 穷举：方案数 = Π 每辆车自由选项数（很小，直接全搜）

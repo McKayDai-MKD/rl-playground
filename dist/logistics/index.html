@@ -11,7 +11,7 @@
 <meta property="og:title" content="物流应用 · 两个算法，同一个业务战场">
 <meta property="og:description" content="五个物流实验：车厢配板（GA）、路线与配载（GA）、装车序贯决策（RL）、AGV 调度（RL）、分拣格口（RL）。">
 <meta property="og:site_name" content="强化学习实验台">
-<meta property="og:image" content="https://labplay.dev/assets/og-image.png">
+<meta property="og:image" content="https://labplay.dev/assets/og-fleet.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -747,7 +747,7 @@ a.card:hover .cgo{opacity:1}
       <div class="grid2">
         <p><b>① 硬约束是什么？</b>同一个桩、同一时段，只能停一辆车。冲突了不是「扣点分」，而是<b>这个排班不合法</b>——所以要靠穷举 / 约束求解保证，不能靠惩罚项碰运气。</p>
         <p><b>② 为什么不用 GA 当主工具？</b>GA 用「冲突罚 999」把硬约束软化了，它能给你一个「差不多好」的解，但可能不合法。<b>真答案用穷举</b>（4 车 × 2 桩 × 5 时段 = 6400 种排法里筛出 1320 种合法，取最便宜的）。</p>
-        <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。</p>
+        <p><b>③ 为什么电价在变？</b>0:00 前段 0.35 元/kWh，凌晨 0.30 最便宜，后面 0.45/0.60 越晚越贵——所以「排得早」不一定最省，得算。另外<b>电池健康度低的 3 号车（SOH 72%）只充 8 折功率</b>——健康度进调度，不是所有车都能满功率快充。</p>
       </div>
     </div>
 
@@ -943,6 +943,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn on" id="dstTabA">A 路线：客户搬家</button>
           <button class="btn" id="dstTabB">B 充电：桩被占</button>
           <button class="btn" id="dstTabC">C 路线：临时插单</button>
+          <button class="btn primary" id="dstPlay">▶ 看动画</button>
           <button class="btn" id="dstReset">重来</button>
         </div>
         <p class="cap">每个环节的「重规划」都是把同一个穷举求解器再跑一遍：约束/数据变了，解就变了。</p>

@@ -42,7 +42,7 @@ for (const p of PAGES) {
 
 // copy assets (js)
 writeFileSync(resolve(DIST, 'assets', 'favicon.svg'), readFileSync(resolve(SRC, 'favicon.svg')));
-for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png']) {
+for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png', 'og-fleet.png']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'img', f)));
 }
 writeFileSync(resolve(DIST, 'site.webmanifest'), readFileSync(resolve(SRC, 'site.webmanifest')));
