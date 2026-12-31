@@ -446,8 +446,16 @@ a.card:hover .cgo{opacity:1}
         <a class="chain-node" href="/logistics/#trucklab"><b>14 卡车路线</b><span>绕开禁行去送货</span></a>
         <i class="chain-arrow">→</i>
         <a class="chain-node" href="/logistics/#orderlab"><b>15 装卸顺序</b><span>叉车按 LIFO 装车</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#evlab"><b>27 电耗</b><span>电花在哪了</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#chglab"><b>28 充电排班</b><span>几辆车抢 2 个桩</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#evvrplab"><b>29 带电量路线</b><span>跑得完再谈最短</span></a>
+        <i class="chain-arrow">→</i>
+        <a class="chain-node" href="/logistics/#phmlab"><b>30 电池健康</b><span>SOH 阈值怎么定</span></a>
       </div>
-      <p class="chain-note">同一条链上，<b>GA 管「一群方案挑好的」</b>（09/10/14），<b>RL 管「放一步看后果改一次表」</b>（11/12/13），15 是顺带的手艺活。</p>
+      <p class="chain-note">同一条链上，<b>GA 管「一群方案挑好的」</b>（09/10/14），<b>RL 管「放一步看后果改一次表」</b>（11/12/13），15 是顺带的手艺活；<b>27–30 是电动化车队</b>（电耗 / 充电排班 / 带电量路线 / 电池健康），再加 <a href="/logistics/#dstlab" style="color:var(--acc-2)">扰动与协同层</a>——<b>同一个求解器</b>被扰动后重解一轮。</p>
     </div>
 
     <div class="lab-index">

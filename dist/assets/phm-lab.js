@@ -8,6 +8,15 @@ import { $, COL } from './rl-core.js';
    拖动阈值滑块 → 看误报/漏报怎么变、总成本怎么变。
    ========================================================================= */
 
+// 调度联动面板的样式（只在本页注入一次）
+(() => {
+  if (document.getElementById('phm-dispatch-style')) return;
+  const st = document.createElement('style');
+  st.id = 'phm-dispatch-style';
+  st.textContent = '.pd-row{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:12px}.pd-row:last-child{border-bottom:0}.pd-k{color:var(--text-2);flex:0 0 auto}.pd-n{color:var(--text);font-family:var(--mono);flex:0 0 auto}.pd-a{color:var(--text-3);font-size:11px;flex:1;min-width:0;text-align:right}';
+  document.head.appendChild(st);
+})();
+
 const PHM = (() => {
   const board = $('phmBoard'); if (!board) return;
   const ctx = board.getContext('2d');
@@ -16,7 +25,7 @@ const PHM = (() => {
   let seed = 20261231;
   let tracks = phm.simulate(seed);
   let sw = phm.sweep(tracks);
-  let thr = 71;                     // 当前阈值（滑块）
+  let thr = 78;                     // 当前阈值（滑块）
   let cur = phm.evaluateThreshold(thr, tracks);
   let busy = false;
 
@@ -125,7 +134,29 @@ const PHM = (() => {
     }
     $('phmWhat').innerHTML = `阈值 <b>${thr}%</b> 时：命中 <b>${r.hit}</b> 辆（真预警）、误报 <b>${r.falseAlarm}</b> 次（白检）、漏报 <b>${r.miss}</b> 次（抛锚）；提前量平均 <b>${r.leadAvg.toFixed(1)}</b> 个周期。` +
       `<br><span class="mini">阈值太低 → 电池快报废了才报警，来不及修 → 漏报；阈值太高 → 好车也被叫去检修 → 误报。总成本先降后升，谷底就是最优阈值。</span>`;
+    paintDispatch(r);
     drawBoard();
+  }
+
+  /* ---------------- 调度联动：SOH 降到阈值以下，车该怎么派 ---------------- */
+  function paintDispatch(r) {
+    const box = $('phmDispatch'); if (!box) return;
+    // 用「最后一年的 SOH」（轨迹末值）判断当前该派哪种车：健康 / 预警 / 报废
+    // 分三档（按末年 SOH）：> 阈值 健康；阈值以下但没报废 预警；≤ 65 报废
+    // 为了让三档都可读：预警档用「在当前阈值下，这一年里曾被报出过、但最后没报废」的车
+    const hist = { healthy: 0, warn: 0, dead: 0 };
+    for (const item of tracks) {
+      const last = item.tr[item.tr.length - 1];
+      if (last <= 65) hist.dead++;
+      else if (last <= thr) hist.warn++;
+      else hist.healthy++;
+    }
+    const rule = [
+      { n: '健康（SOH > ' + thr + '%）', c: hist.healthy, a: '照常派单 · 可快充 · 180 km 长途' },
+      { n: '预警（' + thr + '% ≥ SOH > 65%）', c: hist.warn, a: '改派短途 · 停快充 · 120 km 以内' },
+      { n: '报废（≤ 65%）', c: hist.dead, a: '停用 · 进检修' },
+    ];
+    box.innerHTML = rule.map((x) => `<div class="pd-row"><span class="pd-k">${x.n}</span><b class="pd-n">${x.c} 辆</b><span class="pd-a">${x.a}</span></div>`).join('');
   }
 
   /* ---------------- 交互 ---------------- */
@@ -135,7 +166,7 @@ const PHM = (() => {
   const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
   bind('phmNew', () => { seed = (seed * 7 + 13) % 100000; tracks = phm.simulate(seed); sw = phm.sweep(tracks); refresh(); });
   bind('phmBest', () => { thr = sw.best.thr; if (slider) slider.value = String(thr); if ($('phmThrO')) $('phmThrO').textContent = String(thr); refresh(); });
-  bind('phmReset', () => { thr = 71; if (slider) slider.value = '71'; if ($('phmThrO')) $('phmThrO').textContent = '71'; refresh(); });
+  bind('phmReset', () => { thr = 78; if (slider) slider.value = '78'; if ($('phmThrO')) $('phmThrO').textContent = '78'; refresh(); });
 
   if ($('phmThrO')) $('phmThrO').textContent = String(thr);
   refresh();

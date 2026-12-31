@@ -888,7 +888,7 @@ a.card:hover .cgo{opacity:1}
           <div class="stat"><span class="k">平均提前量</span><span class="v" id="phmLead">—</span></div>
         </div>
         <div class="ctl">
-          <div class="row"><label for="phmSlider">预警阈值</label><input id="phmSlider" type="range" min="66" max="84" step="1" value="71"><output id="phmThrO">71</output></div>
+          <div class="row"><label for="phmSlider">预警阈值</label><input id="phmSlider" type="range" min="66" max="84" step="1"  value="78"><output id="phmThrO">78</output></div>
         </div>
         <div class="stepctl">
           <button class="btn primary" id="phmBest">跳到最优阈值</button>
@@ -896,6 +896,7 @@ a.card:hover .cgo{opacity:1}
           <button class="btn" id="phmReset">重来</button>
         </div>
         <p class="cap" id="phmCompare"></p>
+        <div class="phm-dispatch" id="phmDispatch" aria-label="健康度联动调度"></div>
       </div>
     </div>
     <details class="math" id="mPHM">
