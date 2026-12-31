@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>物流应用 · 强化学习实验台</title>
-<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。五个浏览器内可跑的物流实验。零依赖、纯本地、不上传。">
+<meta name="description" content="物流是强化学习和遗传算法最真实的战场：车厢配板、路线与配载、装车序贯决策、AGV 调度、分拣格口。八个浏览器内可跑的物流实验（7 个物流 + 电动货车电耗）。零依赖、纯本地、不上传。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0a0b0e">
 <meta property="og:type" content="website">
@@ -339,6 +339,18 @@ a.card:hover .cgo{opacity:1}
 .route-card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.6}
 .route-card .rc-go{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--acc)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+
+/* ===== 物流页：一条链的真实顺序（页内导航条） ===== */
+.flowbar{margin:18px 0 2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.flowbar-t{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--acc);margin-bottom:10px}
+.flowbar-b{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.flowbar-b a{display:flex;flex-direction:column;gap:1px;border:1px solid var(--line-2);border-radius:8px;padding:7px 9px;background:var(--surface-2);color:inherit;text-decoration:none;min-width:86px}
+.flowbar-b a:hover{border-color:var(--acc)}
+.flowbar-b a b{font-size:12.5px;color:var(--text);font-weight:600}
+.flowbar-b a span{font-size:10.5px;color:var(--text-3)}
+.flowbar-b i{font-size:13px;color:var(--text-3);font-style:normal}
+.flowbar-note{font-size:12px;color:var(--text-2);margin:10px 0 0;line-height:1.6}
+@media(max-width:560px){.flowbar-b i{display:none}}
 </style>
 </head>
 <body>
@@ -356,6 +368,30 @@ a.card:hover .cgo{opacity:1}
       <span class="chips"><a href="/ga/"><i>→</i>先看遗传算法</a><a href="/rl/"><i>→</i>先看强化学习</a></span>
     </div>
   </section>
+
+  <!-- 一条链的真实顺序：物流页内部的小地图（编号仍按 09–15 排，这里给出业务先后） -->
+  <div class="flowbar" aria-label="物流链的业务先后顺序">
+    <div class="flowbar-t">先做哪一步 —— 离开编号，按真实发货顺序看一遍</div>
+    <div class="flowbar-b">
+      <a href="#packlab"><b>09 配板</b><span>托盘摆进位板</span></a><i>→</i>
+      <a href="#routelab"><b>10 路线配载</b><span>多站配送顺序</span></a><i>→</i>
+      <a href="#loadlab"><b>11 装车 RL</b><span>边放边学</span></a><i>→</i>
+      <a href="#agvlab"><b>12 AGV</b><span>仓内小车搬运</span></a><i>→</i>
+      <a href="#sortlab"><b>13 分拣</b><span>包裹分到格口</span></a><i>→</i>
+      <a href="#trucklab"><b>14 卡车路线</b><span>绕开禁行去送货</span></a><i>→</i>
+      <a href="#orderlab"><b>15 装卸顺序</b><span>叉车按 LIFO 装车</span></a>
+    </div>
+    <p class="flowbar-note">这一页的七个实验按编号 09–15 排，顺序和真实业务不完全一致——先看这条链的先后：<b>先把托盘摆好（配板）→ 定送哪几家（路线配载）→ 往车上放（装车 RL）→ 仓内搬运（AGV）→ 出库分拣（格口）→ 上路绕禁行（卡车路线）→ 最后按先装后卸装车（装卸）</b>。</p>
+  </div>
+
+  <!-- 电动化车队：路线 C 的第二段（未来 28/29/30 都在这里） -->
+  <div class="flowbar" id="evfleet" aria-label="电动化车队">
+    <div class="flowbar-t">电动化车队 —— 从柴油货车的「装一车货」再往前走一步</div>
+    <div class="flowbar-b">
+      <a href="#evlab"><b>27 电动货车</b><span>电花在哪了</span></a>
+    </div>
+    <p class="flowbar-note">这一段只做一件事：把「一趟路」的问题换成正午的视角——<b>电够不够、什么时候充、快跑划不划算</b>。后面的 28 充电排班、29 带电量的路线、30 电池健康与预警都会落在这里。</p>
+  </div>
 
   <section class="sec" id="packlab">
     <div class="sec-h">
@@ -640,6 +676,74 @@ a.card:hover .cgo{opacity:1}
     </div>
   </section>
 
+  <!-- ===================== 电动化车队 · 实验 27 ===================== -->
+  <section class="sec" id="evlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 27 · 电动化车队 · 电耗与补能</span>
+      <h2>电动货车：电花在哪了</h2>
+    </div>
+    <p class="sec-sub">一辆电动货车要跑 5 段路：起点 → 客户 A → 客户 B → 客户 C → 充电站 → 终点。每一段可以<b>匀速</b>或<b>快跑</b>（快跑多耗 28% 的电），路过<b>充电站</b>还能<b>慢充</b>（+25% 电、12 分钟）或<b>快充</b>（+50% 电、18 分钟）。<b>迟到要罚分、抛锚重罚</b>——你要在「快一点」和「电够不够」之间找平衡。</p>
+
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 电耗怎么算？</b>已知公式：<code>kWh = 0.45 × 距离 × (1+载重) × (1+温控) × (快跑?)</code>。满载多耗 25%，开温控多耗 12%，快跑多耗 28%。</p>
+        <p><b>② 为什么不用 Q 表当主工具？</b>因为电耗是<b>已知的确定公式</b>——真答案可以直接「算出来」（穷举 4⁵ = 1024 种走法取成本最小的）。Q 表在这里当<b>对照</b>：看它被离散化坑成什么样。</p>
+        <p><b>③ 离散化有什么代价？</b>实验 05 说过「状态一连续，表就崩」。这里 SOC（剩余电量）是连续量，Q 表只能把它切成 5 档；<b>时间不进状态</b>，Q 表就学不会「该快点」。</p>
+      </div>
+    </div>
+
+    <div class="stepper" id="evStep">
+      <div class="ga-left">
+        <canvas id="evBoard" class="board" width="420" height="420" role="img" aria-label="电动货车路线：6 个点与 5 段路，每段标出动作、耗时与耗电，顶部是电量条"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="evWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">终电量</span><span class="v" id="evSoc">—</span></div>
+          <div class="stat"><span class="k">总成本</span><span class="v" id="evCost">—</span></div>
+          <div class="stat"><span class="k">总耗时</span><span class="v" id="evTime">—</span></div>
+          <div class="stat"><span class="k">耗电</span><span class="v" id="evKwh">—</span></div>
+          <div class="stat"><span class="k">状态</span><span class="v" id="evState">—</span></div>
+        </div>
+        <div class="steplist" id="evSteps" aria-label="记录下来的方案，点一下回看"></div>
+        <div class="stepctl">
+          <button class="btn" id="evLoad">满载</button>
+          <button class="btn" id="evTemp">开温控</button>
+          <button class="btn primary" id="evBrute">穷举最优</button>
+          <button class="btn" id="evQ">用 Q 表学一次</button>
+          <button class="btn" id="evReset">重来</button>
+        </div>
+        <p class="cap" id="evCompare"></p>
+      </div>
+    </div>
+
+    <details class="math" id="mEV">
+      <summary class="mx"><b>数学版</b>：电耗公式 + 成本怎么算</summary>
+      <div class="fx-panel" data-fx="ev">
+        <div class="fx-row">
+          <span class="fx-tok">kWh</span><span class="fx-op">=</span>
+          <span class="fx-tok">0.45</span><span class="fx-op">×</span>
+          <span class="fx-tok">距离 km</span><span class="fx-op">×</span>
+          <span class="fx-tok">(1 + 0.25·载重)</span><span class="fx-op">×</span>
+          <span class="fx-tok">(1 + 0.12·温控)</span>
+        </div>
+        <div class="fx-row">
+          <span class="fx-tok">快跑乘</span><span class="fx-op">×</span>
+          <span class="fx-tok">1.28</span>
+        </div>
+        <div class="fx-row">
+          <span class="fx-tok">总成本</span><span class="fx-op">=</span>
+          <span class="fx-tok">迟到分钟 × 40</span><span class="fx-op">+</span>
+          <span class="fx-tok">抛锚罚 200</span><span class="fx-op">+</span>
+          <span class="fx-tok">kWh × 1.2</span>
+        </div>
+        <div class="fx-note"><b>怎么读</b>：这个模型里电耗是已知确定性公式，所以「最优解」可以穷举 4⁵ 种走法直接找出来——这就是「已知模型用 DP / 穷举，不用 RL」的道理。</div>
+        <div><button class="fx-play" type="button" data-play="ev">▶ 播放</button></div>
+      </div>
+    </details>
+  </section>
+
   <section class="sec" id="cross">
     <div class="verdict" style="margin-bottom:18px">
       <h3>配板的另一种解法：OR-Tools</h3>
@@ -681,5 +785,6 @@ a.card:hover .cgo{opacity:1}
 <script type="module" src="/assets/sort-lab.js"></script>
 <script type="module" src="/assets/truck-lab.js"></script>
 <script type="module" src="/assets/order-lab.js"></script>
+<script type="module" src="/assets/evan-lab.js"></script>
 </body>
 </html>

@@ -1323,3 +1323,187 @@ export function gaTruckNext(pop, ga, rnd) {
   const mean = fits.reduce((a, b) => a + b, 0) / fits.length;
   return { next, stats: { best, mean, bestIdx: fits.indexOf(best) }, evals };
 }
+
+/*---------------------------------------------------------------------------
+   27 · 电动货车：电花在哪了（路线 C · 电动化车队）
+   已知确定性的电耗模型 → 真答案就是「逐段算出来」；再用一张很小的 Q 表
+   做对照，讲清两件事：
+     (1) 表法用之前必须先离散化（连续 SOC → 5 档），档位越粗越不准；
+     (2) 电耗是已知公式，所以真值用 DP/贪心直接算；Q 表只是「另一种会学歪」
+         的对照实验（呼应实验 05：连续量一多，表格就装不下）。
+   一段 6 点路程：起点 → 客户 A → 客户 B → 客户 C → 充电站 → 终点。
+   动作：匀速(slow) / 快跑(fast) / 慢充(slowChg) / 快充(fastChg)
+   车必须在每一段「时效 + 电量可行」；违规重罚。
+   教学参数，非真实标定。
+--------------------------------------------------------------------------- */
+export const EV_TEACH = {
+  nSoc: 5,                          // SOC 离散为 5 档：0/25/50/75/100 %
+  segs: [
+    { name: '起点',  type: 'start',  km: 0,  limit: 0 },
+    { name: '客户 A', type: 'cust',  km: 66, limit: 72 },
+    { name: '客户 B', type: 'cust',  km: 24, limit: 92 },
+    { name: '客户 C', type: 'cust',  km: 22, limit: 110 },
+    { name: '充电站', type: 'charge', km: 20, limit: 128 },
+    { name: '终点',   type: 'end',   km: 24, limit: 155 },
+  ],
+  baseKwhPerKm: 0.45,               // 教学参数：空载匀速每公里耗电 kWh
+  fullKm: 100,                      // 满电续航（教学）——这一段路电是不够的，得充电
+  loadFactor: 0.25,                 // 满载多耗 25%
+  tempFactor: 0.12,                 // 开着温控多耗 12%
+  fastFactor: 1.28,                 // 快跑多耗 28%
+  slowChg: 1, fastChg: 2,           // 一次充电涨 SOC 档数
+  slowChgMin: 12, fastChgMin: 18,   // 充电耗时（分钟）
+  vSlow: 50, vFast: 70,             // 匀速 / 快跑 km/h
+  latePenalty: 40,                  // 每超时 1 分钟罚 40 分
+  tripPenalty: 200,                 // 抛锚（中途电量归零）罚 200 分
+  kwhPrice: 1.2,                    // 教学电价 元/kWh
+};
+
+export function makeEV(overrides) {
+  const cfg = Object.assign({}, EV_TEACH, overrides || {});
+  const nS = cfg.nSoc;
+  const segs = cfg.segs;
+  const nSeg = segs.length - 1;        // 5 段路
+  const step = 100 / (nS - 1);         // 每档 = 25 %
+
+  // 一段路的耗电（用 % 表示）：base × 距离 × (1+载重) × (1+温控) × (快跑?)
+  function usePct(segIdx, fast, load, temp) {
+    const f = (1 + (load ? cfg.loadFactor : 0)) * (1 + (temp ? cfg.tempFactor : 0)) * (fast ? cfg.fastFactor : 1);
+    const kwh = cfg.baseKwhPerKm * segs[segIdx + 1].km * f;
+    return kwh / cfg.fullKm * 100;
+  }
+  function kwhOf(segIdx, fast, load, temp) {
+    const f = (1 + (load ? cfg.loadFactor : 0)) * (1 + (temp ? cfg.tempFactor : 0)) * (fast ? cfg.fastFactor : 1);
+    return cfg.baseKwhPerKm * segs[segIdx + 1].km * f;
+  }
+  // 匀速 / 快跑各自的行驶分钟
+  function driveMin(segIdx, fast) {
+    const km = segs[segIdx + 1].km;
+    return Math.ceil(km / (fast ? cfg.vFast : cfg.vSlow) * 60);
+  }
+
+  // 可行性 + 成本：给一条「每段动作」序列，算出总成本（迟到 + 电量 + 时间 + 电费）
+  // 返回 {cost, late, kwh, t, socPct, minSocPct, feasible, acts, socTrace}
+  function evaluate(acts, load, temp) {
+    let socPct = 100, t = 0, late = 0, kwh = 0, minSoc = 100, feasi = true, chargeUsed = 0;
+    const socTrace = [100];
+    for (let seg = 0; seg < nSeg; seg++) {
+      let a = acts[seg] || 'slow';
+      // 只有充电站能充电（进站前 / 停在充电站）
+      const atStation = segs[seg].type === 'charge';
+      if ((a === 'slowChg' || a === 'fastChg') && !atStation) { a = 'slow'; }
+      if (a === 'slowChg' || a === 'fastChg') {
+        const add = (a === 'slowChg' ? cfg.slowChg : cfg.fastChg) * step;
+        socPct = Math.min(100, socPct + add);
+        t += a === 'slowChg' ? cfg.slowChgMin : cfg.fastChgMin;
+        chargeUsed++;
+      }
+      const fast = a === 'fast';
+      socPct -= usePct(seg, fast, load, temp);
+      kwh += kwhOf(seg, fast, load, temp);
+      if (socPct < 0) { feasi = false; }
+      minSoc = Math.min(minSoc, socPct);
+      t += driveMin(seg, fast);
+      if (t > segs[seg + 1].limit) late += (t - segs[seg + 1].limit);
+      socTrace.push(Math.max(0, socPct));
+    }
+    const lateCost = late * cfg.latePenalty;
+    const tripCost = minSoc < 0 ? cfg.tripPenalty : 0;
+    const cost = lateCost + tripCost + kwh * cfg.kwhPrice;
+    return { cost, late, lateCost, tripCost, kwh, t, socPct, minSoc, feasible: feasi && late === 0, acts, socTrace, chargeUsed };
+  }
+
+  // 真答案：枚举 4^nSeg 条动作序列 → 取成本最小的（规模小，直接穷举，不依赖任何库）
+  const ALLA = ['slow', 'fast', 'slowChg', 'fastChg'];
+  function bruteForce(load, temp) {
+    let best = null;
+    const acts = new Array(nSeg);
+    const total = Math.pow(ALLA.length, nSeg);
+    for (let i = 0; i < total; i++) {
+      let x = i;
+      for (let k = 0; k < nSeg; k++) { acts[k] = ALLA[x % ALLA.length]; x = Math.floor(x / ALLA.length); }
+      const r = evaluate(acts.slice(), load, temp);
+      if (r.feasible && (!best || r.cost < best.cost)) best = r;
+    }
+    return best;
+  }
+
+  /* ---------------- Q 表（小规模对照：状态 = SOC 档 × 段号 × 累计时段档） ---------------- */
+  // 时间不是状态就学不会「快一点」，所以把「该段的截止时间」也当成离散状态：deadline 档 0..5
+  const ACTS = ['slow', 'fast', 'slowChg', 'fastChg'];
+  const nD = 6;                              // 截止时间档：0..5
+  const nSt = nS * nSeg * nD;
+  const stIdx = (socIdx, seg, dIdx) => (socIdx * nSeg + seg) * nD + (dIdx || 0);
+  // Q 表只在「离散 SOC 档」上转：真实的 SOC 先四舍五入到最近的档（这就是离散化的代价）
+  function socPctToIdx(pct) { return Math.max(0, Math.min(nS - 1, Math.round(pct / step))); }
+  // 段序号 → 截止时间档（0=不急, 越大越紧）——只用来给 Q 表一个「现在赶不赶」的提示
+  const DEADLINE = segs.map((g, i) => g.limit || 0);
+  // 时限档：按「此刻是否已经过了该段时间的一半」给一个粗粒度提示
+  function deadlineIdx(seg, elapsed) { const L = DEADLINE[seg + 1] || 1; return elapsed > L ? 5 : elapsed > L * 0.8 ? 3 : elapsed > L * 0.5 ? 1 : 0; }
+
+  function runQ(eps, iters, opts) {
+    opts = opts || {};
+    const hitDeadline = opts.timeAware !== false;   // true=时间进状态；false=时间不进状态（旧做法）
+    const rnd = rng(2027);
+    const Q = new Float32Array(nSt * ACTS.length);
+    for (let i = 0; i < Q.length; i++) Q[i] = (rnd() - 0.5) * 1.0;
+    const alpha = 0.25, gamma = 0.9;
+    const qval = (s, a) => Q[s * ACTS.length + a];
+    const avail = (seg) => ACTS.filter((aa) => !(segs[seg].type !== 'charge' && (aa === 'slowChg' || aa === 'fastChg')));
+    for (let it = 0; it < iters; it++) {
+      let socIdx = nS - 1, seg = 0, elapsed = 0, dIdx = 0;
+      while (seg < nSeg) {
+        const s = stIdx(socIdx, seg, hitDeadline ? dIdx : 0);
+        const av = avail(seg); let ai;
+        if (rnd() < eps) ai = Math.floor(rnd() * ACTS.length);
+        else { let bv = -Infinity; ai = 0; for (let k = 0; k < ACTS.length; k++) { const v = qval(s, k); if (v > bv) { bv = v; ai = k; } } }
+        if (!av.includes(ACTS[ai])) { // 非法动作（非充电站充电）→ 当成慢走
+          const avi = av.map((aa) => ACTS.indexOf(aa)); ai = avi[Math.floor(rnd() * avi.length)];
+        }
+        const a = ACTS[ai];
+        // 状态转移
+        let socPct = (socIdx / (nS - 1)) * 100;
+        if (a === 'slowChg' || a === 'fastChg') socPct = Math.min(100, socPct + (a === 'slowChg' ? cfg.slowChg : cfg.fastChg) * step);
+        const fast = a === 'fast';
+        socPct -= usePct(seg, fast, false, false);
+        const nsocIdx = socPctToIdx(socPct);
+        // 奖励 = 负的「本段成本 + 迟到罚 + 抛锚罚」
+        const tseg = driveMin(seg, fast) + (a === 'slowChg' ? cfg.slowChgMin : a === 'fastChg' ? cfg.fastChgMin : 0);
+        elapsed += tseg;
+        const limit = DEADLINE[seg + 1];
+        let r = -kwhOf(seg, fast, false, false) * cfg.kwhPrice;
+        r -= (a === 'slowChg' ? cfg.slowChgMin : a === 'fastChg' ? cfg.fastChgMin : 0) * 0.1;
+        r -= Math.max(0, elapsed - limit) * cfg.latePenalty;
+        if (socPct < -6) r -= cfg.tripPenalty;
+        const nseg = seg + 1;
+        const nd = hitDeadline ? deadlineIdx(nseg, elapsed) : 0;
+        let target = r;
+        if (nseg < nSeg) {
+          const s2 = stIdx(nsocIdx, nseg, nd);
+          let mx = -Infinity;
+          for (const aa of avail(nseg)) mx = Math.max(mx, qval(s2, ACTS.indexOf(aa)));
+          target = r + gamma * mx;
+        }
+        Q[s * ACTS.length + ai] += alpha * (target - qval(s, ai));
+        socIdx = nsocIdx; seg = nseg; dIdx = nd;
+      }
+    }
+    // 用学到的 Q 表贪心出策略：按真实连续 SOC 走，查表用「最近的 SOC 档 + 时间档」
+    const plan = []; let socPct = 100, seg = 0, elapsed = 0;
+    while (seg < nSeg) {
+      const s = stIdx(socPctToIdx(socPct), seg, hitDeadline ? deadlineIdx(seg, elapsed) : 0);
+      const av = avail(seg);
+      let bestA = av[0], bv = -Infinity;
+      for (const aa of av) { const v = Q[s * ACTS.length + ACTS.indexOf(aa)]; if (v > bv) { bv = v; bestA = aa; } }
+      plan.push(bestA);
+      if (bestA === 'slowChg' || bestA === 'fastChg') { socPct = Math.min(100, socPct + (bestA === 'slowChg' ? cfg.slowChg : cfg.fastChg) * step); elapsed += bestA === 'slowChg' ? cfg.slowChgMin : cfg.fastChgMin; }
+      socPct -= usePct(seg, bestA === 'fast', false, false);
+      elapsed += driveMin(seg, bestA === 'fast');
+      seg++;
+    }
+    return plan;
+  }
+
+  return { cfg, nSeg, nS, segs, ACTS, usePct, kwhOf, driveMin, evaluate, bruteForce, stIdx, runQ, totalQStates: nSt, step };
+}
+
