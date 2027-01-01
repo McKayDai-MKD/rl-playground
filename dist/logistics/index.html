@@ -393,6 +393,7 @@ details.segcfg[open] summary::before{content:"− "}
     <h1>装一车货，<br>是一道<em>出了真事</em>的题。</h1>
     <p>重的不压轻的、先卸的不能被堵在最里面、左右不能一边重……每一车货都在同时满足十几个约束。</p>
     <p class="tri">这一条路线里，<b>遗传算法</b>管「一群方案一起试」，<b>强化学习</b>管「放一步、看后果、改一次表」。同一个业务问题，两种算法各出一招。</p>
+    <p class="tri" style="border-left:2px solid var(--warn);padding-left:10px;margin-top:10px;color:var(--text-2)"><b style="color:var(--warn)">教学口径</b>：本页所有数字（阈值、单价、时长、成本）都是<b>教学参数，非真实标定</b>——用来理解「约束与取舍」，不能直接拿去对账或报批。具体以当地条款与当年行情为准。</p>
     <div class="hero-cta">
       <a class="btn primary" href="/board/" style="text-decoration:none">去「轿运车（板车）」一整页 <span class="arr">↓</span></a>
       <a class="btn primary" href="/ev/" style="text-decoration:none">去「电动化车队」一整页 <span class="arr">↓</span></a>
@@ -499,7 +500,7 @@ details.segcfg[open] summary::before{content:"− "}
       <span class="sec-n">实验 12 · 应用 · RL</span>
       <h2>AGV 调度：两台小车，互相别挡道</h2>
     </div>
-    <p class="sec-sub">仓库里两台 AGV 要把货送到两个格口。单台小车很简单，难在<b>互相避让</b>——所以状态里必须包含「别人在哪」。每一格都是一步，堵路会扣分。</p>
+    <p class="sec-sub">仓库里两台 AGV 要把货送到两个格口。单台小车很简单，难在<b>互相避让</b>——所以状态里必须包含「别人在哪」。每一格都是一步，堵路会扣分。<span style="color:var(--text-3)">（为什么只做 2 台车？</span>表格式 Q 表的状态 = 车数²，3 台就 46656 个状态、4 台 167 万——一张表塞不下，这是表格型 RL 的规模天花板；多车要上神经网络或调度规则，见下方说明。）</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
@@ -734,7 +735,7 @@ details.segcfg[open] summary::before{content:"− "}
       <span class="sec-n">实验 34 · 多温区冷链配载</span>
       <h2>三个温区、六件货：货放错区 = 整批断链</h2>
     </div>
-    <p class="sec-sub">一辆<b>多温区冷藏车</b>：冷冻区（−18℃）、冷藏区（2℃）、常温区，各有容积上限。<b>6 件货</b>各有「允许进的温区 + 体积」，放错温区 = <b>断链</b>（罚 2000），放超容积 = <b>超容</b>（罚 500/格）。点货右边的温区徽标换温区，看罚分怎么变；再点「穷举最优」看真答案。</p>
+    <p class="sec-sub">一辆<b>多温区冷藏车</b>：冷冻区（−18℃）、冷藏区（2℃）、常温区，各有容积上限。<b>6 件货</b>各有「允许进的温区 + 体积」，放错温区 = <b>断链</b>（<b style="color:var(--warn)">不可逆损失</b>，罚 2000 为量级示意，非真实报价），放超容积 = <b>超容</b>（罚 500/格）。点货右边的温区徽标换温区，看罚分怎么变；再点「穷举最优」看真答案。</p>
     <div class="explain">
       <h3>先看明白这三件事，再动手</h3>
       <div class="grid2">
