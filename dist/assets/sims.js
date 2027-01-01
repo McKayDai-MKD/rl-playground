@@ -670,6 +670,17 @@ export const GA_PACK = {
     { row: 0, col: 0, zone: 1 }, { row: 0, col: 1, zone: 2 }, { row: 0, col: 2, zone: 3 }, { row: 0, col: 3, zone: 4 },
     { row: 1, col: 0, zone: 1 }, { row: 1, col: 1, zone: 2 }, { row: 1, col: 2, zone: 3 },
   ],
+  // ★ 7 车版（8 位板）：1 辆大车（idx 5）占 2 格 + 6 辆普通 = 8 格正好占满 →
+  //   「大车占 2 位」才真正生效。cars 的 id 就是 GA 染色体里的值。
+  cars7: [
+    { kg: 180, dest: 4, model: 'compact',  L: 4.5, W: 1.8, H: 1.45 },
+    { kg: 200, dest: 4, model: 'sedan',    L: 4.8, W: 1.85, H: 1.5 },
+    { kg: 160, dest: 3, model: 'compact',  L: 4.4, W: 1.78, H: 1.42 },
+    { kg: 240, dest: 3, model: 'suv',      L: 4.9, W: 1.95, H: 1.75 },
+    { kg: 170, dest: 2, model: 'sedan',    L: 4.8, W: 1.85, H: 1.5 },
+    { kg: 260, dest: 2, model: 'suv',      L: 5.1, W: 2.0, H: 1.8 },
+    { kg: 190, dest: 1, model: 'sedan',    L: 4.9, W: 1.88, H: 1.55 },
+  ],
   // 8 辆车：重量（百公斤）· 目的地（4=最先卸，越靠车尾）· 车型（决定长宽高、占几个位、能不能上层）
   //   ★ 真实口径（行业标准轮位按轿车外廓：长 4.8m × 宽 1.85m × 高 1.5m）：
   //     车长 > 5.2m 或车宽 > 1.95m 的（中大型 SUV / MPV）→ 占 2 个位；车高 > 1.8m 的不能放上层。
@@ -690,7 +701,9 @@ export function makeGaPack(overrides) {
   const cfg = Object.assign({}, GA_PACK, overrides || {});
   const nSlots = cfg.nSlots;
   const slots = (nSlots === 7 ? (cfg.slots7 || GA_PACK.slots7) : (cfg.slots || GA_PACK.slots)).slice(0, nSlots);
-  const cars = (cfg.cars || GA_PACK.cars).slice(0, nSlots);
+  // ★ 7 车 8 位版：8 位板用 cars7（7 辆，含 1 辆大车占 2 格）；7 位板用 cars（前 7 辆）
+  const bigDouble = nSlots === 8 && (cfg.bigDouble !== false);   // 8 位板默认开「大车占 2 格」
+  const cars = bigDouble ? (cfg.cars7 || GA_PACK.cars7).slice(0, 7) : (cfg.cars || GA_PACK.cars).slice(0, nSlots);
   const n = nSlots;
   const rnd = rng(9);
   const fact = (k) => { let r = 1; for (let i = 2; i <= k; i++) r *= i; return r; };
@@ -698,8 +711,15 @@ export function makeGaPack(overrides) {
   function swap(a, i, j) { const t = a[i]; a[i] = a[j]; a[j] = t; }
   function randPerm() {
     const a = [];
-    for (let i = 0; i < n; i++) a.push(i);
-    for (let i = n - 1; i > 0; i--) swap(a, i, Math.floor(rnd() * (i + 1)));
+    if (bigDouble) {
+      // 7 辆车（0..6）+ 大车（bigIdx）再复制一份 → 共 8 格
+      const bigIdx = cars.findIndex(isBig);
+      for (let i = 0; i < cars.length; i++) a.push(i);
+      a.push(bigIdx >= 0 ? bigIdx : 0);
+    } else {
+      for (let i = 0; i < n; i++) a.push(i);
+    }
+    for (let i = a.length - 1; i > 0; i--) swap(a, i, Math.floor(rnd() * (i + 1)));
     return a;
   }
 
@@ -712,7 +732,44 @@ export function makeGaPack(overrides) {
   }
   function isBig(car) { return car.W > cfg.bigWidth || car.L > cfg.bigLength; }
 
+  // ★ 7 车 8 位版：大车在 perm 里出现 2 次（占同层相邻 2 格），其余 6 辆各 1 次。
+  //   大车必须「同层 + 相邻列」，否则算挤占违规；上下层总重差照旧扣分。
+  function evaluateBigDouble(perm) {
+    let tallUp = 0, orderBad = 0, up = 0, dn = 0, overlap = 0;
+    const bigIdx = cars.findIndex(isBig);
+    const bigPos = [];
+    for (let s = 0; s < n; s++) {
+      const p = cars[perm[s]];
+      if (perm[s] === bigIdx) bigPos.push(s);
+      if (!p) continue;                                     // 兜底：非法 perm
+      if (p.H > cfg.tallH && slots[s].row === 0) tallUp++;
+      if (p.dest < slots[s].zone) orderBad++;
+      // 大车占 2 格：两格分别计重（上层/下层都摊到各自层）
+      if (slots[s].row === 0) up += p.kg; else dn += p.kg;
+    }
+    // 大车必须 2 次且同层相邻
+    if (bigIdx >= 0) {
+      if (bigPos.length !== 2) overlap += 1;
+      else {
+        const a = slots[bigPos[0]], b = slots[bigPos[1]];
+        if (a.row !== b.row || Math.abs(a.col - b.col) !== 1) overlap += 1;
+      }
+    }
+    const diff = Math.abs(up - dn);
+    const sidePen = diff / 1000;
+    const penalty = sidePen + tallUp * 0.8 + orderBad * 0.8 + overlap * 0.8;
+    const fit = Math.max(0, 100 - penalty * 10);
+    const bad = [];
+    for (let s = 0; s < n; s++) {
+      const p = cars[perm[s]], slot = slots[s];
+      const isB = p && isBig(p);
+      bad.push({ tallUp: p && p.H > cfg.tallH && slot.row === 0, order: p && p.dest < slot.zone, big: !!isB, overlap: false });
+    }
+    return { fit, penalty, sidePen, tallUp, orderBad, overlap, up, dn, bigOn1: bigPos.length ? 1 : 0, bigDouble: true, load: { up, dn, diff }, bad };
+  }
+
   function evaluate(perm) {
+    if (bigDouble) return evaluateBigDouble(perm);
     let tallUp = 0, orderBad = 0, up = 0, dn = 0, bigOn1 = 0, overlap = 0;
     // 大车（宽>1.95 或长>5.2）占 2 个位：它会「吃掉」同一层相邻的下一个位子（col+1）
     const taken = {};

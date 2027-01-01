@@ -31,6 +31,7 @@ const PACK = (() => {
   let nSlots = 8;
   // 两个位板数各自最合适的变异率（实测：8 位用 0.12 有上升过程；7 位用 0.2 才过得了 91 分）
   const BEST_MUT = { 8: 0.12, 7: 0.20 };
+  let chartDrop = 1;              // 「新点落下」动画进度 0→1（未声明会被严格模式报错）
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
