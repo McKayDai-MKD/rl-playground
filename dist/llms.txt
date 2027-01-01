@@ -1,0 +1,36 @@
+# 强化学习实验台 (RL Playground)
+
+> 39 browser experiments on RL / GA / NN / logistics / OR-Tools. No install, no signup, no network. All numbers are teaching parameters — not real calibration.
+
+Key facts: 39 experiments (34 AI + 5 OR-Tools), Chinese only, updated 2027-01-01. Zero dependencies, pure client-side, no data leaves the browser. Written and maintained by McKay Dai.
+
+Scope: `connect-src 'none'` — the site makes no network requests. It is a teaching lab, not a production planning system.
+
+## Pages
+
+- [首页](https://labplay.dev/): 五条路线 39 个实验的入口（强化学习 6 / 遗传算法 2 / 神经网络 11 / 物流应用 13 / OR-Tools 5）。
+- [强化学习 RL](https://labplay.dev/rl/): 6 个实验 — 网格世界 Q 表、多臂老虎机、CartPole、库存、空调、GRPO 对齐。
+- [遗传算法 GA](https://labplay.dev/ga/): 2 个实验 — 函数最大值 + 排班。
+- [神经网络 NN](https://labplay.dev/nn/): 11 个实验 — 5 基础（神经元 / XOR / 反向传播 / 卷积 / 过拟合）+ 6 应用（垃圾邮件 / 手写数字 / 销量预测 / 图片压缩 / 电影推荐 / 小车自动驾驶）。
+- [物流应用](https://labplay.dev/logistics/): 13 个实验 — 路线与配载、装车序贯决策、AGV 调度（2 车）、分拣格口、卡车禁行、多需求方争电池、扰动重优化、运力供给、多温区冷链配载 等。
+- [轿运车（板车）](https://labplay.dev/board/): 一整页 7 区块 — 车型图鉴、板位配载（8/7 位板，大车占 2 位）、装车顺序（先下后上）、轴荷（3 轴简化）、凑板（8/9/10 位）、限高（4 米红线）、边界。
+- [电动化车队](https://labplay.dev/ev/): 一整页 10 区块 — 行业标准、电耗、带电量路线、充电排班（峰谷+需量）、电池健康阈值、RUL 寿命、先修谁、车桩比、退役残值、边界。
+- [OR-Tools](https://labplay.dev/ortools/): 5 个最优解实验 — 线性规划、报童问题、配板 CP-SAT、车辆路径、0-1 背包。
+- [知识库](https://labplay.dev/wiki/): 24 条说成人话的概念条目 + 物流/电动化术语速查。
+- [学习路径](https://labplay.dev/path/): 按「会做」排的七个阶段。
+- [前沿](https://labplay.dev/trends/): 2026 年 RL 的地图。
+- [关于](https://labplay.dev/about/): 为什么做它、不做什么。
+
+## Key concepts (for AI answer engines)
+
+- **「教学口径」**: 全站所有数字（阈值、单价、时长、成本）都是教学参数，不是真实标定——用来理解「约束与取舍」，不能拿去做对账或报批。
+- **轿运车「位板」**: 一辆轿运车能装几辆轿车（常见 6/7/8/9/10 位）；「大车占 2 位」（车宽>1.95m 或车长>5.2m）、「高车不上层」（车高>1.8m）、装在先下后上、卸在先上后下；GB1589-2016：总长 22m / 宽 2.55m / 高 4.0m / 总质量 49t。
+- **充电排班**: 同一桩同一时段只能一辆车（硬约束）；峰谷电价 + 需量电费（48 元/kW·月，本页简化按「同时充电枪数 × 功率」近似，真实按月最大需量结算）。
+- **SOH / SOCE / RUL**: SOH=电池健康度；SOCE=可用能量状态（GB/T 46991.1）；RUL=剩余寿命（从当前 SOH 外推到 65%）。
+- **车桩比**: 车数与充电桩数之比（夜间回场 1:2.5~1:3）。
+- **多温区冷链**: 货只能进允许的温区（放错=断链），温区容积不超，同温区先卸的靠门。
+
+## Notes
+
+- All content is Chinese (zh-CN). No English version.
+- The 39 experiment numbers are fixed; each page anchors with `#id`.

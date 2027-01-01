@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://labplay.dev/sitemap.xml
+LLMs-Txt: https://labplay.dev/llms.txt

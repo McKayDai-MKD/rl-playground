@@ -52,11 +52,18 @@ for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }
 
+// llms.txt（GEO：给 AI 引擎看的站点说明书）
+writeFileSync(resolve(DIST, 'llms.txt'), readFileSync(resolve(SRC, 'llms.txt')));
+
+// llms.txt（GEO：给 AI 引擎看的站点说明书）
+writeFileSync(resolve(DIST, 'llms.txt'), readFileSync(resolve(SRC, 'llms.txt')));
+
 // robots
 writeFileSync(resolve(DIST, 'robots.txt'), `User-agent: *
 Allow: /
 
 Sitemap: ${ORIGIN}/sitemap.xml
+LLMs-Txt: ${ORIGIN}/llms.txt
 `);
 
 // sitemap —— lastmod 取每页源文件的 git 最后提交日期（没有 git 时退回今天）
@@ -75,8 +82,8 @@ function lastmodOf(file) {
 // ★ 2026-12-31：当天有实际内容改动（PHM 32/33、物流子菜单、wiki 24 条），全部更新到当天
 const CONTENT_DATE = {
   'rl.html': '2026-12-29', 'ga.html': '2026-12-29', 'nn.html': '2026-12-30',
-  'logistics.html': '2027-01-01', 'board.html': '2027-01-01', 'ev.html': '2027-01-01', 'ortools.html': '2026-12-30', 'wiki.html': '2026-12-31',
-  'path.html': '2026-12-31', 'trends.html': '2026-12-29', 'about.html': '2026-12-31', 'index.html': '2026-12-31',
+  'logistics.html': '2027-01-01', 'board.html': '2027-01-01', 'ev.html': '2027-01-01', 'ortools.html': '2026-12-30', 'wiki.html': '2027-01-01',
+  'path.html': '2026-12-31', 'trends.html': '2026-12-29', 'about.html': '2026-12-31', 'index.html': '2027-01-01',
 };
 function lastmodFor(file) {
   const fromGit = lastmodOf(file);
