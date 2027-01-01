@@ -43,7 +43,7 @@ const MULTIZONE = (() => {
     ctx.fillText(r.feasible ? '✓ 可行' : r.mismatch ? `✗ 断链 ${r.mismatch}` : `✗ 超容 ${r.over}`, w - pad, 20);
 
     // 三个温区（横向条）
-    const zoneY = 40, zoneGap = 12, zoneH = 62;
+    const zoneY = 40, zoneGap = 12, zoneH = 70;
     const zw = (w - pad * 2 - zoneGap * (nZ - 1)) / nZ;
     zones.forEach((z, k) => {
       const zx = pad + k * (zw + zoneGap);
@@ -68,10 +68,21 @@ const MULTIZONE = (() => {
       }
       ctx.fillStyle = over ? COL.acc : COL.text; ctx.font = '700 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       ctx.fillText(`${r.load[k]}/${z.cap}`, zx + zw - 8, zoneY + 30);
+
+      // 卸货顺序：同温区按 drop 升序（先卸靠门）→ 在格子里写货名首字 + 卸序号
+      const ord = r.order[k] || [];
+      ord.forEach((g, oi) => {
+        const cx = zx + 7 + oi * cellW;
+        ctx.fillStyle = '#0a0b0e'; ctx.font = 'bold 7px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(g.name.slice(0, 1), cx + 2, zoneY + 44);
+      });
     });
+    // 卸货顺序方向标注（门→里）
+    ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('← 门（先卸）　　　里（后卸）→', pad, zoneY + zoneH + 2);
 
     // 货：6 件，各标「允许温区」+ 当前被放到哪个温区
-    const gy0 = zoneY + zoneH + 20, rowH = 26;
+    const gy0 = zoneY + zoneH + 34, rowH = 26;
     ctx.fillStyle = COL.text2; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText('货 → 当前放的温区（点一下换温区）', pad, gy0 - 6);
     for (let i = 0; i < nG; i++) {

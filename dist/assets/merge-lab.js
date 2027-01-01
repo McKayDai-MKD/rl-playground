@@ -79,6 +79,32 @@ const MERGE = (() => {
       ctx.fillText(Math.round(r.v).toLocaleString() + ' 元', x0 + (r.v / mx) * (x1 - x0) + 8, y + barH / 2);
     });
 
+    // ③ 每天到货时间轴：从今天起，每天新来 daily 台，几号能凑满
+    const ty0 = y0 + 2 * (barH + gap) + 26;
+    ctx.fillStyle = COL.text2; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('到货时间轴（每格 = 1 天，蓝=已到，橙=补来）', pad, ty0);
+    const dayW = Math.min(46, (w - pad * 2) / Math.max(1, c.days + 2));
+    const maxDay = c.days + 1;
+    for (let d = 0; d <= maxDay; d++) {
+      const x = pad + d * dayW;
+      const yy = ty0 + 12;
+      // 今天已到 orders 台；之后每天来 daily 台，直到凑满
+      ctx.fillStyle = d === 0 ? 'rgba(90,162,255,.55)' : (d <= c.days ? 'rgba(255,176,46,.5)' : 'rgba(255,255,255,.06)');
+      ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(x + 2, yy, dayW - 6, 18, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = COL.text3; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(d === 0 ? '今' : 'D+' + d, x + dayW / 2 - 2, yy + 20);
+    }
+    // 凑满那一天标一个「✓」
+    if (c.days > 0) {
+      const x = pad + c.days * dayW;
+      ctx.fillStyle = COL.ok; ctx.font = 'bold 9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('✓满', x + dayW / 2 - 2, ty0 + 12 + 22);
+    } else {
+      ctx.fillStyle = COL.ok; ctx.font = 'bold 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('✓ 今天就能发', pad, ty0 + 46);
+    }
+
     ctx.fillStyle = COL.ok; ctx.font = '700 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(`更划算：${c.cheapest === '等' ? '等' : '先发'}`, pad, h - 14);
   }

@@ -2492,16 +2492,26 @@ export function makeMultiZone(overrides) {
   function evaluate(assign) {
     let mismatch = 0, over = 0;
     const load = zones.map(() => 0);
+    const zoneGoods = zones.map(() => []);
     for (let i = 0; i < nG; i++) {
       const z = zones[assign[i]], g = goods[i];
       if (!z) { over++; continue; }
       load[assign[i]] += g.vol;
       if (!g.ok.includes(z.id)) mismatch++;      // 温区不匹配 → 断链
+      zoneGoods[assign[i]].push(g);
     }
     for (let k = 0; k < nZ; k++) if (load[k] > zones[k].cap) over += load[k] - zones[k].cap;
+    // 卸货顺序（drop）：同一温区内，按 drop 升序（先卸）→ 从门往里摆。
+    //   这里算「每件货在温区内的摆放序号」：drop 越小越靠门（序 0 = 最靠门）。
+    //   若两件货 drop 相同 → 并列（不影响）。
+    const order = zones.map(() => []);
+    for (let k = 0; k < nZ; k++) {
+      const gs = zoneGoods[k].slice().sort((a, b) => a.drop - b.drop);
+      order[k] = gs;               // 已按「先卸靠门」排好（摆放顺序由分配确定）
+    }
     const penalty = mismatch * cfg.mismatchPenalty + over * 500;
     const cost = penalty;
-    return { load, mismatch, over, penalty, cost, feasible: mismatch === 0 && over === 0, assign: assign.slice() };
+    return { load, mismatch, over, penalty, cost, feasible: mismatch === 0 && over === 0, assign: assign.slice(), order };
   }
 
   // 穷举：每件货 3 个温区 → 3^6 = 729 种
