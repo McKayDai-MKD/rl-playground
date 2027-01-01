@@ -48,7 +48,7 @@ for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-ima
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'img', f)));
 }
 writeFileSync(resolve(DIST, 'site.webmanifest'), readFileSync(resolve(SRC, 'site.webmanifest')));
-for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'evan-lab.js', 'chg-lab.js', 'evvrp-lab.js', 'phm-lab.js', 'disturb-lab.js', 'batt-lab.js', 'fleet-lab.js', 'rul-lab.js', 'repair-lab.js', 'axle-lab.js', 'merge-lab.js', 'height-lab.js', 'piles-lab.js', 'resale-lab.js', 'nn-math.js', 'nn-e2e.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-model.js', 'ort-lab.js']) {
+for (const f of ['sims.js', 'rl-core.js', 'rl-step-fx.js', 'rl-lab.js', 'ga-code.js', 'ga-lab.js', 'sched-lab.js', 'pack-lab.js', 'route-lab.js', 'load-lab.js', 'agv-lab.js', 'sort-lab.js', 'truck-lab.js', 'order-lab.js', 'evan-lab.js', 'chg-lab.js', 'evvrp-lab.js', 'phm-lab.js', 'disturb-lab.js', 'batt-lab.js', 'fleet-lab.js', 'rul-lab.js', 'repair-lab.js', 'axle-lab.js', 'merge-lab.js', 'height-lab.js', 'piles-lab.js', 'resale-lab.js', 'multizone-lab.js', 'multizone-lab.js', 'nn-math.js', 'nn-e2e.js', 'nn-lab.js', 'nn-apps.js', 'nav.js', 'ort-model.js', 'ort-lab.js']) {
   writeFileSync(resolve(DIST, 'assets', f), readFileSync(resolve(SRC, 'js', f)));
 }
 
@@ -75,7 +75,7 @@ function lastmodOf(file) {
 // ★ 2026-12-31：当天有实际内容改动（PHM 32/33、物流子菜单、wiki 24 条），全部更新到当天
 const CONTENT_DATE = {
   'rl.html': '2026-12-29', 'ga.html': '2026-12-29', 'nn.html': '2026-12-30',
-  'logistics.html': '2026-12-31', 'board.html': '2026-12-31', 'ev.html': '2026-12-31', 'ortools.html': '2026-12-30', 'wiki.html': '2026-12-31',
+  'logistics.html': '2027-01-01', 'board.html': '2027-01-01', 'ev.html': '2027-01-01', 'ortools.html': '2026-12-30', 'wiki.html': '2026-12-31',
   'path.html': '2026-12-31', 'trends.html': '2026-12-29', 'about.html': '2026-12-31', 'index.html': '2026-12-31',
 };
 function lastmodFor(file) {

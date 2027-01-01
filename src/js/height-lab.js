@@ -24,8 +24,11 @@ const HEIGHT = (() => {
     return [w, h];
   }
 
-  // 总高 = 下层车底(BASE) + 下层车高 + 上平台厚度(0.1) + 上层车高
+  // 总高 = 下层车底(BASE) + 下层车高 + 上平台(层间净空 deckGap) + 上层车高
+  //   层间净空可调 1.6–2.1m：太小上层车放不下（堆叠碰撞），太大会顶破 4m 红线
   function totalH() { return BASE + dnH + 0.1 + upH; }
+  // 层间净空 deckGap 约束：上层车高不能超过 deckGap（超了 = 压到下层车顶）
+  function gapOk() { return upH <= deckGap; }
 
   function drawBoard() {
     const [w, h] = sizeCanvas(board);
@@ -76,6 +79,13 @@ const HEIGHT = (() => {
     ctx.fillStyle = TH > 4.0 ? COL.acc : COL.ok; ctx.font = '700 10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText('总高 ' + TH.toFixed(2) + 'm', cx0 + cw + 22, (yOf(TH) + groundY) / 2);
 
+    // 层间净空标注（deckGap）
+    const gapY = yOf(BASE + dnH + 0.1 + deckGap);
+    ctx.strokeStyle = gapOk() ? COL.text3 : COL.acc; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(cx0 + cw + 8, gapY); ctx.lineTo(cx0 + cw + 8, yOf(BASE + dnH)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = gapOk() ? COL.text3 : COL.acc; ctx.font = '8px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(`层间 ${deckGap.toFixed(1)}m`, cx0 + cw + 12, (gapY + yOf(BASE + dnH)) / 2);
+
     // 结论
     ctx.fillStyle = TH > 4.0 ? COL.acc : COL.ok; ctx.font = '700 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(TH > 4.0 ? `✗ 超红线 ${(TH - 4.0).toFixed(2)}m` : `✓ 未超（余 ${(4.0 - TH).toFixed(2)}m）`, pad, h - 8);
@@ -86,8 +96,13 @@ const HEIGHT = (() => {
     $('heightTotal').textContent = TH.toFixed(2) + ' m';
     if ($('heightUpO')) $('heightUpO').textContent = Math.round(upH * 100) + 'cm';
     if ($('heightDnO')) $('heightDnO').textContent = Math.round(dnH * 100) + 'cm';
-    $('heightWhat').innerHTML = `<b>上层车高 ${(upH * 1).toFixed(2)}m · 下层车高 ${(dnH * 1).toFixed(2)}m</b> → 装载总高 <b>${TH.toFixed(2)}m</b>` +
-      `<br><span class="mini">${TH > 4.0 ? '超过 4.0m 红线 —— 违规，路上会被罚；要降低车高或把高车放下层。' : '在 4.0m 红线内 ✓'}</span>`;
+    if ($('heightGapO')) $('heightGapO').textContent = deckGap.toFixed(1) + 'm';
+    if ($('heightGap')) $('heightGap').value = Math.round(deckGap * 100);
+    if ($('heightGapO')) $('heightGapO').textContent = deckGap.toFixed(1) + 'm';
+    if ($('heightGap')) $('heightGap').value = Math.round(deckGap * 100);
+    $('heightWhat').innerHTML = `<b>上层车高 ${(upH * 1).toFixed(2)}m · 下层车高 ${(dnH * 1).toFixed(2)}m · 层间净空 ${deckGap.toFixed(1)}m</b> → 装载总高 <b>${TH.toFixed(2)}m</b>` +
+      `<br><span class="mini">${TH > 4.0 ? '超过 4.0m 红线 —— 违规，路上会被罚；要降低车高或把高车放下层。' : '在 4.0m 红线内 ✓'}` +
+      `${gapOk() ? '' : '　⚠ 层间净空 ' + deckGap.toFixed(1) + 'm 装不下上层 ' + upH.toFixed(2) + 'm 的车（会压下层车顶）'}</span>`;
     const cmp = $('heightCompare');
     if (cmp) cmp.innerHTML = TH > 4.0 ? `<span style="color:var(--acc)">超 ${(TH - 4.0).toFixed(2)}m</span> —— 把高车放下层、或换矮一点的车` : `<span style="color:var(--ok)">在红线内</span> —— 还余 ${(4.0 - TH).toFixed(2)}m`;
     drawBoard();
@@ -95,6 +110,7 @@ const HEIGHT = (() => {
 
   const uSl = $('heightUp'); if (uSl) uSl.addEventListener('input', (e) => { upH = +e.target.value / 100; refresh(); });
   const dSl = $('heightDn'); if (dSl) dSl.addEventListener('input', (e) => { dnH = +e.target.value / 100; refresh(); });
+  const gSl = $('heightGap'); if (gSl) gSl.addEventListener('input', (e) => { deckGap = +e.target.value / 100; if ($('heightGapO')) $('heightGapO').textContent = deckGap.toFixed(1) + 'm'; refresh(); });
 
   refresh();
   return { refresh, totalH };

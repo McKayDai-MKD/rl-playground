@@ -585,8 +585,13 @@ details.segcfg[open] summary::before{content:"− "}
           <div class="stat"><span class="k">当前订单</span><span class="v" id="mergeNow">—</span></div>
           <div class="stat"><span class="k">要等几天</span><span class="v" id="mergeWait">—</span></div>
         </div>
+        <div class="seg" id="mergeCapSeg" role="group" aria-label="一板几位">
+          <button type="button" class="on" data-cap="8">8 位板</button>
+          <button type="button" data-cap="9">9 位板</button>
+          <button type="button" data-cap="10">10 位板</button>
+        </div>
         <div class="ctl">
-          <div class="row"><label for="mergeOrders">当前订单</label><input id="mergeOrders" type="range" min="1" max="8" step="1" value="5"><output id="mergeOrdersO">5</output></div>
+          <div class="row"><label for="mergeOrders">当前订单</label><input id="mergeOrders" type="range" min="1" max="10" step="1" value="5"><output id="mergeOrdersO">5</output></div>
           <div class="row"><label for="mergeDaily">每天新来</label><input id="mergeDaily" type="range" min="1" max="3" step="1" value="2"><output id="mergeDailyO">2</output></div>
         </div>
         <div class="stepctl"><button class="btn primary" id="mergeCalc">算一算</button></div>
@@ -614,6 +619,7 @@ details.segcfg[open] summary::before{content:"− "}
         <div class="ctl">
           <div class="row"><label for="heightUp">上层车高</label><input id="heightUp" type="range" min="130" max="190" step="5" value="150"><output id="heightUpO">150cm</output></div>
           <div class="row"><label for="heightDn">下层车高</label><input id="heightDn" type="range" min="130" max="200" step="5" value="160"><output id="heightDnO">160cm</output></div>
+          <div class="row"><label for="heightGap">层间净空</label><input id="heightGap" type="range" min="160" max="210" step="5" value="170"><output id="heightGapO">1.7m</output></div>
         </div>
         <p class="cap" id="heightCompare"></p>
       </div>

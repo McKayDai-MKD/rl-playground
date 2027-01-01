@@ -13,7 +13,7 @@
     { href: '/rl/', label: '强化学习 RL', sub: '6 个实验 · 走一步改一个数', ico: 'M4 10 V6 H8 M20 14 V18 H16 M4 6 H14 M18 18 H10' },
     { href: '/ga/', label: '遗传算法 GA', sub: '2 个实验 · 一群候选好的留下', ico: 'M12 4 C7 8 7 16 12 20 M12 4 C17 8 17 16 12 20 M6 12 H18' },
     { href: '/nn/', label: '神经网络 NN', sub: '11 个实验 · 5 基础 + 6 应用', ico: 'M5 12 C8 6 16 18 19 12 M5 12 L19 7 M5 12 L19 17' },
-    { href: '/logistics/', label: '物流应用', sub: '14 个实验 · 场内 + 板车 + 电动化', ico: 'M3 7 H14 V17 H3 Z M14 10 H18 L21 13 V17 H14 M7 17 A2 2 0 1 0 7 21 A2 2 0 1 0 7 17 M17 17 A2 2 0 1 0 17 21 A2 2 0 1 0 17 17',
+    { href: '/logistics/', label: '物流应用', sub: '13 个实验 · 场内 + 板车 + 电动化', ico: 'M3 7 H14 V17 H3 Z M14 10 H18 L21 13 V17 H14 M7 17 A2 2 0 1 0 7 21 A2 2 0 1 0 7 17 M17 17 A2 2 0 1 0 17 21 A2 2 0 1 0 17 17',
       children: [
         { label: '场内 · 路线到禁行', items: [
           { href: '/logistics/#routelab', label: '10 路线配载' },
@@ -45,6 +45,8 @@
           { href: '/logistics/#batt', label: '多需求方争电池' },
           { href: '/logistics/#dstlab', label: '扰动与协同（滚动重优化）' },
           { href: '/logistics/#fleetcap', label: '31 运力供给' },
+          { href: '/logistics/#mzlab', label: '34 多温区冷链' },
+          { href: '/logistics/#mzlab', label: '34 多温区冷链' },
         ]},
       ] },
     { href: '/ortools/', label: 'OR-Tools', sub: '5 个实验 · 给最优解或证明没有更好', ico: 'M4 18 H20 M4 18 V6 M7 15 L11 10 L14 13 L19 6' },

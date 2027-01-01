@@ -729,6 +729,40 @@ details.segcfg[open] summary::before{content:"− "}
     </div>
   </section>
 
+  <section class="sec" id="mzlab">
+    <div class="sec-h">
+      <span class="sec-n">实验 34 · 多温区冷链配载</span>
+      <h2>三个温区、六件货：货放错区 = 整批断链</h2>
+    </div>
+    <p class="sec-sub">一辆<b>多温区冷藏车</b>：冷冻区（−18℃）、冷藏区（2℃）、常温区，各有容积上限。<b>6 件货</b>各有「允许进的温区 + 体积」，放错温区 = <b>断链</b>（罚 2000），放超容积 = <b>超容</b>（罚 500/格）。点货右边的温区徽标换温区，看罚分怎么变；再点「穷举最优」看真答案。</p>
+    <div class="explain">
+      <h3>先看明白这三件事，再动手</h3>
+      <div class="grid2">
+        <p><b>① 三件事同时要满足：</b>①货只能进它<b>允许的温区</b>（冷冻货进冷藏区 = 断链）；② 每个温区的<b>容积</b>不能超；③ 同温区里先卸的靠门。</p>
+        <p><b>② 为什么贪心会踩坑？</b>贪心每件货取「第一个允许的温区」，<b>不看容量</b>——把能冷藏也能常温的货（鲜果汁、饮料）都塞进冷藏区，结果冷藏区超容。必须回头调整。</p>
+        <p><b>③ 穷举在算什么？</b>每件货 3 个温区 → 3⁶ = <b>729 种</b>分法，全试一遍，找罚分最小的那种。规模小，直接穷举就是真答案。</p>
+      </div>
+    </div>
+    <div class="stepper" id="mzStep">
+      <div class="ga-left">
+        <canvas id="mzBoard" class="board" width="420" height="420" role="img" aria-label="多温区冷链配载：三个温区（冷冻/冷藏/常温）的容积装填格 + 六件货各自放在哪个温区"></canvas>
+      </div>
+      <div class="stepper-side">
+        <div class="what" id="mzWhat" aria-live="polite"></div>
+        <div class="statrow">
+          <div class="stat"><span class="k">罚分</span><span class="v" id="mzCost">—</span></div>
+          <div class="stat"><span class="k">断链</span><span class="v" id="mzMismatch">—</span></div>
+          <div class="stat"><span class="k">超容</span><span class="v" id="mzOver">—</span></div>
+        </div>
+        <div class="stepctl">
+          <button class="btn primary" id="mzBrute">穷举最优</button>
+          <button class="btn" id="mzReset">重来</button>
+        </div>
+        <p class="cap" id="mzCompare"></p>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="cross">
     <div class="verdict" style="margin-bottom:18px">
       <h3>配板的另一种解法：OR-Tools</h3>
@@ -777,5 +811,7 @@ details.segcfg[open] summary::before{content:"− "}
 <script type="module" src="/assets/disturb-lab.js"></script>
 <script type="module" src="/assets/batt-lab.js"></script>
 <script type="module" src="/assets/fleet-lab.js"></script>
+<script type="module" src="/assets/multizone-lab.js"></script>
+<script type="module" src="/assets/multizone-lab.js"></script>
 </body>
 </html>

@@ -2459,3 +2459,81 @@ export function makeAxle() {
   }
   return { cfg, axleLoad };
 }
+
+/*---------------------------------------------------------------------------
+   多温区冷链配载（实验 34）
+   一辆多温区冷藏车：冷冻区(-18℃) / 冷藏区(0~4℃) / 常温区，各有容积上限。
+   6 件货：每件有「必须进的温区」+ 体积 + 卸货点(1/2/3)。
+   规则：① 温区必须匹配（冷冻货进冷藏区 = 断链，罚 2000）；
+         ② 每个温区容积不超（超了 = 装不下）；
+         ③ 同温区内「先卸的靠门」。
+   穷举 = 每件货选温区（3^6=729 种）× 判断；贪心 = 按件选最省温区。
+--------------------------------------------------------------------------- */
+export const MZ_ZONES = [
+  { id: 'frozen', name: '冷冻区', temp: -18, cap: 4, color: '#5aa2ff' },
+  { id: 'chilled', name: '冷藏区', temp: 2, cap: 5, color: '#35d07f' },
+  { id: 'ambient', name: '常温区', temp: 20, cap: 5, color: '#ffb02e' },
+];
+export const MZ_GOODS = [
+  { id: 1, name: '冰淇淋', ok: ['frozen'], vol: 2, drop: 1 },           // 只能冷冻
+  { id: 2, name: '冻肉', ok: ['frozen'], vol: 2, drop: 2 },             // 只能冷冻
+  { id: 3, name: '鲜奶', ok: ['chilled'], vol: 2, drop: 1 },            // 只能冷藏
+  { id: 4, name: '蔬菜', ok: ['chilled'], vol: 3, drop: 3 },            // 只能冷藏
+  { id: 5, name: '鲜果汁', ok: ['chilled', 'ambient'], vol: 2, drop: 2 }, // 冷藏/常温都行
+  { id: 6, name: '饮料', ok: ['chilled', 'ambient'], vol: 3, drop: 1 }, // 冷藏/常温都行（有弹性，贪心会先塞冷藏）
+];
+
+export function makeMultiZone(overrides) {
+  const cfg = Object.assign({ zones: MZ_ZONES, goods: MZ_GOODS, mismatchPenalty: 2000 }, overrides || {});
+  const zones = cfg.zones, goods = cfg.goods;
+  const nZ = zones.length, nG = goods.length;
+
+  // 一个方案：assign[i] = 第 i 件货放进哪个温区（0..nZ-1）
+  function evaluate(assign) {
+    let mismatch = 0, over = 0;
+    const load = zones.map(() => 0);
+    for (let i = 0; i < nG; i++) {
+      const z = zones[assign[i]], g = goods[i];
+      if (!z) { over++; continue; }
+      load[assign[i]] += g.vol;
+      if (!g.ok.includes(z.id)) mismatch++;      // 温区不匹配 → 断链
+    }
+    for (let k = 0; k < nZ; k++) if (load[k] > zones[k].cap) over += load[k] - zones[k].cap;
+    const penalty = mismatch * cfg.mismatchPenalty + over * 500;
+    const cost = penalty;
+    return { load, mismatch, over, penalty, cost, feasible: mismatch === 0 && over === 0, assign: assign.slice() };
+  }
+
+  // 穷举：每件货 3 个温区 → 3^6 = 729 种
+  function bruteForce() {
+    let best = null, bestAny = null;
+    const a = new Array(nG).fill(0);
+    const rec = (i) => {
+      if (i === nG) {
+        const r = evaluate(a);
+        if (!bestAny || r.cost < bestAny.cost) bestAny = r;
+        if (r.feasible && (!best || r.cost < best.cost)) best = r;
+        return;
+      }
+      for (let k = 0; k < nZ; k++) { a[i] = k; rec(i + 1); }
+    };
+    rec(0);
+    return { best, bestAny, combos: Math.pow(nZ, nG) };
+  }
+
+  // 贪心：每件货挑「当前最空 + 温区匹配」的
+  function greedy() {
+    const load = zones.map(() => 0);
+    const a = [];
+    for (let i = 0; i < nG; i++) {
+      const g = goods[i];
+      // 贪心：只看「第一个允许的温区」，不检查容量（这就是贪心的毛病）
+      let pick = zones.findIndex((z) => g.ok.includes(z.id));
+      if (pick < 0) pick = 0;
+      a.push(pick); load[pick] += g.vol;
+    }
+    return { assign: a, ...evaluate(a) };
+  }
+
+  return { cfg, zones, goods, nZ, nG, evaluate, bruteForce, greedy };
+}

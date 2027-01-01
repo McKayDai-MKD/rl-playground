@@ -11,7 +11,7 @@ const MERGE = (() => {
   const ctx = board.getContext('2d');
   let orders = 5;        // 当前订单
   let daily = 2;         // 每天新来
-  const CAP = 8;         // 一板 8 位
+  let cap = 8;           // 一板几位（8/9/10，行业常见）
 
   function sizeCanvas(c) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -23,7 +23,7 @@ const MERGE = (() => {
 
   // 凑板：要等几天（ceil((CAP-orders)/daily)）；空驶成本 vs 等待成本
   function calc() {
-    const need = Math.max(0, CAP - orders);
+    const need = Math.max(0, cap - orders);
     const days = need > 0 ? Math.ceil(need / Math.max(1, daily)) : 0;
     // 成本（教学）：空驶一天 = 800 元；等一天 = 600 元（客户等待/仓储）
     const waitCost = days * 600;
@@ -39,11 +39,11 @@ const MERGE = (() => {
     const c = calc();
 
     ctx.fillStyle = COL.text; ctx.font = '700 12px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`凑板：一板 ${CAP} 位`, pad, 20);
+    ctx.fillText(`凑板：一板 ${cap} 位`, pad, 20);
 
     // 一板 8 个位：已占（订单）+ 空位
-    const slotW = (w - pad * 2) / CAP;
-    for (let i = 0; i < CAP; i++) {
+    const slotW = (w - pad * 2) / cap;
+    for (let i = 0; i < cap; i++) {
       const x = pad + i * slotW + 3, y = 40, ww = slotW - 6, hh = 46;
       const filled = i < orders;
       ctx.fillStyle = filled ? 'rgba(90,162,255,.5)' : 'rgba(255,255,255,.05)';
@@ -56,7 +56,7 @@ const MERGE = (() => {
     }
     // 剩余空位
     ctx.fillStyle = COL.text3; ctx.font = '10px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(`已凑 ${orders} / ${CAP}（还差 ${c.need} 台）`, pad, 110);
+    ctx.fillText(`已凑 ${orders} / ${cap}（还差 ${c.need} 台）`, pad, 110);
 
     // 等几天
     ctx.fillStyle = c.days > 0 ? COL.warn : COL.ok; ctx.font = '700 13px ui-monospace,Menlo,monospace';
@@ -85,19 +85,28 @@ const MERGE = (() => {
 
   function refresh() {
     const c = calc();
-    $('mergeNow').textContent = orders + ' / ' + CAP;
+    $('mergeNow').textContent = orders + ' / ' + cap;
     $('mergeWait').textContent = c.days > 0 ? c.days + ' 天' : '0（可发）';
     if ($('mergeOrdersO')) $('mergeOrdersO').textContent = orders;
     if ($('mergeDailyO')) $('mergeDailyO').textContent = daily;
     if ($('mergeOrders')) $('mergeOrders').value = orders;
     if ($('mergeDaily')) $('mergeDaily').value = daily;
-    $('mergeWhat').innerHTML = `<b>一板 ${CAP} 位，当前 ${orders} 单</b>：还差 <b>${c.need}</b> 台。每天新来 <b>${daily}</b> 台 → 要等 <b>${c.days}</b> 天凑满。` +
+    $('mergeWhat').innerHTML = `<b>一板 ${cap} 位，当前 ${orders} 单</b>：还差 <b>${c.need}</b> 台。每天新来 <b>${daily}</b> 台 → 要等 <b>${c.days}</b> 天凑满。` +
       `<br><span class="mini">等：${c.waitCost} 元（客户等待/仓储）；先发：空驶亏 ${c.goNowCost} 元。<b>更划算：${c.cheapest}</b>。</span>`;
     const cmp = $('mergeCompare');
     if (cmp) cmp.innerHTML = `等 <b>${c.waitCost}</b> 元 vs 先发 <b>${c.goNowCost}</b> 元 → <span style="color:${c.cheapest === '等' ? 'var(--ok)' : 'var(--acc)'}">${c.cheapest}</span>`;
     drawBoard();
   }
 
+  const capSeg = $('mergeCapSeg');
+  if (capSeg) capSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cap]');
+    if (!b) return;
+    cap = +b.dataset.cap;
+    if (orders > cap) orders = cap;
+    capSeg.querySelectorAll('[data-cap]').forEach((x) => x.classList.toggle('on', x === b));
+    refresh();
+  });
   const oSl = $('mergeOrders'); if (oSl) oSl.addEventListener('input', (e) => { orders = +e.target.value; refresh(); });
   const dSl = $('mergeDaily'); if (dSl) dSl.addEventListener('input', (e) => { daily = +e.target.value; refresh(); });
   const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
